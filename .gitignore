@@ -37,3 +37,45 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+# =========================
+# MySQL Data
+# =========================
+environment/data/db_data/
+!environment/data/db_data/.gitkeep
+# Ignore MySQL socket file
+environment/data/db_data/mysql.sock
+
+# =========================
+# Prometheus
+# =========================
+environment/data/prometheus_data/
+
+# =========================
+# Grafana
+# =========================
+environment/grafana-storage/
+
+# =========================
+# ELK runtime logs
+# =========================
+environment/elk/**/*.log
+
+# =========================
+# Docker temp
+# =========================
+*.sock
+*.pid
+*.tmp
+*.log
+
+# =========================
+# IntelliJ
+# =========================
+.idea/
+*.iml
+
+# =========================
+# Maven
+# =========================
+target/

@@ -1,7 +1,7 @@
 package com.xxxx.ddd.application.service.event.Impl;
 
 import com.xxxx.ddd.application.service.event.EventAppService;
-import com.xxxx.ddd.domian.service.HiDomainService;
+import com.xxxx.ddd.domain.service.HiDomainService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 

@@ -1,4 +1,4 @@
-package com.xxxx.ddd.domian.repository;
+package com.xxxx.ddd.domain.repository;
 
 public interface HiDomainRepository {
 

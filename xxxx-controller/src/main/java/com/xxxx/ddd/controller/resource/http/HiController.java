@@ -1,4 +1,4 @@
-package com.xxxx.ddd.controller.resource;
+package com.xxxx.ddd.controller.resource.http;
 
 import com.xxxx.ddd.application.service.event.EventAppService;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
@@ -24,8 +24,7 @@ public class HiController {
     @GetMapping("/hi")
     @RateLimiter(name = "backendA", fallbackMethod = "fallbackHello")
     public String hello() {
-
-        return eventAppService.sayHello("Duy");
+        return eventAppService.sayHello("Hi");
     }
 
     public String fallbackHello(Throwable throwable) {
@@ -34,25 +33,21 @@ public class HiController {
 
     @GetMapping("/hi/v1")
     @RateLimiter(name = "backendB", fallbackMethod = "fallbackHello")
-    public String hiV1() {
-
-        return eventAppService.sayHello("Duy v1");
+    public String sayHi() {
+//        return "Hello Controller!";
+        return eventAppService.sayHello("Ho");
     }
 
     private static final SecureRandom secureRandom = new SecureRandom();
-
-    @GetMapping("/circuit/breakers")
+    @GetMapping("/circuit/breaker")
     @CircuitBreaker(name = "checkRandom", fallbackMethod = "fallbackCircuitBreaker")
     public String circuitBreaker() {
-
         int productId = secureRandom.nextInt(20) + 1;
         String url = "https://fakestoreapi.com/products/" + productId;
-
-
         return restTemplate.getForObject(url, String.class);
     }
 
     public String fallbackCircuitBreaker(Throwable throwable) {
-        return "Service fakestore api error: " + throwable.getMessage();
+        return "Service fakestoreapi Error!";//throwable.getMessage();
     }
 }

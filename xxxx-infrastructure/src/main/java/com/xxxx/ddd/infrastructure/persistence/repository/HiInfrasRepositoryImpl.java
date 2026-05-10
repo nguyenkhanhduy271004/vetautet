@@ -1,6 +1,6 @@
 package com.xxxx.ddd.infrastructure.persistence.repository;
 
-import com.xxxx.ddd.domian.repository.HiDomainRepository;
+import com.xxxx.ddd.domain.repository.HiDomainRepository;
 import org.springframework.stereotype.Service;
 
 @Service

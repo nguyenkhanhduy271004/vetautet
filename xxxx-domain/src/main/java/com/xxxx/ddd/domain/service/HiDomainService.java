@@ -1,4 +1,4 @@
-package com.xxxx.ddd.domian.service;
+package com.xxxx.ddd.domain.service;
 
 public interface HiDomainService {
 
