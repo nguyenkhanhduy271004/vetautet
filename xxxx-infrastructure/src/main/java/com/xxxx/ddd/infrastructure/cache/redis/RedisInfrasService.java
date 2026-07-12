@@ -14,4 +14,7 @@ public interface RedisInfrasService {
 //    void put(String key, Object value, long timeout, TimeUnit unit);
 //
 //    void put(String key, Object value, long expireTime);
+
+    //delete
+    void delete(String key);
 }
