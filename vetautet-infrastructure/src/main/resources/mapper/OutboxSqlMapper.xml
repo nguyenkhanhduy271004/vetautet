@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.vetautet.ddd.infrastructure.persistence.mapper.OutboxSqlMapper">
+
+    <resultMap id="outboxMap" type="com.vetautet.ddd.domain.model.entity.OutboxMessage">
+        <id     property="id"            column="id"/>
+        <result property="messageId"     column="message_id"/>
+        <result property="aggregateType" column="aggregate_type"/>
+        <result property="aggregateId"   column="aggregate_id"/>
+        <result property="topic"         column="topic"/>
+        <result property="messageKey"    column="message_key"/>
+        <result property="payload"       column="payload"/>
+        <result property="status"        column="status"/>
+        <result property="retryCount"    column="retry_count"/>
+        <result property="lastError"     column="last_error"/>
+        <result property="createdAt"     column="created_at"/>
+        <result property="sentAt"        column="sent_at"/>
+    </resultMap>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="message.id">
+        INSERT INTO outbox_message (
+            message_id, aggregate_type, aggregate_id, topic, message_key, payload, status
+        ) VALUES (
+            #{message.messageId}, #{message.aggregateType}, #{message.aggregateId},
+            #{message.topic}, #{message.messageKey}, #{message.payload}, 0
+        )
+    </insert>
+
+    <!--
+        SKIP LOCKED is the important part: without it a second dispatcher pod would block on the
+        first one's rows and dispatch would serialise. Requires an open transaction.
+        retry_count < 10 keeps a permanently broken message out of every batch.
+    -->
+    <select id="lockBatchForDispatch" resultMap="outboxMap">
+        SELECT id, message_id, aggregate_type, aggregate_id, topic, message_key,
+               payload, status, retry_count, last_error, created_at, sent_at
+        FROM outbox_message
+        WHERE status = 0
+          AND retry_count &lt; 10
+        ORDER BY id
+        LIMIT #{limit}
+        FOR UPDATE SKIP LOCKED
+    </select>
+
+    <update id="markSent">
+        UPDATE outbox_message
+        SET status = 1,
+            sent_at = CURRENT_TIMESTAMP
+        WHERE id = #{id}
+          AND status = 0
+    </update>
+
+    <update id="markRetry">
+        UPDATE outbox_message
+        SET retry_count = retry_count + 1,
+            last_error = #{error}
+        WHERE id = #{id}
+    </update>
+
+    <update id="markDead">
+        UPDATE outbox_message
+        SET status = 2,
+            last_error = #{error}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteSentBefore">
+        DELETE FROM outbox_message
+        WHERE status = 1
+          AND sent_at &lt; #{before}
+        LIMIT #{limit}
+    </delete>
+
+</mapper>

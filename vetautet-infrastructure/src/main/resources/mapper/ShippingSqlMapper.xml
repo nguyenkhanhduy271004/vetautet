@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.vetautet.ddd.infrastructure.persistence.mapper.ShippingSqlMapper">
+
+    <resultMap id="shippingMap" type="com.vetautet.ddd.domain.model.entity.ShippingOrder">
+        <id     property="id"               column="id"/>
+        <result property="orderNumber"      column="order_number"/>
+        <result property="userId"           column="user_id"/>
+        <result property="deliveryMethod"   column="delivery_method"/>
+        <result property="recipientContact" column="recipient_contact"/>
+        <result property="recipientName"    column="recipient_name"/>
+        <result property="trackingCode"     column="tracking_code"/>
+        <result property="status"           column="status"/>
+        <result property="failureReason"    column="failure_reason"/>
+        <result property="issuedAt"         column="issued_at"/>
+        <result property="cancelledAt"      column="cancelled_at"/>
+        <result property="createdAt"        column="created_at"/>
+        <result property="updatedAt"        column="updated_at"/>
+    </resultMap>
+
+    <sql id="columns">
+        id, order_number, user_id, delivery_method, recipient_contact, recipient_name,
+        tracking_code, status, failure_reason, issued_at, cancelled_at, created_at, updated_at
+    </sql>
+
+    <insert id="insertIfAbsent" useGeneratedKeys="true" keyProperty="shipping.id">
+        INSERT IGNORE INTO shipping_order (
+            order_number, user_id, delivery_method, recipient_contact, recipient_name, status
+        ) VALUES (
+            #{shipping.orderNumber}, #{shipping.userId}, #{shipping.deliveryMethod},
+            #{shipping.recipientContact}, #{shipping.recipientName}, #{shipping.status}
+        )
+    </insert>
+
+    <select id="findByOrderNumber" resultMap="shippingMap">
+        SELECT <include refid="columns"/>
+        FROM shipping_order
+        WHERE order_number = #{orderNumber}
+    </select>
+
+    <!-- PENDING -> ISSUED. -->
+    <update id="markIssued">
+        UPDATE shipping_order
+        SET status = 1,
+            tracking_code = #{trackingCode},
+            issued_at = CURRENT_TIMESTAMP,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE order_number = #{orderNumber}
+          AND status = 0
+    </update>
+
+    <!-- PENDING/ISSUED -> CANCELLED. A delivered ticket is not cancelled here. -->
+    <update id="markCancelled">
+        UPDATE shipping_order
+        SET status = 3,
+            failure_reason = #{reason},
+            cancelled_at = CURRENT_TIMESTAMP,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE order_number = #{orderNumber}
+          AND status IN (0, 1)
+    </update>
+
+</mapper>

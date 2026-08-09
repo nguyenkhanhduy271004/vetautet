@@ -4,22 +4,33 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.xxxx</groupId>
-    <artifactId>xxxx.com</artifactId>
+    <groupId>com.vetautet</groupId>
+    <artifactId>vetautet-platform</artifactId>
     <version>1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
+    <name>vetautet-platform</name>
+    <description>Tet train-ticket selling platform - DDD + Saga/Kafka + MyBatis + Redis</description>
+
     <modules>
-        <module>xxxx-start</module>
-        <module>xxxx-controller</module>
-        <module>xxxx-application</module>
-        <module>xxxx-infrastructure</module>
-        <module>xxxx-domain</module>
+        <module>vetautet-start</module>
+        <module>vetautet-controller</module>
+        <module>vetautet-application</module>
+        <module>vetautet-infrastructure</module>
+        <module>vetautet-domain</module>
     </modules>
 
     <properties>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <spring-boot.version>3.3.5</spring-boot.version>
+        <mybatis-spring-boot.version>3.0.3</mybatis-spring-boot.version>
+        <resilience4j.version>2.1.0</resilience4j.version>
+        <redisson.version>3.37.0</redisson.version>
+        <guava.version>33.2.1-jre</guava.version>
+        <fastjson.version>2.0.28</fastjson.version>
+        <logstash-logback.version>7.4</logstash-logback.version>
     </properties>
 
     <dependencyManagement>
@@ -27,11 +38,17 @@
             <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-dependencies</artifactId>
-                <version>3.3.5</version>
+                <version>${spring-boot.version}</version>
                 <scope>import</scope>
                 <type>pom</type>
             </dependency>
 
+            <!-- MyBatis replaces Spring Data JPA -->
+            <dependency>
+                <groupId>org.mybatis.spring.boot</groupId>
+                <artifactId>mybatis-spring-boot-starter</artifactId>
+                <version>${mybatis-spring-boot.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
@@ -50,7 +67,7 @@
         <dependency>
             <groupId>io.github.resilience4j</groupId>
             <artifactId>resilience4j-spring-boot3</artifactId>
-            <version>2.1.0</version>
+            <version>${resilience4j.version}</version>
         </dependency>
 
         <dependency>
@@ -66,13 +83,13 @@
         <dependency>
             <groupId>com.google.guava</groupId>
             <artifactId>guava</artifactId>
-            <version>33.2.1-jre</version>
+            <version>${guava.version}</version>
         </dependency>
 
         <dependency>
             <groupId>net.logstash.logback</groupId>
             <artifactId>logstash-logback-encoder</artifactId>
-            <version>7.4</version>
+            <version>${logstash-logback.version}</version>
         </dependency>
 
     </dependencies>

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.vetautet.ddd.infrastructure.persistence.mapper.InventorySqlMapper">
+
+    <resultMap id="reservationMap" type="com.vetautet.ddd.domain.model.entity.InventoryReservation">
+        <id     property="id"           column="id"/>
+        <result property="orderNumber"  column="order_number"/>
+        <result property="ticketItemId" column="ticket_item_id"/>
+        <result property="quantity"     column="quantity"/>
+        <result property="status"       column="status"/>
+        <result property="confirmedAt"  column="confirmed_at"/>
+        <result property="releasedAt"   column="released_at"/>
+        <result property="createdAt"    column="created_at"/>
+        <result property="updatedAt"    column="updated_at"/>
+    </resultMap>
+
+    <sql id="columns">
+        id, order_number, ticket_item_id, quantity, status,
+        confirmed_at, released_at, created_at, updated_at
+    </sql>
+
+    <!-- INSERT IGNORE on UNIQUE(order_number) - the latch against decrementing stock twice. -->
+    <insert id="insertIfAbsent" useGeneratedKeys="true" keyProperty="reservation.id">
+        INSERT IGNORE INTO inventory_reservation (
+            order_number, ticket_item_id, quantity, status
+        ) VALUES (
+            #{reservation.orderNumber}, #{reservation.ticketItemId},
+            #{reservation.quantity}, #{reservation.status}
+        )
+    </insert>
+
+    <select id="findByOrderNumber" resultMap="reservationMap">
+        SELECT <include refid="columns"/>
+        FROM inventory_reservation
+        WHERE order_number = #{orderNumber}
+    </select>
+
+    <!-- RESERVED -> CONFIRMED. -->
+    <update id="confirm">
+        UPDATE inventory_reservation
+        SET status = 1,
+            confirmed_at = CURRENT_TIMESTAMP,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE order_number = #{orderNumber}
+          AND status = 0
+    </update>
+
+    <!--
+        RESERVED/CONFIRMED -> RELEASED. "status IN (0,1)" makes the release exactly-once: only the
+        caller that gets 1 affected row may add stock back.
+    -->
+    <update id="release">
+        UPDATE inventory_reservation
+        SET status = 2,
+            released_at = CURRENT_TIMESTAMP,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE order_number = #{orderNumber}
+          AND status IN (0, 1)
+    </update>
+
+</mapper>

@@ -18,10 +18,38 @@ services:
     ]
     environment:
       MYSQL_ROOT_PASSWORD: root1234
-      MYSQL_DATABASE: ticket
+      MYSQL_DATABASE: vetautet
       MYSQL_PASSWORD: root1234
     ports:
       - "3316:3306"
+    networks:
+      - pre-event-network
+
+  # Kafka - the saga transport (KRaft mode, no ZooKeeper)
+  kafka:
+    image: apache/kafka:3.8.0
+    container_name: pre-event-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      # Single-node KRaft: this container is both broker and controller.
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      # Single node, so nothing to replicate. Raise all three to 3 in production.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      # No rebalance delay in dev, so consumers start handling messages immediately.
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Off on purpose: the application declares its topics with the right partition count.
+      # Auto-creation would silently make them with one partition and cap saga throughput.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
     networks:
       - pre-event-network
 

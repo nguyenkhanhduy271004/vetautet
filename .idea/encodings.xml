@@ -3,6 +3,16 @@
   <component name="Encoding">
     <file url="file://$PROJECT_DIR$/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/vetautet-application/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/vetautet-application/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/vetautet-controller/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/vetautet-controller/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/vetautet-domain/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/vetautet-domain/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/vetautet-infrastructure/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/vetautet-infrastructure/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/vetautet-start/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/vetautet-start/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/xxxx-application/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/xxxx-application/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/xxxx-controller/src/main/java" charset="UTF-8" />
