@@ -11,7 +11,7 @@ and Redis as the authority for stock on the hot path.
 |---------------------------|----------------------------------------------------------------------------|
 | `vetautet-domain`         | Entities, enums, value objects, repository **ports**, domain services. Plain POJOs — no ORM. |
 | `vetautet-infrastructure` | MyBatis mappers, Redis, Kafka, partition management, gateway adapters.      |
-| `vetautet-application`    | Use cases, saga orchestrator and step workers, outbox, scheduled jobs.      |
+| `vetautet-application`    | Use cases, saga coordinator and step workers, scheduled jobs.               |
 | `vetautet-controller`     | HTTP endpoints.                                                            |
 | `vetautet-start`          | Spring Boot entry point and configuration.                                 |
 
@@ -30,12 +30,10 @@ POST /api/orders
  ┌────────────────────────────────────────────────┐
  │ 1. Idempotency latch      (Redis SET NX)       │
  │ 2. Reserve stock          (Redis Lua, atomic)  │
- │ 3. Order + saga + outbox  (one MySQL tx)       │
+ │ 3. Order + saga row       (one MySQL tx)       │
+ │ 4. Publish PAYMENT event  (direct to Kafka)    │
  └────────────────────────────────────────────────┘
       │  returns an order number immediately
-      ▼
- OutboxDispatcher ──▶ Kafka
-      │
       ▼
  PAYMENT ──▶ INVENTORY ──▶ SHIPPING ──▶ COMPLETED
       │           │            │
@@ -55,10 +53,34 @@ under extreme load, and the answer arrives in two parts.
 
 ### Orchestration, not choreography
 
-One component — `OrderSagaOrchestrator` — owns the sequence. With choreography, each service
+One component — `OrderSagaCoordinator` — owns the sequence. With choreography, each service
 listens for the previous one's event and the overall flow exists only as tribal knowledge spread
 across four codebases; compensation order in particular becomes very hard to reason about. Here
-both the forward order and its reverse are written down in one file.
+both the forward order and its reverse are written down in one file. Each step (`PaymentStepListener`,
+`InventoryStepListener`, `ShippingStepListener`) is its own class, listening on its own Kafka topic,
+and never calls another step directly — everything goes back through the coordinator via one shared
+reply topic (`SagaEvent`, carrying either a forward command or a reply).
+
+### Deliberately basic — not an outbox, not deduplicated
+
+This was simplified down from an earlier version that used a transactional outbox table (DB write
+and Kafka publish atomic together) plus a `saga_step_log` dedup journal (`UNIQUE(message_id)`, so a
+Kafka redelivery could never be processed twice). Both were removed in favour of a much shorter,
+more readable flow: `SagaEventPublisher` sends straight to Kafka, and `OrderSagaCoordinator` /
+`*StepListener` act on whatever they receive without checking if they have seen that exact message
+before.
+
+**What this costs, stated plainly:**
+- A crash between the DB commit (order + saga row) and the Kafka publish can leave an order with no
+  saga message ever in flight — nothing will ever drive it forward. `SagaReconciliationJob` will
+  eventually flag it as stuck, but nothing auto-repairs it.
+- Kafka's at-least-once delivery means a step can occasionally be redelivered and reprocessed (e.g.
+  charged twice) if a worker dies after doing its work but before its reply is sent and acknowledged.
+  The CAS on `saga_instance.version` still stops two *concurrent* replies from both advancing the
+  saga, but it does not stop one step's business action from running twice on separate deliveries.
+
+Both are recoverable by reintroducing the outbox + dedup layer (the previous implementation is still
+in git history) if this ever needs to handle real payment volume rather than a learning/demo flow.
 
 ---
 
@@ -69,20 +91,18 @@ both the forward order and its reverse are written down in one file.
 | Two buyers take the last seat                            | Redis Lua: check + decrement in one atomic script (`StockLuaScripts.RESERVE_STOCK`)      |
 | One user opens 10 tabs and buys past the cap             | The per-user quota is checked **inside the same Lua script**, so there is no gap         |
 | Client retries a booking after a timeout                 | Redis `SET NX` latch, plus `UNIQUE(user_id, idempotency_key)` in the monthly order table |
-| Kafka redelivers a saga message                          | `UNIQUE(saga_step_log.message_id)` — the message is recognised and dropped               |
 | Two replies both try to advance the same saga            | CAS on `saga_instance.version`; the loser gets 0 rows and stops                          |
 | Two messages both try to move the same order's status    | CAS on the order status (`WHERE status = expected`)                                      |
-| A step's work is repeated on redelivery                  | `INSERT IGNORE` on `UNIQUE(order_number)` in payment / inventory / shipping              |
+| A step's work is repeated on redelivery                  | `INSERT IGNORE` on `UNIQUE(order_number)` in payment / inventory / shipping — this guard lives in the domain services, not the saga layer, so it held even after the saga messaging was simplified |
 | A compensation is replayed and inflates stock            | `SET NX` rollback marker in the release script; ledger only moves `RESERVED/CONFIRMED → RELEASED` once |
 | DB stock goes negative                                   | `UPDATE ... WHERE stock_available >= quantity`                                           |
 | Two orders claim the same physical seat                  | `UNIQUE(ticket_item_id, seat_number)`                                                    |
-| Order committed but Kafka message lost (or the reverse)  | Transactional outbox — both in one transaction, a poller publishes                       |
-| Several dispatcher pods fight over outbox rows           | `SELECT ... FOR UPDATE SKIP LOCKED`                                                      |
 | Steps of one order processed out of order                | Kafka key = order number → one partition → ordered                                       |
 
-Dedup alone would not be enough on its own: a stale reply from a step that was already retried
-carries a *different* message id and would slip straight past it. That is why the version CAS is
-there as well.
+**Not guarded, by choice (see "Deliberately basic" above):** a Kafka redelivery of a saga message is
+no longer deduplicated at the message level (`saga_step_log` is gone), and an order can end up with
+no saga message in flight if the process crashes between the DB commit and the Kafka publish (no
+outbox). Both are the cost of keeping this flow short and readable.
 
 ---
 
@@ -96,13 +116,14 @@ ticket_order_details_202603, ticket_order_details_202604, ...
 ```
 
 Everything else is a single table — `payment_transaction`, `inventory_reservation`,
-`shipping_order`, `saga_instance`, `saga_step_log`, `outbox_message`.
+`shipping_order`, `saga_instance`. (`saga_step_log` and `outbox_message` still exist in the schema
+from the earlier implementation but are unused by the application code now — see "Deliberately
+basic" above.)
 
 **Why only those two.** They are the only tables that grow without bound (tens of millions of rows
 by the end of a Tet season) and the only ones under heavy write pressure during a sale. The rest
-are one row per order. Keeping them whole also keeps two guarantees global rather than scoped to a
-month: `UNIQUE(saga_step_log.message_id)`, which is what makes Kafka redelivery safe, and
-`UNIQUE(order_number)` in the other three.
+are one row per order. Keeping them whole also keeps `UNIQUE(order_number)` global rather than
+scoped to a month, in `payment_transaction` / `inventory_reservation` / `shipping_order`.
 
 **Routing.** The month is embedded in the order number itself — `ORD` + `yyyyMM` + 12 digits — so
 `PartitionKey.fromOrderNumber(...)` resolves the table with no lookup. This also settles the edge
@@ -200,12 +221,14 @@ java -jar ... --server.port=1123 --vetautet.kafka.group-prefix=dev-local
 ### API
 
 ```
-POST /api/orders                    place an order (saga)
-GET  /api/orders/{orderNumber}      order + payment + shipping + saga status
-GET  /api/orders/user/{userId}      recent orders, ?months=3&limit=20
-GET  /api/admin/saga/{orderNumber}  saga inspection
-GET  /api/admin/saga/stock/{id}     live Redis stock
-POST /api/admin/saga/partitions/ensure
+GET  /api/tickets                       ticket classes currently on sale
+GET  /api/tickets/{ticketId}            one ticket class, with live Redis stock
+POST /api/orders                        place an order (saga)
+GET  /api/orders/{orderNumber}          order + payment + shipping + saga status
+GET  /api/users/{userId}/orders         recent orders, ?months=3&limit=20
+GET  /api/admin/saga/{orderNumber}      saga inspection (requires X-Admin-Token)
+GET  /api/admin/saga/stock/{id}         live Redis stock (requires X-Admin-Token)
+POST /api/admin/saga/partitions/ensure  (requires X-Admin-Token)
 
 # unchanged from before:
 GET  /ticket/{ticketId}/detail/{detailId}
@@ -248,14 +271,12 @@ DB stock untouched (INVENTORY never ran).
 
 | Job                       | Cadence     | Purpose                                            |
 |---------------------------|-------------|----------------------------------------------------|
-| `OutboxDispatcher`        | 200 ms      | Publish outbox rows to Kafka                       |
-| `OutboxDispatcher` purge  | 10 min      | Delete already-sent rows                           |
 | `WarmupDataBeforeEvent`   | startup + 1 min | Load stock into Redis (fills **missing** keys only) |
 | `PartitionMaintenanceJob` | 02:00 daily | Create upcoming monthly tables                     |
 | `SagaReconciliationJob`   | 5 min       | Log sagas stuck > 15 min                           |
 
-`@EnableScheduling` is required, not optional — without it the app starts and then quietly never
-publishes a saga message.
+The first saga event (PAYMENT) is published directly to Kafka from `OrderTransactionalWriter` when
+an order is placed, not polled off a queue — so there is no dispatcher job for it.
 
 The warm-up deliberately does **not** overwrite a live counter. Once selling starts, Redis is ahead
 of MySQL (it holds reservations the saga has not settled yet), so copying MySQL over it would hand
@@ -268,16 +289,16 @@ whose true state is unknown is how one stuck order becomes a double refund. Aler
 
 ## 9. Known gaps
 
-1. **`decreaseStockLevel3Cas` does not actually do CAS at the DB level.** It delegates to
-   `decreaseStockLevel2`, exactly as the JPA version did — preserved because the brief was to keep
-   existing API behaviour. The correct statement already exists as
-   `TicketDetailSqlMapper.decreaseStockLevel3Cas`; switching the call in
-   `TicketDetailInfrasRepositoryImpl` is a one-line change.
-2. **Stock can leak if the process dies between the Redis reservation and the DB commit.** The
+1. **Stock can leak if the process dies between the Redis reservation and the DB commit.** The
    in-process failure path returns it, but a hard kill in that window cannot. `SagaReconciliationJob`
    surfaces the symptom; a stock-vs-orders reconciliation sweep would close it properly.
-3. **`SagaAdminController` is unauthenticated.** Put it behind an internal route before exposing it.
-4. **Payment and ticket issuance are simulated.** `SimulatedPaymentGateway` /
+2. **Payment and ticket issuance are simulated.** `SimulatedPaymentGateway` /
    `SimulatedTicketIssuerGateway` implement the domain ports; add a real bean and flip
    `vetautet.payment.gateway` / `vetautet.shipping.issuer` off `simulated`.
-5. **Old `ticket_order_202502*` tables** from the previous schema are still present and unused.
+3. **Old `ticket_order_202502*` tables** from the previous schema are still present and unused.
+
+Resolved since this list was first written:
+`decreaseStockLevel3Cas` now calls the real CAS statement instead of delegating to
+`decreaseStockLevel2`. `SagaAdminController` now requires the `X-Admin-Token` header to match
+`vetautet.admin.token` (blank by default, which closes the route rather than leaving it open) —
+see `AdminAuthInterceptor` in `vetautet-controller`.

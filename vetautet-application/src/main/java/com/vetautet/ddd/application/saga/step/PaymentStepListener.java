@@ -1,13 +1,11 @@
 package com.vetautet.ddd.application.saga.step;
 
 import com.vetautet.ddd.application.messaging.OrderContext;
-import com.vetautet.ddd.application.messaging.SagaMessage;
-import com.vetautet.ddd.application.messaging.SagaMessageCodec;
-import com.vetautet.ddd.application.saga.SagaReplyPublisher;
+import com.vetautet.ddd.application.saga.SagaEvent;
+import com.vetautet.ddd.application.saga.SagaEventPublisher;
 import com.vetautet.ddd.domain.exception.BusinessException;
 import com.vetautet.ddd.domain.model.entity.PaymentTransaction;
 import com.vetautet.ddd.domain.model.enums.PaymentStatus;
-import com.vetautet.ddd.domain.model.enums.StepResult;
 import com.vetautet.ddd.domain.service.PaymentDomainService;
 import com.vetautet.ddd.infrastructure.messaging.kafka.KafkaTopics;
 import lombok.extern.slf4j.Slf4j;
@@ -15,83 +13,70 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
 /**
- * PAYMENT step worker.
- *
- * <p>Two failure kinds are handled differently: a business failure (card declined) is reported as
- * a failed step so the saga compensates, while an infrastructure failure is allowed to propagate
- * so Kafka retries with backoff and eventually parks the message on the DLT.
+ * PAYMENT step worker: charges the customer when run forward, refunds them when told to
+ * compensate. Talks to nothing but the orchestrator, over Kafka, via replies.
  */
 @Component
 @Slf4j
 public class PaymentStepListener {
 
-    private final SagaMessageCodec sagaMessageCodec;
+    private final SagaEventPublisher sagaEventPublisher;
     private final PaymentDomainService paymentDomainService;
-    private final SagaReplyPublisher sagaReplyPublisher;
 
-    public PaymentStepListener(SagaMessageCodec sagaMessageCodec,
-                               PaymentDomainService paymentDomainService,
-                               SagaReplyPublisher sagaReplyPublisher) {
-        this.sagaMessageCodec = sagaMessageCodec;
+    public PaymentStepListener(SagaEventPublisher sagaEventPublisher,
+                               PaymentDomainService paymentDomainService) {
+        this.sagaEventPublisher = sagaEventPublisher;
         this.paymentDomainService = paymentDomainService;
-        this.sagaReplyPublisher = sagaReplyPublisher;
     }
 
-    @KafkaListener(
-            topics = KafkaTopics.COMMAND_PAYMENT,
-            groupId = KafkaTopics.GROUP_PAYMENT,
-            containerFactory = "kafkaListenerContainerFactory")
-    public void onPaymentCommand(String payload) {
-        SagaMessage command = sagaMessageCodec.decode(payload);
-        log.debug("PAYMENT command received for order {} - action {}",
-                command.getOrderNumber(), command.getAction());
+        @KafkaListener(
+                topics = KafkaTopics.COMMAND_PAYMENT,
+                groupId = KafkaTopics.GROUP_PAYMENT,
+                containerFactory = "kafkaListenerContainerFactory")
+        public void onCommand(String payload) {
+            SagaEvent command = sagaEventPublisher.decode(payload);
+            log.debug("PAYMENT command for order {} - compensate={}", command.getOrderNumber(), command.isCompensate());
 
-        if (command.isCompensation()) {
-            compensate(command);
-            return;
+            if (command.isCompensate()) {
+                compensate(command);
+            } else {
+                execute(command);
+            }
         }
-        execute(command);
-    }
 
-    private void execute(SagaMessage command) {
+    private void execute(SagaEvent command) {
         OrderContext context = command.getContext();
         try {
             PaymentTransaction payment = paymentDomainService.charge(
-                    command.getOrderNumber(),
-                    context.getUserId(),
-                    context.getTotalAmount(),
-                    context.getPaymentMethod());
+                    command.getOrderNumber(), context.getUserId(), context.getTotalAmount(), context.getPaymentMethod());
 
-            if (payment != null && payment.statusEnum() == PaymentStatus.CAPTURED) {
-                sagaReplyPublisher.publish(command.reply(StepResult.SUCCESS, null, null));
+            boolean captured = payment != null && payment.statusEnum() == PaymentStatus.CAPTURED;
+            if (captured) {
+                sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(true, null));
             } else {
                 String reason = payment == null ? "NO_TRANSACTION" : payment.getFailureReason();
                 log.warn("PAYMENT step failed for order {} - {}", command.getOrderNumber(), reason);
-                sagaReplyPublisher.publish(
-                        command.reply(StepResult.FAILED, "PAYMENT_DECLINED", reason));
+                sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(false, reason));
             }
 
         } catch (BusinessException e) {
-            log.warn("PAYMENT step rejected for order {} - {}: {}",
-                    command.getOrderNumber(), e.getCode(), e.getMessage());
-            sagaReplyPublisher.publish(command.reply(StepResult.FAILED, e.getCode(), e.getMessage()));
+            log.warn("PAYMENT step rejected for order {} - {}", command.getOrderNumber(), e.getMessage());
+            sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(false, e.getMessage()));
         }
-        // Anything else escapes on purpose - see the class comment.
     }
 
     /**
      * A failure here is not reported as a failed step: there is no compensating the compensation.
-     * Throwing lets Kafka retry and eventually park it on the DLT, with the saga left COMPENSATING
-     * so the reconciliation job and monitoring can see it.
+     * Throwing lets Kafka retry, with the saga left COMPENSATING so the reconciliation job can
+     * surface it.
      */
-    private void compensate(SagaMessage command) {
+    private void compensate(SagaEvent command) {
         boolean refunded = paymentDomainService.refund(command.getOrderNumber());
 
         if (!refunded) {
             log.error("Refund failed for order {} - will retry", command.getOrderNumber());
-            throw new IllegalStateException(
-                    "Refund failed for order " + command.getOrderNumber() + " - will retry");
+            throw new IllegalStateException("Refund failed for order " + command.getOrderNumber());
         }
-        sagaReplyPublisher.publish(command.reply(StepResult.COMPENSATED, null, null));
+        sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(true, null));
     }
 }

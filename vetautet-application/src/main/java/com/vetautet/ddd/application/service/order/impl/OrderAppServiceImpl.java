@@ -30,11 +30,10 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * The booking hot path: idempotency latch, atomic Redis reservation, then one local transaction
- * writing the order, the saga and the outbox command.
+ * writing the order and the saga, followed by the first saga event.
  *
  * <p>Reserving before persisting is the important ordering. The reverse would write a row for
  * every hopeful buyer and only then discover the train is full - millions of doomed rows and a
@@ -79,6 +78,13 @@ public class OrderAppServiceImpl implements OrderAppService {
         this.maxTicketsPerUser = maxTicketsPerUser;
     }
 
+    /**
+     * Four steps, in order - each one can stop the whole request:
+     * 1) validate the request shape
+     * 2) make sure this is not a retry of a request we already handled
+     * 3) make sure a sellable ticket class was actually requested
+     * 4) reserve stock, then create the order and kick off the saga
+     */
     @Override
     public PlaceOrderResult placeOrder(PlaceOrderCommand command) {
         PlaceOrderResult validationError = validate(command);
@@ -90,22 +96,9 @@ public class OrderAppServiceImpl implements OrderAppService {
         Long userId = command.getUserId();
         String idempotencyKey = command.getIdempotencyKey();
 
-        String previousOrderNumber = idempotencyRedisRepository.recallResult(userId, idempotencyKey);
-        if (previousOrderNumber != null) {
-            log.info("Replaying idempotency key {} for user {} - returning order {}",
-                    idempotencyKey, userId, previousOrderNumber);
-            return PlaceOrderResult.duplicate(previousOrderNumber);
-        }
-
-        // Losing this race means an identical request is mid-flight; the client should retry and
-        // will then hit the branch above.
-        if (!idempotencyRedisRepository.tryAcquire(userId, idempotencyKey)) {
-            TicketOrder inFlight = orderDomainService.findByIdempotencyKey(userId, idempotencyKey);
-            if (inFlight != null) {
-                return PlaceOrderResult.duplicate(inFlight.getOrderNumber());
-            }
-            return PlaceOrderResult.rejected("DUPLICATE_IN_PROGRESS",
-                    "An identical request is being processed, please retry shortly");
+        PlaceOrderResult idempotencyResult = checkIdempotency(userId, idempotencyKey);
+        if (idempotencyResult != null) {
+            return idempotencyResult;
         }
 
         TicketDetail ticketItem = ticketDetailDomainService.getTicketDetailById(command.getTicketItemId());
@@ -123,9 +116,49 @@ public class OrderAppServiceImpl implements OrderAppService {
             return toRejection(reserveResult);
         }
 
-        // Stock is held from here on, so every failure path must give it back.
+        // Stock is held from here on, so every failure path below must give it back.
+        return createOrderAndStartSaga(command, ticketItem);
+    }
+
+    /**
+     * Two layers against the same retry, checked in order:
+     * - {@code recallResult}: this exact request already finished - hand back its order number.
+     * - {@code tryAcquire}: nobody has finished it yet, but is another copy of this same request
+     *   already being processed right now? If so, this call must not also create an order.
+     *
+     * @return a result to return immediately, or {@code null} if the caller should keep going
+     */
+    private PlaceOrderResult checkIdempotency(Long userId, String idempotencyKey) {
+        String previousOrderNumber = idempotencyRedisRepository.recallResult(userId, idempotencyKey);
+        if (previousOrderNumber != null) {
+            log.info("Replaying idempotency key {} for user {} - returning order {}",
+                    idempotencyKey, userId, previousOrderNumber);
+            return PlaceOrderResult.duplicate(previousOrderNumber);
+        }
+
+        boolean acquired = idempotencyRedisRepository.tryAcquire(userId, idempotencyKey);
+        if (acquired) {
+            return null;
+        }
+
+        // Losing this race means an identical request is mid-flight right now, started by another
+        // thread (or another pod) a moment before this one.
+        TicketOrder inFlight = orderDomainService.findByIdempotencyKey(userId, idempotencyKey);
+        if (inFlight != null) {
+            return PlaceOrderResult.duplicate(inFlight.getOrderNumber());
+        }
+        return PlaceOrderResult.rejected("DUPLICATE_IN_PROGRESS",
+                "An identical request is being processed, please retry shortly");
+    }
+
+    /**
+     * Called only once stock is already reserved in Redis, so every exit path here - success or
+     * failure - must either use that stock (by persisting the order) or give it back.
+     */
+    private PlaceOrderResult createOrderAndStartSaga(PlaceOrderCommand command, TicketDetail ticketItem) {
+        Long userId = command.getUserId();
+        String idempotencyKey = command.getIdempotencyKey();
         String orderNumber = OrderNumber.generate();
-        String sagaId = UUID.randomUUID().toString();
 
         try {
             BigDecimal unitPrice = BigDecimal.valueOf(
@@ -136,7 +169,7 @@ public class OrderAppServiceImpl implements OrderAppService {
             List<TicketOrderItem> items = buildItems(command, orderNumber, unitPrice);
             OrderContext context = buildContext(command, totalAmount);
 
-            orderTransactionalWriter.persistOrderAndStartSaga(order, items, sagaId, context);
+            orderTransactionalWriter.persistOrderAndStartSaga(order, items, context);
 
             idempotencyRedisRepository.rememberResult(userId, idempotencyKey, orderNumber);
             log.info("Accepted order {} - user {}, item {}, qty {}, amount {}",

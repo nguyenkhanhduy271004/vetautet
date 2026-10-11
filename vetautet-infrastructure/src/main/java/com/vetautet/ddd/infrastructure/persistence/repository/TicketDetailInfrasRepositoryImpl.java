@@ -30,19 +30,10 @@ public class TicketDetailInfrasRepositoryImpl implements TicketDetailRepository 
         return ticketDetailSqlMapper.decreaseStockLevel2(ticketId, quantity) > 0;
     }
 
-    /**
-     * NOTE - pre-existing behaviour preserved on purpose: this delegates to
-     * {@code decreaseStockLevel2}, not to the CAS statement, exactly as the JPA version did. So
-     * the {@code /order/{id}/{qty}/cas} endpoint is not doing compare-and-set at the DB level, and
-     * its oversell protection comes only from the Redis Lua script in front of it.
-     *
-     * <p>The correct statement exists as {@link TicketDetailSqlMapper#decreaseStockLevel3Cas} -
-     * switching the call below to it is a one-line change.
-     */
     @Override
     public boolean decreaseStockLevel3Cas(Long ticketId, int oldStockAvailable, int quantity) {
         log.info("Run test:decreaseStockLevel3Cas with: | {}, {}", ticketId, quantity);
-        return ticketDetailSqlMapper.decreaseStockLevel2(ticketId, quantity) > 0;
+        return ticketDetailSqlMapper.decreaseStockLevel3Cas(ticketId, quantity, oldStockAvailable) > 0;
     }
 
     @Override

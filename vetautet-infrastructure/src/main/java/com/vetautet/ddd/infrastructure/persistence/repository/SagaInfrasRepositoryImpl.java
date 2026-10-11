@@ -1,7 +1,6 @@
 package com.vetautet.ddd.infrastructure.persistence.repository;
 
 import com.vetautet.ddd.domain.model.entity.SagaInstance;
-import com.vetautet.ddd.domain.model.entity.SagaStepLog;
 import com.vetautet.ddd.domain.model.enums.SagaStatus;
 import com.vetautet.ddd.domain.model.enums.SagaStep;
 import com.vetautet.ddd.domain.repository.SagaRepository;
@@ -32,25 +31,10 @@ public class SagaInfrasRepositoryImpl implements SagaRepository {
     }
 
     @Override
-    public SagaInstance findBySagaId(String sagaId) {
-        return sagaSqlMapper.findBySagaId(sagaId);
-    }
-
-    @Override
     public boolean compareAndSwap(String sagaId, int expectedVersion,
                                   SagaStep nextStep, SagaStatus nextStatus, String lastError) {
         return sagaSqlMapper.compareAndSwap(
                 sagaId, expectedVersion, nextStep.order(), nextStatus.code(), lastError) > 0;
-    }
-
-    @Override
-    public int insertStepLog(SagaStepLog stepLog) {
-        return sagaSqlMapper.insertStepLog(stepLog);
-    }
-
-    @Override
-    public boolean stepLogExists(String messageId) {
-        return sagaSqlMapper.countStepLogByMessageId(messageId) > 0;
     }
 
     @Override

@@ -18,7 +18,7 @@ spring:
       minimum-idle: 10
       connection-timeout: 3000   # fail fast instead of piling up threads waiting for a connection
       max-lifetime: 1800000
-    url: jdbc:mysql://localhost:3316/vetautet?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&rewriteBatchedStatements=true
+    url: jdbc:mysql://localhost:3316/vetautet?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&rewriteBatchedStatements=true
     username: root
     password: root1234
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -99,32 +99,11 @@ vetautet:
     simulated-failure-rate: 0.0   # raise (e.g. 0.1) to exercise the compensation path
   shipping:
     issuer: simulated
+  admin:
+    # Required to call /api/admin/saga/**; requests must send it back as the X-Admin-Token header.
+    # Left blank here on purpose - an unset token closes the route rather than leaving it open.
+    token: ""
 
-resilience4j:
-  circuitbreaker:
-    instances:
-      checkRandom:
-        registerHealthIndicator: true
-        slidingWindowSize: 10
-        permittedNumberOfCallsInHalfOpenState: 3
-        #        slidingWindowType: TIME_BASED
-        minimumNumberOfCalls: 5
-        waitDurationInOpenState: 5s
-        failureRateThreshold: 50
-        eventConsumerBufferSize: 10
-
-  ratelimiter:
-    instances:
-      backendA:
-        limitForPeriod: 2
-        limitRefreshPeriod: 10s
-        timeoutDuration: 0
-        registerHealthIndicator: true
-        eventConsumerBufferSize: 100
-      backendB:
-        limitForPeriod: 5
-        limitRefreshPeriod: 10s
-        timeoutDuration: 3s
 management:
   health:
     circuitbreakers:

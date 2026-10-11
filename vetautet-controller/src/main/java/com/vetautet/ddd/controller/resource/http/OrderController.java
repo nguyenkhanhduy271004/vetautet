@@ -12,10 +12,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 /**
  * The saga-driven booking API, mounted separately from the original {@code /order} and
@@ -48,15 +45,5 @@ public class OrderController {
     public ResultMessage<OrderDetailDTO> getOrder(@PathVariable("orderNumber") String orderNumber) {
         log.debug("Fetching order {}", orderNumber);
         return ResultUtil.data(orderAppService.getOrder(orderNumber));
-    }
-
-    /** {@code months} is capped because each extra month is another physical table to scan. */
-    @GetMapping("/user/{userId}")
-    public ResultMessage<List<OrderDetailDTO>> getOrdersOfUser(
-            @PathVariable("userId") Long userId,
-            @RequestParam(name = "months", defaultValue = "3") int months,
-            @RequestParam(name = "limit", defaultValue = "20") int limit) {
-        log.debug("Fetching orders for user {} - months={} limit={}", userId, months, limit);
-        return ResultUtil.data(orderAppService.getOrdersOfUser(userId, Math.min(months, 12), Math.min(limit, 100)));
     }
 }

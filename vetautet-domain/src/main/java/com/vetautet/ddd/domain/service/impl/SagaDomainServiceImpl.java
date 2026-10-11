@@ -1,18 +1,16 @@
 package com.vetautet.ddd.domain.service.impl;
 
 import com.vetautet.ddd.domain.model.entity.SagaInstance;
-import com.vetautet.ddd.domain.model.entity.SagaStepLog;
 import com.vetautet.ddd.domain.model.enums.SagaStatus;
 import com.vetautet.ddd.domain.model.enums.SagaStep;
-import com.vetautet.ddd.domain.model.enums.StepResult;
 import com.vetautet.ddd.domain.repository.SagaRepository;
 import com.vetautet.ddd.domain.service.SagaDomainService;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @Slf4j
@@ -25,11 +23,10 @@ public class SagaDomainServiceImpl implements SagaDomainService {
     }
 
     @Override
-    public SagaInstance start(String sagaId, String orderNumber, String payload) {
+    public SagaInstance start(String orderNumber) {
         SagaInstance saga = new SagaInstance()
-                .setSagaId(sagaId)
+                .setSagaId(UUID.randomUUID().toString())
                 .setOrderNumber(orderNumber)
-                .setPayload(payload)
                 .withStep(SagaStep.ORDER)
                 .withStatus(SagaStatus.RUNNING);
         saga.setVersion(0);
@@ -44,44 +41,20 @@ public class SagaDomainServiceImpl implements SagaDomainService {
     }
 
     @Override
-    public boolean transition(SagaInstance saga, SagaStep nextStep, SagaStatus nextStatus, String lastError) {
+    public boolean advance(SagaInstance saga, SagaStep nextStep, SagaStatus nextStatus, String lastError) {
         boolean won = sagaRepository.compareAndSwap(
-                saga.getSagaId(),
-                saga.getVersion(),
-                nextStep,
-                nextStatus,
-                lastError);
+                saga.getSagaId(), saga.getVersion(), nextStep, nextStatus, lastError);
 
         if (!won) {
-            log.info("CAS lost for saga {} (expected version {}) - another message already advanced it",
-                    saga.getSagaId(), saga.getVersion());
+            log.info("CAS lost for order {} (expected version {}) - another message already advanced it",
+                    saga.getOrderNumber(), saga.getVersion());
             return false;
         }
 
-        // Keep the in-memory copy in sync so the next call uses the right version.
+        // Keep the in-memory copy in sync in case the caller advances it again right after.
         saga.withStep(nextStep).withStatus(nextStatus).setVersion(saga.getVersion() + 1);
         saga.setLastError(lastError);
         return true;
-    }
-
-    @Override
-    public boolean recordStepOnce(String sagaId, String orderNumber, SagaStep step,
-                                  StepResult result, String messageId, String detail) {
-        SagaStepLog stepLog = new SagaStepLog()
-                .setSagaId(sagaId)
-                .setOrderNumber(orderNumber)
-                .setStep(step.order())
-                .setResult(result.name())
-                .setMessageId(messageId)
-                .setDetail(detail);
-
-        try {
-            // UNIQUE(message_id) is the latch: a second delivery of the same message stops here.
-            return sagaRepository.insertStepLog(stepLog) > 0;
-        } catch (DuplicateKeyException e) {
-            log.info("Message {} was already processed - skipping", messageId);
-            return false;
-        }
     }
 
     @Override

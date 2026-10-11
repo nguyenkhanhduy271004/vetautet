@@ -1,9 +1,9 @@
 package com.vetautet.ddd.application.service.ticket.cache;
 
-import com.vetautet.ddd.application.model.cache.TicketDetailCache;
-import com.vetautet.ddd.domain.model.entity.TicketDetail;
-import com.vetautet.ddd.infrastructure.cache.redis.RedisInfrasService;
 import org.springframework.stereotype.Component;
+
+import com.vetautet.ddd.application.model.cache.TicketDetailCache;
+import com.vetautet.ddd.infrastructure.cache.redis.RedisInfrasService;
 
 @Component
 public class TicketDetailDistributedCache {

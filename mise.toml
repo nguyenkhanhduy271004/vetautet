@@ -1,0 +1,6 @@
+[tools]
+java = "17.0.2"
+
+[tools."http:maven"]
+version = "3.9.16"
+url = "https://dlcdn.apache.org/maven/maven-3/{{version}}/binaries/apache-maven-{{version}}-bin.tar.gz"

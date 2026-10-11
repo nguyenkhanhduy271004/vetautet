@@ -1,13 +1,11 @@
 package com.vetautet.ddd.application.saga.step;
 
 import com.vetautet.ddd.application.messaging.OrderContext;
-import com.vetautet.ddd.application.messaging.SagaMessage;
-import com.vetautet.ddd.application.messaging.SagaMessageCodec;
-import com.vetautet.ddd.application.saga.SagaReplyPublisher;
+import com.vetautet.ddd.application.saga.SagaEvent;
+import com.vetautet.ddd.application.saga.SagaEventPublisher;
 import com.vetautet.ddd.domain.exception.BusinessException;
 import com.vetautet.ddd.domain.model.entity.ShippingOrder;
 import com.vetautet.ddd.domain.model.enums.ShippingStatus;
-import com.vetautet.ddd.domain.model.enums.StepResult;
 import com.vetautet.ddd.domain.service.ShippingDomainService;
 import com.vetautet.ddd.infrastructure.messaging.kafka.KafkaTopics;
 import lombok.extern.slf4j.Slf4j;
@@ -19,35 +17,31 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class ShippingStepListener {
 
-    private final SagaMessageCodec sagaMessageCodec;
+    private final SagaEventPublisher sagaEventPublisher;
     private final ShippingDomainService shippingDomainService;
-    private final SagaReplyPublisher sagaReplyPublisher;
 
-    public ShippingStepListener(SagaMessageCodec sagaMessageCodec,
-                                ShippingDomainService shippingDomainService,
-                                SagaReplyPublisher sagaReplyPublisher) {
-        this.sagaMessageCodec = sagaMessageCodec;
+    public ShippingStepListener(SagaEventPublisher sagaEventPublisher,
+                                ShippingDomainService shippingDomainService) {
+        this.sagaEventPublisher = sagaEventPublisher;
         this.shippingDomainService = shippingDomainService;
-        this.sagaReplyPublisher = sagaReplyPublisher;
     }
 
     @KafkaListener(
             topics = KafkaTopics.COMMAND_SHIPPING,
             groupId = KafkaTopics.GROUP_SHIPPING,
             containerFactory = "kafkaListenerContainerFactory")
-    public void onShippingCommand(String payload) {
-        SagaMessage command = sagaMessageCodec.decode(payload);
-        log.debug("SHIPPING command received for order {} - action {}",
-                command.getOrderNumber(), command.getAction());
+    public void onCommand(String payload) {
+        SagaEvent command = sagaEventPublisher.decode(payload);
+        log.debug("SHIPPING command for order {} - compensate={}", command.getOrderNumber(), command.isCompensate());
 
-        if (command.isCompensation()) {
+        if (command.isCompensate()) {
             compensate(command);
-            return;
+        } else {
+            execute(command);
         }
-        execute(command);
     }
 
-    private void execute(SagaMessage command) {
+    private void execute(SagaEvent command) {
         OrderContext context = command.getContext();
         try {
             ShippingOrder shipping = shippingDomainService.arrangeShipping(
@@ -58,30 +52,26 @@ public class ShippingStepListener {
                     context.getRecipientContact());
 
             if (shipping != null && shipping.statusEnum() == ShippingStatus.ISSUED) {
-                sagaReplyPublisher.publish(command.reply(StepResult.SUCCESS, null, null));
+                sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(true, null));
             } else {
                 String reason = shipping == null ? "NO_SHIPPING_RECORD" : shipping.getFailureReason();
                 log.warn("SHIPPING step failed for order {} - {}", command.getOrderNumber(), reason);
-                sagaReplyPublisher.publish(
-                        command.reply(StepResult.FAILED, "TICKET_ISSUE_FAILED", reason));
+                sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(false, reason));
             }
 
         } catch (BusinessException e) {
-            log.warn("SHIPPING step rejected for order {} - {}: {}",
-                    command.getOrderNumber(), e.getCode(), e.getMessage());
-            sagaReplyPublisher.publish(command.reply(StepResult.FAILED, e.getCode(), e.getMessage()));
+            log.warn("SHIPPING step rejected for order {} - {}", command.getOrderNumber(), e.getMessage());
+            sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(false, e.getMessage()));
         }
     }
 
-    private void compensate(SagaMessage command) {
-        boolean cancelled = shippingDomainService.cancelShipping(
-                command.getOrderNumber(), "Saga compensation");
+    private void compensate(SagaEvent command) {
+        boolean cancelled = shippingDomainService.cancelShipping(command.getOrderNumber(), "Saga compensation");
 
         if (!cancelled) {
             log.error("Ticket revocation failed for order {} - will retry", command.getOrderNumber());
-            throw new IllegalStateException(
-                    "Ticket revocation failed for order " + command.getOrderNumber() + " - will retry");
+            throw new IllegalStateException("Ticket revocation failed for order " + command.getOrderNumber());
         }
-        sagaReplyPublisher.publish(command.reply(StepResult.COMPENSATED, null, null));
+        sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(true, null));
     }
 }

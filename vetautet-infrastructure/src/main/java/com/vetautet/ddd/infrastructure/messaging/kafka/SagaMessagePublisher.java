@@ -7,10 +7,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Publishes saga messages. Only the outbox dispatcher calls this - business code writes an outbox
- * row inside its own transaction instead, which is what rules out "row committed but message lost".
- */
+/** Publishes saga messages to Kafka on behalf of {@code SagaEventPublisher}. */
 @Component
 @Slf4j
 public class SagaMessagePublisher {

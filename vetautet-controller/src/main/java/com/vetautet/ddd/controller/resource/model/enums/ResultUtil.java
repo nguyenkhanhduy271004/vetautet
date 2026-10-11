@@ -12,7 +12,7 @@ public class ResultUtil<T> {
     /**
      * Lớp trừu tượng, lưu trữ kết quả
      */
-    private final com.vetautet.ddd.controller.resource.model.vo.ResultMessage<T> responseMessage;
+    private final ResultMessage<T> responseMessage;
     /**
      * Phản hồi thành công
      */
