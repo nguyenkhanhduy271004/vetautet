@@ -1,16 +1,11 @@
 package com.vetautet.ddd.domain.model.enums;
 
-/**
- * Steps of the booking saga. Declaration order is execution order; compensation walks it backwards.
- */
 public enum SagaStep {
 
-    /** Recorded synchronously inside the booking request. */
     ORDER(0),
     PAYMENT(1),
     INVENTORY(2),
     SHIPPING(3),
-    /** End marker, not an executable step. */
     DONE(4);
 
     private final int order;

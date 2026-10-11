@@ -1,26 +1,16 @@
 package com.vetautet.ddd.domain.model.enums;
 
-/**
- * Order lifecycle, driven by the saga.
- *
- * <pre>
- * CREATED -> PAID -> INVENTORY_CONFIRMED -> SHIPPING_ARRANGED -> COMPLETED
- *    |         |             |                      |
- *    +---------+-------------+----------------------+--> CANCELLED (compensated)
- * </pre>
- */
 public enum OrderStatus {
 
-    /** Recorded, stock pre-deducted in Redis, waiting for payment. */
     CREATED(0),
     PAID(1),
     INVENTORY_CONFIRMED(2),
     SHIPPING_ARRANGED(3),
     COMPLETED(4),
-    /** Compensation finished - order cancelled, stock returned. */
     CANCELLED(5),
-    /** Compensation itself failed - needs manual intervention. */
-    FAILED(6);
+    FAILED(6),
+    PAYMENT_PROCESSING(7),
+    EXPIRED(8);
 
     private final int code;
 
@@ -42,6 +32,6 @@ public enum OrderStatus {
     }
 
     public boolean isTerminal() {
-        return this == COMPLETED || this == CANCELLED || this == FAILED;
+        return this == COMPLETED || this == CANCELLED || this == FAILED || this == EXPIRED;
     }
 }

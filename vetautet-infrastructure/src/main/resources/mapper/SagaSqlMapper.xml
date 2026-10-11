@@ -43,11 +43,7 @@
         WHERE saga_id = #{sagaId}
     </select>
 
-    <!--
-        The concurrency control. "AND version = #{expectedVersion}" means only the caller that
-        read the row in its current shape can move it on - one wins, the rest get 0 and stop.
-        Cheaper than a distributed lock, with no lock left dangling if a pod dies.
-    -->
+    <!-- Optimistic lock: only the caller holding the current version wins; others get 0 rows and stop. -->
     <update id="compareAndSwap">
         UPDATE saga_instance
         SET current_step = #{nextStep},
@@ -59,7 +55,7 @@
           AND version = #{expectedVersion}
     </update>
 
-    <!-- INSERT IGNORE on UNIQUE(message_id) - the consumer-side idempotency latch. -->
+    <!-- INSERT IGNORE on UNIQUE(message_id): consumer-side idempotency latch. -->
     <insert id="insertStepLog" useGeneratedKeys="true" keyProperty="stepLog.id">
         INSERT IGNORE INTO saga_step_log (
             saga_id, order_number, step, result, message_id, detail
@@ -75,7 +71,6 @@
         WHERE message_id = #{messageId}
     </select>
 
-    <!-- Sagas still RUNNING or COMPENSATING that have not moved for a while. -->
     <select id="findStale" resultMap="sagaMap">
         SELECT <include refid="columns"/>
         FROM saga_instance

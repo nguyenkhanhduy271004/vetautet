@@ -7,16 +7,12 @@ import org.apache.ibatis.annotations.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** MyBatis mapper for {@code outbox_message}. */
 @Mapper
 public interface OutboxSqlMapper {
 
     int insert(@Param("message") OutboxMessage message);
 
-    /**
-     * {@code SELECT ... FOR UPDATE SKIP LOCKED}. Must run inside a transaction - the rows stay
-     * locked until commit so a second dispatcher pod skips past them to rows of its own.
-     */
+    // FOR UPDATE SKIP LOCKED: must run in a transaction so concurrent dispatchers skip each other's rows.
     List<OutboxMessage> lockBatchForDispatch(@Param("limit") int limit);
 
     int markSent(@Param("id") Long id);

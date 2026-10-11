@@ -22,12 +22,7 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         this.paymentGateway = paymentGateway;
     }
 
-    /**
-     * Deliberately not {@code @Transactional}: the gateway call in the middle can take seconds,
-     * and holding a HikariCP connection for that long would exhaust the pool at peak. Split into
-     * three short beats instead - write PENDING, call the gateway, write the outcome. The PENDING
-     * row is what lets the reconciliation job find hung transactions.
-     */
+    /** Not @Transactional: a slow gateway call would hold a pooled connection and exhaust the pool at peak. */
     @Override
     public PaymentTransaction charge(String orderNumber, Long userId, BigDecimal amount, String paymentMethod) {
         log.debug("Charging order {} - user {}, amount {}, method {}",
@@ -49,7 +44,6 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
                     .withStatus(PaymentStatus.PENDING);
 
             if (paymentRepository.insertIfAbsent(pending) == 0) {
-                // UNIQUE(order_number) stopped a concurrent consumer - read back its outcome.
                 existing = paymentRepository.findByOrderNumber(orderNumber);
                 if (existing != null && existing.statusEnum() != PaymentStatus.PENDING) {
                     log.info("Concurrent consumer already settled order {} as {}",
@@ -85,7 +79,6 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
             return true;
         }
         if (payment.statusEnum() != PaymentStatus.CAPTURED) {
-            // PENDING or FAILED: the money never left the customer.
             log.info("Order {} is {} - no refund needed", orderNumber, payment.statusEnum());
             return true;
         }

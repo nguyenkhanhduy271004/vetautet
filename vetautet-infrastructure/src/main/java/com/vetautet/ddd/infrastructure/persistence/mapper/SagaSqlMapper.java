@@ -7,7 +7,6 @@ import org.apache.ibatis.annotations.Param;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** MyBatis mapper for the saga tables - single tables, not partitioned. */
 @Mapper
 public interface SagaSqlMapper {
 
@@ -15,11 +14,6 @@ public interface SagaSqlMapper {
 
     SagaInstance findByOrderNumber(@Param("orderNumber") String orderNumber);
 
-    /**
-     * The CAS statement: {@code ... WHERE saga_id = ? AND version = ?}. MySQL reports 1 row
-     * affected for the winner and 0 for everyone else, which is exactly the signal the
-     * coordinator needs.
-     */
     int compareAndSwap(@Param("sagaId") String sagaId,
                        @Param("expectedVersion") int expectedVersion,
                        @Param("nextStep") int nextStep,

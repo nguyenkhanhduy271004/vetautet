@@ -21,7 +21,7 @@
         confirmed_at, released_at, created_at, updated_at
     </sql>
 
-    <!-- INSERT IGNORE on UNIQUE(order_number) - the latch against decrementing stock twice. -->
+    <!-- INSERT IGNORE on UNIQUE(order_number): idempotency latch against decrementing stock twice. -->
     <insert id="insertIfAbsent" useGeneratedKeys="true" keyProperty="reservation.id">
         INSERT IGNORE INTO inventory_reservation (
             order_number, ticket_item_id, quantity, status
@@ -37,7 +37,6 @@
         WHERE order_number = #{orderNumber}
     </select>
 
-    <!-- RESERVED -> CONFIRMED. -->
     <update id="confirm">
         UPDATE inventory_reservation
         SET status = 1,
@@ -47,10 +46,7 @@
           AND status = 0
     </update>
 
-    <!--
-        RESERVED/CONFIRMED -> RELEASED. "status IN (0,1)" makes the release exactly-once: only the
-        caller that gets 1 affected row may add stock back.
-    -->
+    <!-- status IN (0,1) makes release exactly-once: only the caller that gets 1 row may add stock back. -->
     <update id="release">
         UPDATE inventory_reservation
         SET status = 2,

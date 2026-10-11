@@ -10,15 +10,7 @@ import org.springframework.stereotype.Component;
 import java.util.HashSet;
 import java.util.Set;
 
-/**
- * Keeps the monthly order tables rolling forward.
- *
- * <p>Creating them ahead of time matters: otherwise the first order of a new month pays for DDL,
- * and every concurrent request piles up behind the same DDL lock at the worst possible moment.
- *
- * <p>An in-memory set caches which tables are known to exist so the hot path never queries
- * {@code information_schema}.
- */
+// Tables are created ahead of time so the first orders of a new month don't pile up behind a DDL lock.
 @Component
 @Slf4j
 public class MonthlyPartitionManager {
@@ -39,8 +31,6 @@ public class MonthlyPartitionManager {
         try {
             ensureUpcomingPartitions();
         } catch (Exception e) {
-            // Never block startup: an operator may have created the tables by hand, or the
-            // account may lack DDL rights in production.
             log.error("Could not prepare monthly partitions on startup - check DDL permissions", e);
         }
     }
@@ -76,7 +66,6 @@ public class MonthlyPartitionManager {
         }
     }
 
-    /** Destructive - only call after the month has been archived. Nothing invokes it automatically. */
     public void dropPartition(PartitionKey partition) {
         for (String baseTable : TableNames.MONTHLY_TABLES) {
             String tableName = partition.table(baseTable);

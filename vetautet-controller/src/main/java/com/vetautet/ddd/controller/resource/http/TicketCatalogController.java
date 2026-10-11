@@ -13,10 +13,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * Browse API: what's on sale, before the customer has a {@code ticketItemId} to order. Mounted
- * separately from the legacy {@code /ticket} endpoint, which stays untouched.
- */
 @RestController
 @RequestMapping("/api/tickets")
 @Slf4j
@@ -28,7 +24,6 @@ public class TicketCatalogController {
         this.ticketDetailAppService = ticketDetailAppService;
     }
 
-    /** Ticket classes currently on sale, with live Redis stock where the warm-up has run. */
     @GetMapping
     public ResultMessage<List<TicketDetailDTO>> listTickets() {
         return ResultUtil.data(ticketDetailAppService.listTickets());

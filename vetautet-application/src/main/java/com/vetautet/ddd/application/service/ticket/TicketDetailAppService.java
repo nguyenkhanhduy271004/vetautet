@@ -8,7 +8,6 @@ public interface TicketDetailAppService {
 
     TicketDetailDTO getTicketDetailById(Long ticketId, Long version);
 
-    /** Ticket classes currently on sale, with live Redis stock where the warm-up has run. */
     List<TicketDetailDTO> listTickets();
 }
 

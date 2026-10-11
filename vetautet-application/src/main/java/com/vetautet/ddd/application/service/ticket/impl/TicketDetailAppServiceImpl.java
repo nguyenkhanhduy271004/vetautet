@@ -21,11 +21,9 @@ import java.util.List;
 @Slf4j
 public class TicketDetailAppServiceImpl implements TicketDetailAppService {
 
-    // CALL Service Domain Module
     @Autowired
     private TicketDetailDomainService ticketDetailDomainService;
 
-    // CALL CACHE
     @Autowired
     private TicketDetailCacheService ticketDetailCacheService;
 

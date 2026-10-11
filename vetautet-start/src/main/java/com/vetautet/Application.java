@@ -4,13 +4,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-/**
- * Entry point.
- *
- * <p>{@code @EnableScheduling} is required, not optional: the outbox dispatcher, the stock warm-up,
- * the monthly partition roll-forward and the saga reconciliation sweep are all {@code @Scheduled}.
- * Without it the application starts fine and then quietly never publishes a single saga message.
- */
+// @EnableScheduling is required: outbox, stock warm-up, partition roll-forward and saga reconciliation are @Scheduled.
 @SpringBootApplication
 @EnableScheduling
 public class Application {

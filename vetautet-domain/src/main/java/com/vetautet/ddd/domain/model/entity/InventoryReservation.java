@@ -8,12 +8,6 @@ import lombok.experimental.Accessors;
 
 import java.time.LocalDateTime;
 
-/**
- * Stock reservation ledger (table {@code inventory_reservation}), one row per order.
- *
- * <p>Records whether the order has actually decremented DB stock, which is what makes both the
- * INVENTORY step and its compensation idempotent.
- */
 @Data
 @Accessors(chain = true)
 @NoArgsConstructor

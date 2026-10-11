@@ -1,37 +1,15 @@
 package com.vetautet.ddd.controller.resource.model.enums;
 
-/**
- * Trả về mã trạng thái
- * Chữ số đầu tiên: 1: Sản phẩm; 2: Người dùng; 3: Giao dịch,
- * 4: Khuyến mãi, 5: Cửa hàng, 6: Trang web, 7: Cài đặt, 8: Khác
- *
- * @author vantrang
- */
 public enum ResultCode {
 
-    /**
-     * Mã trạng thái thành công
-     */
     SUCCESS(200, "Thành công"),
 
-    /**
-     * Tham số bất thường
-     */
     PARAMS_ERROR(4002, "Tham số bất thường"),
 
-    /**
-     * Mã lỗi trả về
-     */
     DEMO_SITE_FORBIDDEN_ERROR(4001, "Trang web demo không được phép sử dụng"),
 
-    /**
-     * Mã lỗi trả về
-     */
     ERROR(400, "Máy chủ bận, vui lòng thử lại sau"),
 
-    /**
-     * Người dùng
-     */
     USER_SESSION_EXPIRED(20004, "Phiên đăng nhập của người dùng đã hết hạn, vui lòng đăng nhập lại"),
     USER_PERMISSION_ERROR(20005, "Quyền hạn không đủ"),
     USER_PASSWORD_ERROR(20010, "Mật khẩu không chính xác"),
@@ -39,11 +17,6 @@ public enum ResultCode {
     EMPLOYEE_NOT_FOUND(20027, "Nhân viên không tồn tại"),
     EMPLOYEE_DISABLED(20031, "Nhân viên đã bị vô hiệu hóa"),
     USER_NOT_FOUND(20002, "Người dùng không tồn tại hoặc tài khoản đã bị vô hiệu hóa"),
-
-
-    /**
-     * Cửa hàng
-     */
 
     STORE_NOT_FOUND(50001, "Không tìm thấy cửa hàng"),
     STORE_NAME_ALREADY_EXISTS(50002, "Tên cửa hàng đã tồn tại!"),
@@ -56,10 +29,6 @@ public enum ResultCode {
     STORE_STATUS_IN_PROGRESS(50011, "Cửa hàng đang trong quá trình đăng ký hoặc phê duyệt, vui lòng không thực hiện thao tác lặp lại"),
     STORE_SHIPPING_ADDRESS_REQUIRED(50012, "Vui lòng điền địa chỉ giao hàng"),
 
-
-    /**
-     * Sản phẩm
-     */
     PRODUCT_ERROR(11001, "Sản phẩm lỗi, vui lòng thử lại sau"),
     PRODUCT_NOT_EXIST(11001, "Sản phẩm đã hết hàng"),
     PRODUCT_NAME_ERROR(11002, "Tên sản phẩm không chính xác, tên phải từ 2-50 ký tự"),
@@ -90,9 +59,6 @@ public enum ResultCode {
     PRODUCT_TYPE_ERROR(11016, "Cần chọn loại sản phẩm"),
     PRODUCT_STOCK_IMPORT_ERROR(11018, "Nhập kho sản phẩm thất bại, vui lòng kiểm tra dữ liệu trong bảng"),
 
-    /**
-     * Thương hiệu
-     */
     PRODUCT_BRAND_SAVE_ERROR(14001, "Thêm thương hiệu thất bại"),
     PRODUCT_BRAND_UPDATE_ERROR(14002, "Cập nhật thương hiệu thất bại"),
     PRODUCT_BRAND_DISABLE_ERROR(14003, "Vô hiệu hóa thương hiệu thất bại"),
@@ -102,16 +68,10 @@ public enum ResultCode {
     PRODUCT_BRAND_BIND_ERROR(20005, "Thương hiệu đã được liên kết với sản phẩm, vui lòng hủy liên kết trước"),
     PRODUCT_BRAND_NOT_EXIST(20004, "Thương hiệu không tồn tại"),
 
-    /**
-     * Thông số kỹ thuật
-     */
     PRODUCT_SPEC_SAVE_ERROR(13001, "Lưu thông số kỹ thuật thất bại"),
     PRODUCT_SPEC_UPDATE_ERROR(13002, "Cập nhật thông số kỹ thuật thất bại"),
     PRODUCT_SPEC_DELETE_ERROR(13003, "Phân loại đã liên kết với thông số kỹ thuật này, vui lòng hủy liên kết trước"),
 
-    /**
-     * Danh mục
-     */
     PRODUCT_CATEGORY_NOT_EXIST(10001, "Danh mục sản phẩm không tồn tại"),
     PRODUCT_CATEGORY_NAME_IS_EXIST(10002, "Tên danh mục này đã tồn tại"),
     PRODUCT_CATEGORY_PARENT_NOT_EXIST(10003, "Tên danh mục này đã tồn tại"),
@@ -125,23 +85,14 @@ public enum ResultCode {
     PRODUCT_CATEGORY_DELETE_FLAG_ERROR(10010, "Trạng thái của danh mục con không thể khác với trạng thái của danh mục cha!"),
     PRODUCT_CATEGORY_COMMISSION_RATE_ERROR(10011, "Tỷ lệ hoa hồng của danh mục không chính xác!"),
 
-
-    /**
-     * Tham số
-     */
     PRODUCT_PARAMETER_SAVE_ERROR(12001, "Thêm tham số thất bại"),
     PRODUCT_PARAMETER_UPDATE_ERROR(12002, "Chỉnh sửa tham số thất bại"),
 
-    /**
-     * Ngoại lệ hệ thống
-     */
     RATE_LIMIT_ERROR(1003, "Truy cập quá thường xuyên, vui lòng thử lại sau"),
     ;
 
-
     private final Integer code;
     private final String message;
-
 
     ResultCode(Integer code, String message) {
         this.code = code;

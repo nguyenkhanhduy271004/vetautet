@@ -8,11 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.servlet.HandlerInterceptor;
 
-/**
- * Gate for {@code /api/admin/**}. Requires header {@code X-Admin-Token} to match
- * {@code vetautet.admin.token}. No token configured means the route is closed, not open - an
- * unset secret must never silently mean "no auth".
- */
+// No configured vetautet.admin.token closes /api/admin/** rather than disabling auth.
 @Component
 @Slf4j
 public class AdminAuthInterceptor implements HandlerInterceptor {

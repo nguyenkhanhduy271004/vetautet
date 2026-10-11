@@ -67,6 +67,10 @@ vetautet:
     max-quantity-per-order: 5     # per order
     max-tickets-per-user: 10      # per user per ticket class, enforced inside the reserve Lua script
     idempotency-ttl-seconds: 900
+    payment-timeout-minutes: 15                   # unpaid orders are expired and their tickets returned after this
+    payment-timeout-poll-interval-ms: 1000        # how often the worker scans the order:expire ZSET
+    payment-timeout-batch-size: 500
+    payment-timeout-safety-net-interval-ms: 60000 # MySQL scan for unpaid orders the ZSET missed
   stock:
     warmup-enabled: true
     warmup-interval-ms: 60000

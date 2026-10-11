@@ -8,10 +8,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+// Path and GET verb are kept as-is because Aggregate Report.jmx calls them.
 @RestController
 @RequestMapping("/order")
 @Slf4j
-public class TicketOrderController {
+public class StockBenchmarkController {
 
     @Autowired
     private TicketOrderAppService ticketOrderAppService;

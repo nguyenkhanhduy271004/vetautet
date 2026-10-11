@@ -10,14 +10,6 @@ import java.math.BigDecimal;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Stand-in payment provider so the saga can be exercised without a real PSP. To use a real one,
- * add its {@link PaymentGateway} bean and set {@code vetautet.payment.gateway} to something other
- * than {@code simulated}.
- *
- * <p>It models the two properties the saga depends on: charges are idempotent on the key, and a
- * configurable share of attempts fail so the compensation path actually gets exercised.
- */
 @Component
 @ConditionalOnProperty(name = "vetautet.payment.gateway", havingValue = "simulated", matchIfMissing = true)
 @Slf4j

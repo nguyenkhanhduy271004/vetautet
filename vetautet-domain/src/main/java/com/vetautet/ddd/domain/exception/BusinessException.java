@@ -1,11 +1,6 @@
 package com.vetautet.ddd.domain.exception;
 
-/**
- * An anticipated business failure (sold out, over the per-user limit, unknown order...).
- *
- * <p>The saga treats this as definitive and compensates instead of retrying; infrastructure
- * errors are the opposite.
- */
+/** The saga treats this as definitive and compensates instead of retrying. */
 public class BusinessException extends RuntimeException {
 
     private final String code;

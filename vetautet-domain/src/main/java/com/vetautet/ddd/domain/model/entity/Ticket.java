@@ -7,7 +7,6 @@ import lombok.experimental.Accessors;
 
 import java.util.Date;
 
-/** A ticket sale event (table {@code ticket}). Plain POJO - mapping lives in the MyBatis XML. */
 @Data
 @Accessors(chain = true)
 @NoArgsConstructor

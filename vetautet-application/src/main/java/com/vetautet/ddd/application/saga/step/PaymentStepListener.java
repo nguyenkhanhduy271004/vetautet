@@ -12,10 +12,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
-/**
- * PAYMENT step worker: charges the customer when run forward, refunds them when told to
- * compensate. Talks to nothing but the orchestrator, over Kafka, via replies.
- */
 @Component
 @Slf4j
 public class PaymentStepListener {
@@ -29,20 +25,20 @@ public class PaymentStepListener {
         this.paymentDomainService = paymentDomainService;
     }
 
-        @KafkaListener(
-                topics = KafkaTopics.COMMAND_PAYMENT,
-                groupId = KafkaTopics.GROUP_PAYMENT,
-                containerFactory = "kafkaListenerContainerFactory")
-        public void onCommand(String payload) {
-            SagaEvent command = sagaEventPublisher.decode(payload);
-            log.debug("PAYMENT command for order {} - compensate={}", command.getOrderNumber(), command.isCompensate());
+    @KafkaListener(
+            topics = KafkaTopics.COMMAND_PAYMENT,
+            groupId = KafkaTopics.GROUP_PAYMENT,
+            containerFactory = "kafkaListenerContainerFactory")
+    public void onCommand(String payload) {
+        SagaEvent command = sagaEventPublisher.decode(payload);
+        log.debug("PAYMENT command for order {} - compensate={}", command.getOrderNumber(), command.isCompensate());
 
-            if (command.isCompensate()) {
-                compensate(command);
-            } else {
-                execute(command);
-            }
+        if (command.isCompensate()) {
+            compensate(command);
+        } else {
+            execute(command);
         }
+    }
 
     private void execute(SagaEvent command) {
         OrderContext context = command.getContext();
@@ -65,11 +61,7 @@ public class PaymentStepListener {
         }
     }
 
-    /**
-     * A failure here is not reported as a failed step: there is no compensating the compensation.
-     * Throwing lets Kafka retry, with the saga left COMPENSATING so the reconciliation job can
-     * surface it.
-     */
+    // Throw instead of replying failure: a compensation can't be compensated, so let Kafka retry.
     private void compensate(SagaEvent command) {
         boolean refunded = paymentDomainService.refund(command.getOrderNumber());
 

@@ -8,10 +8,6 @@ import org.springframework.stereotype.Component;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Stand-in ticket issuing system. To use the real one, add its {@link TicketIssuerGateway} bean
- * and set {@code vetautet.shipping.issuer} to something other than {@code simulated}.
- */
 @Component
 @ConditionalOnProperty(name = "vetautet.shipping.issuer", havingValue = "simulated", matchIfMissing = true)
 @Slf4j
@@ -21,8 +17,6 @@ public class SimulatedTicketIssuerGateway implements TicketIssuerGateway {
 
     @Override
     public IssueResult issue(String orderNumber, String deliveryMethod, String recipientContact) {
-        // Idempotent, as the real system must be - re-issuing would put two valid codes for one
-        // seat in circulation.
         String trackingCode = issuedByOrderNumber.computeIfAbsent(
                 orderNumber, key -> "ETK-" + key.substring(Math.max(0, key.length() - 12)));
 

@@ -12,7 +12,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
-/** SHIPPING step worker - issues the e-ticket, the last step of the saga. */
 @Component
 @Slf4j
 public class ShippingStepListener {

@@ -40,7 +40,6 @@
         WHERE order_number = #{orderNumber}
     </select>
 
-    <!-- PENDING -> ISSUED. -->
     <update id="markIssued">
         UPDATE shipping_order
         SET status = 1,
@@ -51,7 +50,6 @@
           AND status = 0
     </update>
 
-    <!-- PENDING/ISSUED -> CANCELLED. A delivered ticket is not cancelled here. -->
     <update id="markCancelled">
         UPDATE shipping_order
         SET status = 3,

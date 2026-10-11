@@ -6,6 +6,7 @@ import com.vetautet.ddd.application.saga.SagaEventPublisher;
 import com.vetautet.ddd.domain.model.entity.SagaInstance;
 import com.vetautet.ddd.domain.model.entity.TicketOrder;
 import com.vetautet.ddd.domain.model.entity.TicketOrderItem;
+import com.vetautet.ddd.domain.model.enums.OrderStatus;
 import com.vetautet.ddd.domain.model.enums.SagaStep;
 import com.vetautet.ddd.domain.service.OrderDomainService;
 import com.vetautet.ddd.domain.service.SagaDomainService;
@@ -16,13 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/**
- * Writes the order and the saga instance, then fires the first PAYMENT event - this is the
- * "create order -> fire event -> saga takes over" entry point.
- *
- * <p>A separate bean rather than a private method, because {@code @Transactional} is applied by a
- * proxy and a call between two methods of the same bean bypasses it entirely.
- */
+/** Separate bean so @Transactional applies; a self-invocation would bypass the proxy. */
 @Component
 @Slf4j
 public class OrderTransactionalWriter {
@@ -40,13 +35,20 @@ public class OrderTransactionalWriter {
     }
 
     @Transactional
-    public void persistOrderAndStartSaga(TicketOrder order, List<TicketOrderItem> items, OrderContext context) {
+    public void persistOrder(TicketOrder order, List<TicketOrderItem> items) {
         orderDomainService.createOrder(order, items);
-        SagaInstance saga = sagaDomainService.start(order.getOrderNumber());
+    }
 
-        sagaEventPublisher.publish(KafkaTopics.COMMAND_PAYMENT,
-                SagaEvent.command(order.getOrderNumber(), SagaStep.PAYMENT, context));
+    // CREATED -> PAYMENT_PROCESSING is the same CAS the timeout uses (CREATED -> EXPIRED), so pay and expire cannot both win.
+    @Transactional
+    public boolean startPaymentSaga(String orderNumber, OrderContext context) {
+        if (!orderDomainService.advanceStatus(orderNumber, OrderStatus.CREATED, OrderStatus.PAYMENT_PROCESSING)) {
+            return false;
+        }
+        SagaInstance saga = sagaDomainService.start(orderNumber);
+        sagaEventPublisher.enqueue(KafkaTopics.COMMAND_PAYMENT, SagaEvent.command(orderNumber, SagaStep.PAYMENT, context));
 
-        log.info("Order {} persisted and saga {} started", order.getOrderNumber(), saga.getSagaId());
+        log.info("Order {} payment started - saga {}", orderNumber, saga.getSagaId());
+        return true;
     }
 }

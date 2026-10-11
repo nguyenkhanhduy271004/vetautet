@@ -24,12 +24,8 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
     }
 
     /**
-     * Writes the ledger row <b>before</b> decrementing stock, and the order must not be swapped:
-     * the other way round, a redelivered message would decrement first and only then discover the
-     * ledger row already existed, silently losing stock with nobody to give it back.
-     *
-     * <p>Both run in one transaction, so a short-stock exception also rolls the ledger row back
-     * and leaves a later retry free to start over.
+     * Ledger row must be written before the decrement: reversed, a redelivery would decrement twice.
+     * Same transaction, so a short-stock exception also rolls the ledger row back.
      */
     @Override
     @Transactional
@@ -56,8 +52,7 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
             return existing != null && existing.statusEnum() == InventoryStatus.CONFIRMED;
         }
 
-        // Conditional UPDATE (stock_available >= quantity): concurrent transactions cannot both
-        // take more than what is left, MySQL serialises them on the row lock.
+        // Conditional UPDATE: MySQL row lock stops concurrent transactions over-taking stock.
         if (!ticketDetailRepository.decreaseStockLevel1(ticketItemId, quantity)) {
             log.error("MySQL stock short for order {} (item {}, qty {}) - Redis and DB have drifted",
                     orderNumber, ticketItemId, quantity);
@@ -85,8 +80,7 @@ public class InventoryDomainServiceImpl implements InventoryDomainService {
 
         boolean stockWasDeducted = reservation.statusEnum() == InventoryStatus.CONFIRMED;
 
-        // Only the caller that wins this conditional UPDATE may add stock back; the loser must
-        // not, or stock would inflate on every redelivery.
+        // Only the winner of this conditional UPDATE may add stock back, or redeliveries inflate it.
         if (!inventoryRepository.release(orderNumber)) {
             log.info("Order {} was just released by another thread - skipping", orderNumber);
             return true;

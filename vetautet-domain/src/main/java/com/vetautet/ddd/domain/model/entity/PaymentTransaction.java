@@ -9,12 +9,6 @@ import lombok.experimental.Accessors;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/**
- * Payment transaction (table {@code payment_transaction}).
- *
- * <p>{@code orderNumber} is UNIQUE - that constraint is what makes the PAYMENT step idempotent
- * under Kafka redelivery.
- */
 @Data
 @Accessors(chain = true)
 @NoArgsConstructor

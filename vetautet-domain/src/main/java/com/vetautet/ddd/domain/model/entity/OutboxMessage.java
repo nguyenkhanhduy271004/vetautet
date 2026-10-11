@@ -8,13 +8,6 @@ import lombok.experimental.Accessors;
 
 import java.time.LocalDateTime;
 
-/**
- * Transactional outbox row.
- *
- * <p>DB writes and Kafka sends share no transaction, so the message is INSERTed in the same
- * transaction as the business data and a background job publishes it - either both happen or
- * neither does.
- */
 @Data
 @Accessors(chain = true)
 @NoArgsConstructor

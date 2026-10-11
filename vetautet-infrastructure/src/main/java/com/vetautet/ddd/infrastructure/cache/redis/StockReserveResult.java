@@ -1,12 +1,10 @@
 package com.vetautet.ddd.infrastructure.cache.redis;
 
-/** Return code of the reserve-stock Lua script. */
 public enum StockReserveResult {
 
     RESERVED(1),
     SOLD_OUT(0),
     USER_LIMIT_EXCEEDED(-1),
-    /** Stock key missing - the warm-up job has not run for this ticket class. */
     STOCK_NOT_WARMED(-2);
 
     private final int code;

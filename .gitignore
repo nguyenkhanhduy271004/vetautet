@@ -79,3 +79,7 @@ environment/elk/**/*.log
 # Maven
 # =========================
 target/
+# =========================
+# Benchmark output
+# =========================
+benchmark/reports/

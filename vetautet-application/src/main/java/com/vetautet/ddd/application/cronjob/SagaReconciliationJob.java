@@ -11,14 +11,7 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * Finds sagas that have stopped moving - a worker that died before publishing its reply, a message
- * that exhausted its retries onto the DLT, a badly timed restart. Nothing on the happy path
- * notices; the saga just sits there with a customer's money in it.
- *
- * <p>It reports rather than repairs on purpose: automatically re-driving a saga whose true state
- * is unknown is how one stuck order becomes a double refund. Alert on this output.
- */
+/** Reports, never repairs: re-driving a saga whose true state is unknown risks a double refund. */
 @Component
 @Slf4j
 public class SagaReconciliationJob {
@@ -49,7 +42,6 @@ public class SagaReconciliationJob {
             log.error("Found {} stuck sagas that have not moved for {} minutes",
                     stale.size(), stuckAfterMinutes);
             for (SagaInstance saga : stale) {
-                // One line per order so each is individually greppable and alertable.
                 log.error("STUCK SAGA order={} sagaId={} step={} status={} lastError={} updatedAt={}",
                         saga.getOrderNumber(),
                         saga.getSagaId(),
@@ -59,7 +51,6 @@ public class SagaReconciliationJob {
                         saga.getUpdatedAt());
 
                 if (saga.statusEnum() == SagaStatus.COMPENSATING) {
-                    // The worst kind: money may have moved and the undo did not finish.
                     log.error("Order {} is stuck mid-compensation - manual review required",
                             saga.getOrderNumber());
                 }

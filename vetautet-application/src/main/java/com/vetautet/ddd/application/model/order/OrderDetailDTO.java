@@ -7,7 +7,6 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** Read model of an order, assembled across the order, payment, shipping and saga tables. */
 @Data
 @Accessors(chain = true)
 public class OrderDetailDTO {
@@ -23,7 +22,6 @@ public class OrderDetailDTO {
 
     private String status;
 
-    /** Where the saga currently is - useful while the order is still being processed. */
     private String sagaStep;
     private String sagaStatus;
 

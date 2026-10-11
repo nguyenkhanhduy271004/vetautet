@@ -5,14 +5,9 @@ import com.vetautet.ddd.domain.model.entity.TicketOrderItem;
 import com.vetautet.ddd.domain.model.enums.OrderStatus;
 import com.vetautet.ddd.domain.model.valueobject.PartitionKey;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * Persistence port for ticket orders - the only aggregate stored in monthly tables.
- *
- * <p>Callers never invent the {@link PartitionKey}: it is always derived from the order number
- * or the order date.
- */
 public interface TicketOrderRepository {
 
     int insert(PartitionKey partition, TicketOrder order);
@@ -27,12 +22,10 @@ public interface TicketOrderRepository {
 
     List<TicketOrder> findByUserId(PartitionKey partition, Long userId, int limit, int offset);
 
-    /**
-     * Only writes when the current status is {@code expected} - the guard against two saga
-     * messages both advancing the same order.
-     *
-     * @return true if exactly one row was updated
-     */
+    List<TicketOrder> findByStatusPlacedBefore(PartitionKey partition, OrderStatus status,
+                                               LocalDateTime placedBefore, int limit);
+
+    /** Only writes when the current status is {@code expected}, so two saga messages cannot both advance the order. */
     boolean compareAndSetStatus(PartitionKey partition, String orderNumber,
                                 OrderStatus expected, OrderStatus next);
 

@@ -1,12 +1,10 @@
 package com.vetautet.ddd.domain.model.enums;
 
-/** Status of ticket issuance / delivery. */
 public enum ShippingStatus {
 
     PENDING(0),
     ISSUED(1),
     DELIVERED(2),
-    /** Saga compensation. */
     CANCELLED(3);
 
     private final int code;

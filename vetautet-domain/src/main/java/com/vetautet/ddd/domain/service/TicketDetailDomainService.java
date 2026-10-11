@@ -14,10 +14,8 @@ public interface TicketDetailDomainService {
 
     int getStockAvailable(Long ticketId);
 
-    /** Return stock to MySQL during saga compensation. */
     boolean increaseStock(Long ticketId, int quantity);
 
-    /** Ticket classes currently on sale - used by the cache warm-up job. */
     List<TicketDetail> findSellableItems();
 
 }

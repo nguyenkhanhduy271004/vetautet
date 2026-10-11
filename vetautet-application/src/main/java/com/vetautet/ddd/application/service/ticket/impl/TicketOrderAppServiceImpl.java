@@ -14,16 +14,6 @@ import java.util.function.Supplier;
 
 import lombok.extern.slf4j.Slf4j;
 
-/**
- * The original stock-level endpoints, behaviour unchanged.
- *
- * <p>The two lock exceptions being caught changed type with the move off JPA. Hibernate's
- * {@code PessimisticLockException} and JPA's {@code LockTimeoutException} left with the ORM;
- * their MyBatis equivalents are Spring's {@link PessimisticLockingFailureException} and
- * {@link CannotAcquireLockException}, which the MyBatis exception translator raises for the same
- * underlying MySQL errors (1213 deadlock, 1205 lock wait timeout). Same conditions caught, same
- * outcome returned.
- */
 @Service
 @Slf4j
 public class TicketOrderAppServiceImpl implements TicketOrderAppService {
@@ -73,16 +63,11 @@ public class TicketOrderAppServiceImpl implements TicketOrderAppService {
         });
     }
 
-    /**
-     * Shared by all three decrease-stock variants above: same lock exceptions, same log shape,
-     * same "fail to false" outcome - only the operation itself differs per variant.
-     */
     private boolean guardAgainstLockFailures(Long ticketId, Supplier<Boolean> operation) {
         try {
             return operation.get();
         } catch (CannotAcquireLockException e) {
-            // Must come first: it is a subclass of PessimisticLockingFailureException, so the
-            // broader catch below would otherwise swallow it and this block would be unreachable.
+            // Must precede the PessimisticLockingFailureException catch: it is a subclass.
             log.error("Lock timeout while processing ticketId={}", ticketId, e);
             return false;
         } catch (PessimisticLockingFailureException e) {

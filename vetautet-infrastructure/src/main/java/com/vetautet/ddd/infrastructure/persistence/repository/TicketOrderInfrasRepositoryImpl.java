@@ -10,13 +10,10 @@ import com.vetautet.ddd.infrastructure.persistence.partition.TableNames;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * Turns a {@link PartitionKey} into the physical monthly table name - the single place where
- * "which table" is decided, which is why nothing else has to think about partitioning.
- */
 @Repository
 @Slf4j
 public class TicketOrderInfrasRepositoryImpl implements TicketOrderRepository {
@@ -71,6 +68,14 @@ public class TicketOrderInfrasRepositoryImpl implements TicketOrderRepository {
     public List<TicketOrder> findByUserId(PartitionKey partition, Long userId, int limit, int offset) {
         List<TicketOrder> orders = ticketOrderSqlMapper.findByUserId(
                 orderTable(partition), userId, limit, offset);
+        return orders == null ? Collections.emptyList() : orders;
+    }
+
+    @Override
+    public List<TicketOrder> findByStatusPlacedBefore(PartitionKey partition, OrderStatus status,
+                                                      LocalDateTime placedBefore, int limit) {
+        List<TicketOrder> orders = ticketOrderSqlMapper.findByStatusPlacedBefore(
+                orderTable(partition), status.code(), placedBefore, limit);
         return orders == null ? Collections.emptyList() : orders;
     }
 

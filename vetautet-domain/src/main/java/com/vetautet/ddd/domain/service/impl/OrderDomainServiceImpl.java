@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -50,8 +51,7 @@ public class OrderDomainServiceImpl implements OrderDomainService {
 
     @Override
     public TicketOrder findByIdempotencyKey(Long userId, String idempotencyKey) {
-        // A duplicate was almost certainly just created, so the current month is enough; the
-        // previous month is probed only to cover the midnight-on-the-last-day edge.
+        // Previous month is probed to cover orders placed just before midnight on the last day.
         PartitionKey current = PartitionKey.current();
         TicketOrder order = ticketOrderRepository.findByIdempotencyKey(current, userId, idempotencyKey);
         if (order != null) {
@@ -62,8 +62,6 @@ public class OrderDomainServiceImpl implements OrderDomainService {
 
     @Override
     public List<TicketOrder> findRecentOrdersOfUser(Long userId, int months, int limit) {
-        // The cost of physical monthly tables: a multi-month query walks one table at a time.
-        // In exchange the hot path only ever touches a single small table.
         List<TicketOrder> result = new ArrayList<>();
         PartitionKey cursor = PartitionKey.current();
 
@@ -74,6 +72,17 @@ public class OrderDomainServiceImpl implements OrderDomainService {
             cursor = cursor.plusMonths(-1);
         }
         log.debug("Found {} recent order(s) for user {} across {} month(s)", result.size(), userId, months);
+        return result;
+    }
+
+    @Override
+    public List<TicketOrder> findAwaitingPaymentPlacedBefore(LocalDateTime placedBefore, int limit) {
+        List<TicketOrder> result = new ArrayList<>(ticketOrderRepository.findByStatusPlacedBefore(
+                PartitionKey.current().plusMonths(-1), OrderStatus.CREATED, placedBefore, limit));
+        if (result.size() < limit) {
+            result.addAll(ticketOrderRepository.findByStatusPlacedBefore(
+                    PartitionKey.current(), OrderStatus.CREATED, placedBefore, limit - result.size()));
+        }
         return result;
     }
 

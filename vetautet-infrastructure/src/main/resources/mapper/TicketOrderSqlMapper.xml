@@ -2,10 +2,6 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
-<!--
-    Monthly order tables. ${table} is the physical name built by PartitionKey#table - the mapper
-    interface explains why that interpolation is safe. Everything else is bound with #{}.
--->
 <mapper namespace="com.vetautet.ddd.infrastructure.persistence.mapper.TicketOrderSqlMapper">
 
     <resultMap id="orderMap" type="com.vetautet.ddd.domain.model.entity.TicketOrder">
@@ -63,7 +59,6 @@
         )
     </insert>
 
-    <!-- One multi-row INSERT instead of N round trips - matters when a family books 8 seats. -->
     <insert id="insertItems">
         INSERT INTO `${table}` (
             ticket_item_id, order_number, passenger_name, passenger_id,
@@ -105,10 +100,16 @@
         LIMIT #{limit} OFFSET #{offset}
     </select>
 
-    <!--
-        Compare-and-set: the status predicate stops two saga messages both advancing the same
-        order - the loser updates 0 rows and its caller stops.
-    -->
+    <select id="findByStatusPlacedBefore" resultMap="orderMap">
+        SELECT <include refid="orderColumns"/>
+        FROM `${table}`
+        WHERE status = #{status}
+          AND order_date &lt; #{placedBefore}
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <!-- CAS on status: stops two saga messages both advancing the same order; the loser gets 0 rows. -->
     <update id="compareAndSetStatus">
         UPDATE `${table}`
         SET status = #{nextStatus},

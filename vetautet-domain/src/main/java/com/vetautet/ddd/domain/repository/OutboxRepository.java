@@ -5,16 +5,12 @@ import com.vetautet.ddd.domain.model.entity.OutboxMessage;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** Persistence port for the outbox table. */
 public interface OutboxRepository {
 
     /** Must run in the same transaction as the business write that produced the event. */
     int insert(OutboxMessage message);
 
-    /**
-     * Claim a batch for this instance using {@code FOR UPDATE SKIP LOCKED}, so several dispatcher
-     * pods get disjoint batches instead of blocking on each other.
-     */
+    /** Uses {@code FOR UPDATE SKIP LOCKED} so dispatcher pods get disjoint batches instead of blocking. */
     List<OutboxMessage> lockBatchForDispatch(int limit);
 
     boolean markSent(Long id);

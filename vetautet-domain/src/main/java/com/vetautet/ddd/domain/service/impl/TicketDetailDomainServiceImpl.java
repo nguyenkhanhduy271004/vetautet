@@ -12,7 +12,6 @@ import java.util.List;
 @Service
 @Slf4j
 public class TicketDetailDomainServiceImpl implements TicketDetailDomainService {
-    // Call repository in domain
 
     @Autowired
     private TicketDetailRepository ticketDetailRepository;

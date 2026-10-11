@@ -8,11 +8,6 @@ import lombok.experimental.Accessors;
 
 import java.time.LocalDateTime;
 
-/**
- * Ticket issuance / delivery request (table {@code shipping_order}).
- *
- * <p>{@code orderNumber} is UNIQUE so the SHIPPING step stays idempotent under redelivery.
- */
 @Data
 @Accessors(chain = true)
 @NoArgsConstructor
@@ -23,7 +18,6 @@ public class ShippingOrder {
     private String orderNumber;
     private Long userId;
 
-    /** E_TICKET / PICKUP / COURIER. */
     private String deliveryMethod;
 
     private String recipientContact;

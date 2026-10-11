@@ -27,7 +27,7 @@ public class SagaDomainServiceImpl implements SagaDomainService {
         SagaInstance saga = new SagaInstance()
                 .setSagaId(UUID.randomUUID().toString())
                 .setOrderNumber(orderNumber)
-                .withStep(SagaStep.ORDER)
+                .withStep(SagaStep.PAYMENT)
                 .withStatus(SagaStatus.RUNNING);
         saga.setVersion(0);
 
@@ -51,7 +51,6 @@ public class SagaDomainServiceImpl implements SagaDomainService {
             return false;
         }
 
-        // Keep the in-memory copy in sync in case the caller advances it again right after.
         saga.withStep(nextStep).withStatus(nextStatus).setVersion(saga.getVersion() + 1);
         saga.setLastError(lastError);
         return true;

@@ -5,27 +5,11 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.scripting.support.StaticScriptSource;
 
-/**
- * Lua scripts guarding stock, published as singleton beans.
- *
- * <p>Singletons matter: {@link DefaultRedisScript} caches the script SHA1 on construction so
- * Spring can send {@code EVALSHA}. Building a new instance per request throws that away and ships
- * the whole script text on every order - on the hottest path in the system.
- *
- * <p>Lua matters because checking stock and decrementing it must be indivisible. A GET followed
- * by a SET leaves a gap in which thousands of concurrent requests all read the same value and all
- * conclude a ticket is available.
- */
+// Lua keeps check-and-decrement atomic; singleton beans keep the cached SHA1 so Spring can use EVALSHA.
 @Configuration
 public class StockLuaScripts {
 
-    /**
-     * KEYS: stock, buyer quota. ARGV: quantity, per-user cap (0 = unlimited), quota TTL.
-     * Returns 1 reserved, 0 sold out, -1 over the cap, -2 stock key missing.
-     *
-     * <p>-2 is distinct from 0 on purpose: a missing key means the warm-up never ran. Treating
-     * that as "0 stock" would deny every customer, and as "unlimited" would oversell the train.
-     */
+    // Returns 1 reserved, 0 sold out, -1 over user cap, -2 stock key missing (not warmed; must not be read as 0 or unlimited).
     public static final String RESERVE_STOCK = """
             local stock = redis.call('GET', KEYS[1])
             if not stock then
@@ -54,14 +38,7 @@ public class StockLuaScripts {
             return 1
             """;
 
-    /**
-     * KEYS: stock, buyer quota, rollback marker. ARGV: quantity, marker TTL.
-     * Returns 1 released, 0 already released.
-     *
-     * <p>The {@code SET NX} marker is what makes this safe under Kafka at-least-once delivery -
-     * without it a replayed compensation would add the tickets back twice. The quota is only
-     * decremented when positive, so an expired key cannot go negative.
-     */
+    // SET NX rollback marker makes release idempotent under Kafka redelivery; returns 0 if already released.
     public static final String RELEASE_STOCK = """
             if not redis.call('SET', KEYS[3], '1', 'NX', 'EX', ARGV[2]) then
                 return 0

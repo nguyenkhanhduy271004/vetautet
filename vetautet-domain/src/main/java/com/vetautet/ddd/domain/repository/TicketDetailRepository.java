@@ -14,12 +14,8 @@ public interface TicketDetailRepository {
     Optional<TicketDetail> findById(Long id);
     int getStockAvailable(Long ticketId);
 
-    /**
-     * Return stock during saga compensation. Capped at {@code stock_initial} so a duplicated
-     * compensation command can never push stock above the number of tickets originally issued.
-     */
+    /** Capped at {@code stock_initial} so a duplicated compensation cannot over-inflate stock. */
     boolean increaseStock(Long ticketId, int quantity);
 
-    /** Ticket classes currently on sale - used to warm stock into Redis before the sale opens. */
     List<TicketDetail> findSellableItems();
 }

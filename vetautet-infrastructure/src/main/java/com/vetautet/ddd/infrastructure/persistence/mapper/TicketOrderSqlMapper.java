@@ -5,15 +5,10 @@ import com.vetautet.ddd.domain.model.entity.TicketOrderItem;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
-/**
- * MyBatis mapper for the monthly order tables.
- *
- * <p>The {@code table} parameter is interpolated with {@code ${table}} - the only way to pick a
- * table at runtime in SQL. Safe because the value can only come from
- * {@link com.vetautet.ddd.domain.model.valueobject.PartitionKey#table(String)}.
- */
+// ${table} is interpolated; safe only because the value always comes from PartitionKey#table(String).
 @Mapper
 public interface TicketOrderSqlMapper {
 
@@ -36,7 +31,11 @@ public interface TicketOrderSqlMapper {
                                    @Param("limit") int limit,
                                    @Param("offset") int offset);
 
-    /** Only moves the row when its current status is {@code expectedStatus}. */
+    List<TicketOrder> findByStatusPlacedBefore(@Param("table") String table,
+                                               @Param("status") int status,
+                                               @Param("placedBefore") LocalDateTime placedBefore,
+                                               @Param("limit") int limit);
+
     int compareAndSetStatus(@Param("table") String table,
                             @Param("orderNumber") String orderNumber,
                             @Param("expectedStatus") int expectedStatus,

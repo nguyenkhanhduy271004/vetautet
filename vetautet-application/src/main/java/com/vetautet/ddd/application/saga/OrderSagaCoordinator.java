@@ -12,15 +12,8 @@ import com.vetautet.ddd.infrastructure.messaging.kafka.KafkaTopics;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
-/**
- * The one component that knows the shape of the booking saga.
- *
- * <p>Forward: ORDER -> PAYMENT -> INVENTORY -> SHIPPING -> DONE. Backward on any failure: undo
- * that step, then every step before it in reverse, then cancel the order and return the Redis
- * stock. No step worker ever calls another step worker directly - they only ever reply here, and
- * this is the only place that decides what happens next.
- */
 @Component
 @Slf4j
 public class OrderSagaCoordinator {
@@ -44,6 +37,7 @@ public class OrderSagaCoordinator {
             topics = KafkaTopics.SAGA_REPLY,
             groupId = KafkaTopics.GROUP_ORCHESTRATOR,
             containerFactory = "kafkaListenerContainerFactory")
+    @Transactional
     public void onReply(String payload) {
         SagaEvent reply = sagaEventPublisher.decode(payload);
         log.debug("Saga reply - order={} step={} compensate={} success={}",
@@ -57,6 +51,13 @@ public class OrderSagaCoordinator {
         if (saga.statusEnum().isTerminal()) {
             log.info("Saga for order {} already finished as {} - reply ignored",
                     reply.getOrderNumber(), saga.statusEnum());
+            return;
+        }
+        // advance() CAS re-reads the version, so a redelivered reply for an earlier step would otherwise win and resend.
+        if (reply.getStep() != saga.currentStepEnum() || reply.isCompensate() != saga.isCompensating()) {
+            log.info("Stale reply for order {} ({} compensate={}) - saga is at {} {} - ignored",
+                    reply.getOrderNumber(), reply.getStep(), reply.isCompensate(),
+                    saga.currentStepEnum(), saga.statusEnum());
             return;
         }
 
@@ -83,24 +84,19 @@ public class OrderSagaCoordinator {
         }
 
         if (sagaDomainService.advance(saga, next, SagaStatus.RUNNING, null)) {
-            sagaEventPublisher.publish(topicFor(next),
+            sagaEventPublisher.enqueue(topicFor(next),
                     SagaEvent.command(reply.getOrderNumber(), next, reply.getContext()));
             log.info("Order {} moved {} -> {}", reply.getOrderNumber(), reply.getStep(), next);
         }
     }
 
-    /**
-     * Compensation starts at the failed step itself, not the one before it: a step can fail
-     * halfway - the provider may have taken the money and then timed out - so its undo has to run
-     * too. Every compensating action is a no-op when there is nothing to undo, which makes that
-     * safe.
-     */
+    // Compensate the failed step itself too (it may have half-succeeded); undo actions are no-ops when nothing to undo.
     private void onStepFailed(SagaInstance saga, SagaEvent reply) {
         log.warn("Step {} failed for order {} - {} - starting compensation",
                 reply.getStep(), reply.getOrderNumber(), reply.getReason());
 
         if (sagaDomainService.advance(saga, reply.getStep(), SagaStatus.COMPENSATING, reply.getReason())) {
-            sagaEventPublisher.publish(topicFor(reply.getStep()),
+            sagaEventPublisher.enqueue(topicFor(reply.getStep()),
                     SagaEvent.compensateCommand(reply.getOrderNumber(), reply.getStep(), reply.getContext()));
         }
     }
@@ -114,15 +110,12 @@ public class OrderSagaCoordinator {
         }
 
         if (sagaDomainService.advance(saga, previous, SagaStatus.COMPENSATING, saga.getLastError())) {
-            sagaEventPublisher.publish(topicFor(previous),
+            sagaEventPublisher.enqueue(topicFor(previous),
                     SagaEvent.compensateCommand(reply.getOrderNumber(), previous, reply.getContext()));
             log.info("Order {} compensating {} -> {}", reply.getOrderNumber(), reply.getStep(), previous);
         }
     }
 
-    /**
-     * Undo the ORDER step inline - only a Redis call and an UPDATE, no external system involved.
-     */
     private void finishCompensation(SagaInstance saga, SagaEvent reply) {
         OrderContext context = reply.getContext();
 
@@ -145,12 +138,12 @@ public class OrderSagaCoordinator {
     private void applyOrderStatusFor(SagaStep completed, String orderNumber) {
         switch (completed) {
             case PAYMENT -> orderDomainService.advanceStatus(
-                    orderNumber, OrderStatus.CREATED, OrderStatus.PAID);
+                    orderNumber, OrderStatus.PAYMENT_PROCESSING, OrderStatus.PAID);
             case INVENTORY -> orderDomainService.advanceStatus(
                     orderNumber, OrderStatus.PAID, OrderStatus.INVENTORY_CONFIRMED);
             case SHIPPING -> orderDomainService.advanceStatus(
                     orderNumber, OrderStatus.INVENTORY_CONFIRMED, OrderStatus.SHIPPING_ARRANGED);
-            default -> { /* ORDER and DONE carry no intermediate status change */ }
+            default -> { }
         }
     }
 

@@ -13,14 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Loads stock into Redis before the sale opens. Load-bearing, not a nicety: a ticket class with no
- * key there cannot be sold at all.
- *
- * <p>It fills in <b>missing</b> keys only. Once selling starts Redis is ahead of MySQL - it holds
- * reservations the saga has not settled yet - so overwriting a live counter would hand back
- * tickets that are already spoken for.
- */
+/** Fills missing keys only: Redis holds unsettled reservations, so overwriting a live counter would oversell. */
 @Component
 @Slf4j
 public class WarmupDataBeforeEvent {
@@ -46,13 +39,10 @@ public class WarmupDataBeforeEvent {
         try {
             warmUpMissingStock();
         } catch (Exception e) {
-            // Must not stop the application: the periodic run retries, and an instance that is up
-            // but not yet warm still beats one that is down.
             log.error("Stock warm-up failed on startup - the scheduled run will retry", e);
         }
     }
 
-    /** Re-checked periodically so a new ticket class, or a key lost to a failover, is picked up. */
     @Scheduled(fixedDelayString = "${vetautet.stock.warmup-interval-ms:60000}")
     public void warmUpMissingStock() {
         if (!warmupEnabled) {

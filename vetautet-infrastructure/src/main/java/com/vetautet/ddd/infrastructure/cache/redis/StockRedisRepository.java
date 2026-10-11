@@ -13,16 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The hot-path stock counter.
- *
- * <p>MySQL is not on this path. A conditional UPDATE is correct but serialises every buyer of a
- * ticket class onto one row lock; at Tet volumes that row becomes the system bottleneck. Redis
- * absorbs the contention in memory and the database settles the result later, in the saga.
- *
- * <p>{@link StringRedisTemplate} rather than the JSON-serialising template: these are integers,
- * and a JSON-quoted {@code "999"} is not something {@code DECRBY} or the Lua scripts can work on.
- */
+// StringRedisTemplate, not the JSON template: DECRBY and the Lua scripts need plain integers, not JSON-quoted values.
 @Repository
 @Slf4j
 public class StockRedisRepository {
@@ -45,11 +36,6 @@ public class StockRedisRepository {
         this.rollbackMarkerTtlSeconds = rollbackMarkerTtlSeconds;
     }
 
-    /**
-     * Check the per-user cap, check stock and decrement - atomically, in one round trip.
-     *
-     * @param userLimit maximum tickets of this class per user; 0 disables the cap
-     */
     public StockReserveResult reserve(Long ticketItemId, Long userId, int quantity, int userLimit) {
         List<String> keys = Arrays.asList(
                 RedisKeys.stockItem(ticketItemId),
@@ -63,8 +49,7 @@ public class StockRedisRepository {
                 String.valueOf(buyerQuotaTtlSeconds));
 
         if (code == null) {
-            // Connection dropped mid-call. Treating it as sold out is the safe direction:
-            // refusing a sale is recoverable, overselling a train is not.
+            // Fail closed: refusing a sale is recoverable, overselling is not.
             log.error("Reserve script returned null for item {} (user {}) - treating as sold out",
                     ticketItemId, userId);
             return StockReserveResult.SOLD_OUT;
@@ -80,12 +65,6 @@ public class StockRedisRepository {
         return result;
     }
 
-    /**
-     * Return reserved stock. Idempotent per order number, so the compensation command can safely
-     * be redelivered.
-     *
-     * @return true if this call actually returned the stock
-     */
     public boolean release(Long ticketItemId, Long userId, int quantity, String orderNumber) {
         List<String> keys = Arrays.asList(
                 RedisKeys.stockItem(ticketItemId),
@@ -118,7 +97,6 @@ public class StockRedisRepository {
         return value == null ? null : Integer.valueOf(value);
     }
 
-    /** Pipelined so warming hundreds of ticket classes costs one round trip, not hundreds. */
     public void warmUpStock(Map<Long, Integer> stockByTicketItemId) {
         if (stockByTicketItemId == null || stockByTicketItemId.isEmpty()) {
             return;

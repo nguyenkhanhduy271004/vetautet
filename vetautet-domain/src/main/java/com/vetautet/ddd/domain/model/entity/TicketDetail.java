@@ -7,7 +7,6 @@ import lombok.experimental.Accessors;
 
 import java.util.Date;
 
-/** A sellable ticket class (table {@code ticket_item}). Mapping lives in the MyBatis XML. */
 @Data
 @Accessors(chain = true)
 @NoArgsConstructor

@@ -2,10 +2,6 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
-<!--
-    ticket_item. The stock statements are literal translations of the JPQL the old JPA repository
-    used, so the existing /ticket and /order endpoints behave exactly as before.
--->
 <mapper namespace="com.vetautet.ddd.infrastructure.persistence.mapper.TicketDetailSqlMapper">
 
     <resultMap id="ticketDetailMap" type="com.vetautet.ddd.domain.model.entity.TicketDetail">
@@ -43,10 +39,7 @@
         WHERE id = #{ticketId}
     </select>
 
-    <!--
-        Level 1: the safe one. "stock_available >= quantity" makes check and decrement a single
-        atomic statement, so concurrent buyers cannot drive stock negative. 0 rows = sold out.
-    -->
+    <!-- stock_available >= quantity makes check-and-decrement atomic; 0 rows = sold out. -->
     <update id="decreaseStockLevel1">
         UPDATE ticket_item
         SET updated_at = CURRENT_TIMESTAMP,
@@ -55,10 +48,6 @@
           AND stock_available >= #{quantity}
     </update>
 
-    <!--
-        Level 2: no stock predicate - the "wrong on purpose" variant from the original code. The
-        caller reads then updates, and that gap is exactly the race condition.
-    -->
     <update id="decreaseStockLevel2">
         UPDATE ticket_item
         SET updated_at = CURRENT_TIMESTAMP,
@@ -66,7 +55,7 @@
         WHERE id = #{ticketId}
     </update>
 
-    <!-- Level 3: compare-and-set on the previously read value. 0 rows = someone else won. -->
+    <!-- CAS on the previously read value; 0 rows = someone else won. -->
     <update id="decreaseStockLevel3Cas">
         UPDATE ticket_item
         SET updated_at = CURRENT_TIMESTAMP,
@@ -75,7 +64,7 @@
           AND stock_available = #{oldStockAvailable}
     </update>
 
-    <!-- Compensation. Capped at stock_initial so a redelivered release cannot inflate stock. -->
+    <!-- Capped at stock_initial so a redelivered compensation cannot inflate stock. -->
     <update id="increaseStock">
         UPDATE ticket_item
         SET updated_at = CURRENT_TIMESTAMP,
@@ -84,10 +73,7 @@
           AND stock_available + #{quantity} &lt;= stock_initial
     </update>
 
-    <!--
-        Filtered on status alone, not the sale window: the warm-up job needs stock in Redis
-        *before* selling opens. Whether a class is on sale now is enforced at order time.
-    -->
+    <!-- No sale-window filter: warm-up must load stock into Redis before selling opens. -->
     <select id="findSellableItems" resultMap="ticketDetailMap">
         SELECT <include refid="columns"/>
         FROM ticket_item

@@ -1,11 +1,9 @@
 package com.vetautet.ddd.domain.model.enums;
 
-/** Status of an outbox row. */
 public enum OutboxStatus {
 
     NEW(0),
     SENT(1),
-    /** Failed more times than allowed. */
     DEAD(2);
 
     private final int code;

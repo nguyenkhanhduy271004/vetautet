@@ -10,12 +10,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
-/**
- * INVENTORY step worker - settles the stock decrement into MySQL.
- *
- * <p>It runs after payment on purpose: a seat should only leave the database inventory once the
- * money is in, and until then the Redis reservation is what holds it.
- */
 @Component
 @Slf4j
 public class InventoryStepListener {
@@ -59,8 +53,7 @@ public class InventoryStepListener {
             }
 
         } catch (BusinessException e) {
-            // Almost always InsufficientStockException - Redis and MySQL have drifted apart.
-            // Not retryable; the money has to go back to the customer.
+            // Redis/MySQL drift; not retryable, so fail the step to trigger the refund.
             log.error("INVENTORY step failed for order {}: {}", command.getOrderNumber(), e.getMessage());
             sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(false, e.getMessage()));
         }

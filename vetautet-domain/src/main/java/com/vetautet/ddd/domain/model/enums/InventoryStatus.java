@@ -1,11 +1,6 @@
 package com.vetautet.ddd.domain.model.enums;
 
-/**
- * Status of a stock reservation.
- *
- * <p>Stock moves in two phases: RESERVED is the atomic decrement in Redis at order time (hot
- * path), CONFIRMED is the commit to MySQL in the saga's INVENTORY step, RELEASED returns both.
- */
+/** RESERVED = decremented in Redis, CONFIRMED = committed to MySQL, RELEASED = returned to both. */
 public enum InventoryStatus {
 
     RESERVED(0),

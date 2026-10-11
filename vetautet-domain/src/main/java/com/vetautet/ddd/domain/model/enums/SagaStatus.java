@@ -1,14 +1,11 @@
 package com.vetautet.ddd.domain.model.enums;
 
-/** Overall status of a saga instance. */
 public enum SagaStatus {
 
     RUNNING(0),
     COMPLETED(1),
-    /** A step failed; running backwards to compensate. */
     COMPENSATING(2),
     COMPENSATED(3),
-    /** Compensation also failed - needs manual intervention. */
     FAILED(4);
 
     private final int code;

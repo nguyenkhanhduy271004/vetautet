@@ -27,10 +27,6 @@ import org.springframework.util.backoff.ExponentialBackOff;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Kafka wiring for the saga. Messages travel as plain JSON strings so producer and consumer need
- * not share a class, and adding a field does not break already-deployed consumers.
- */
 @Configuration
 @EnableKafka
 @Slf4j
@@ -49,15 +45,13 @@ public class KafkaConfig {
         props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
 
-        // acks=all + idempotence: slower, and the right trade for money and seat allocation.
-        // A lost saga command means a customer paid and never got a ticket.
+        // acks=all + idempotence: a lost saga command means a customer paid and never got a ticket.
         props.put(ProducerConfig.ACKS_CONFIG, "all");
         props.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
         props.put(ProducerConfig.MAX_IN_FLIGHT_REQUESTS_PER_CONNECTION, 5);
         props.put(ProducerConfig.RETRIES_CONFIG, Integer.MAX_VALUE);
         props.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, 120_000);
 
-        // 5ms linger is invisible to a user and measurably cheaper on the broker at peak.
         props.put(ProducerConfig.LINGER_MS_CONFIG, 5);
         props.put(ProducerConfig.BATCH_SIZE_CONFIG, 32 * 1024);
         props.put(ProducerConfig.COMPRESSION_TYPE_CONFIG, "lz4");
@@ -75,8 +69,7 @@ public class KafkaConfig {
         Map<String, Object> props = new HashMap<>();
         props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
 
-        // Keeps one malformed record from killing the container: the failure goes to the error
-        // handler instead of being thrown out of the poll loop.
+        // A malformed record goes to the error handler instead of killing the poll loop.
         props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, ErrorHandlingDeserializer.class);
         props.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, ErrorHandlingDeserializer.class);
         props.put(ErrorHandlingDeserializer.KEY_DESERIALIZER_CLASS, StringDeserializer.class);
@@ -84,12 +77,10 @@ public class KafkaConfig {
 
         props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
 
-        // No auto-commit: it can commit an offset for a record whose processing then fails,
-        // and that message is gone for good.
+        // No auto-commit: it could commit a record whose processing then fails, losing it.
         props.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
 
-        // Each step does DB work, so a huge batch risks tripping max.poll.interval.ms and
-        // triggering a needless rebalance.
+        // Small batches: each step does DB work and a large batch can exceed max.poll.interval.ms.
         props.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 50);
         props.put(ConsumerConfig.MAX_POLL_INTERVAL_MS_CONFIG, 300_000);
 
@@ -107,14 +98,7 @@ public class KafkaConfig {
         return factory;
     }
 
-    /**
-     * Retry with backoff, then park on the dead letter topic.
-     *
-     * <p>Retrying forever is worse than giving up: a deterministically failing message blocks its
-     * partition and stalls every order behind it. Business failures are not retried at all - a
-     * declined card is still declined on the fourth attempt - so they are reported as a failed
-     * step and the saga compensates immediately.
-     */
+    // Bounded retries then DLT: infinite retry would block the partition and stall every order behind it.
     private DefaultErrorHandler sagaErrorHandler(KafkaTemplate<String, String> kafkaTemplate) {
         DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(
                 kafkaTemplate,
@@ -134,12 +118,7 @@ public class KafkaConfig {
         return errorHandler;
     }
 
-    /**
-     * Topic declarations, so a fresh environment comes up complete. Partition count is the ceiling
-     * on consumer parallelism and cannot be lowered later - hence 12 rather than 1.
-     *
-     * <p>Set {@code vetautet.kafka.auto-create-topics=false} where the app has no admin rights.
-     */
+    // Partition count caps consumer parallelism and cannot be lowered later.
     @Configuration
     @ConditionalOnProperty(name = "vetautet.kafka.auto-create-topics", havingValue = "true", matchIfMissing = true)
     static class TopicDefinitions {
@@ -177,6 +156,12 @@ public class KafkaConfig {
         @Bean
         public NewTopic orderEventsTopic() {
             return TopicBuilder.name(KafkaTopics.ORDER_EVENTS)
+                    .partitions(partitions).replicas(replicas).build();
+        }
+
+        @Bean
+        public NewTopic paymentTimeoutTopic() {
+            return TopicBuilder.name(KafkaTopics.ORDER_PAYMENT_TIMEOUT)
                     .partitions(partitions).replicas(replicas).build();
         }
 

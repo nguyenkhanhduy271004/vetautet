@@ -20,11 +20,6 @@ public class TicketDetailMapper {
         return ticketDetailDTO;
     }
 
-    /**
-     * For catalog listing, not the single-item cache path - {@code liveStock} overrides the
-     * (possibly stale) DB value with what Redis is actually gating purchases against, when the
-     * warm-up job has already populated it.
-     */
     public TicketDetailDTO mapperToTicketDetailDTO(TicketDetail ticketDetail, Integer liveStock) {
         if (ticketDetail == null) {
             return null;

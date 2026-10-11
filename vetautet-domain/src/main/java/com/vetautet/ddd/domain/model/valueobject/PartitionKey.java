@@ -6,14 +6,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-/**
- * Monthly partition key ({@code yyyyMM}) used to resolve {@code ticket_order_yyyyMM} and
- * {@code ticket_order_details_yyyyMM}.
- *
- * <p>The value is validated against {@code ^\d{6}$} in the constructor. That invariant is what
- * makes it safe for the MyBatis statements to interpolate the table name with {@code ${table}} -
- * a table name can only be produced here, never taken from user input.
- */
+/** Validated as yyyyMM so MyBatis can safely interpolate it via {@code ${table}}; never from user input. */
 public final class PartitionKey {
 
     private static final Pattern VALID = Pattern.compile("^\\d{6}$");
@@ -48,18 +41,10 @@ public final class PartitionKey {
         return new PartitionKey(raw);
     }
 
-    /**
-     * Derive the partition from an order number.
-     *
-     * <p>Because the month is embedded in the order number, every later saga step resolves the
-     * same monthly table without a lookup - including for an order placed at 23:59 on the last
-     * day of a month and paid the next morning.
-     */
     public static PartitionKey fromOrderNumber(String orderNumber) {
         return new PartitionKey(OrderNumber.extractPartition(orderNumber));
     }
 
-    /** {@code ticket_order} + {@code 202503} -> {@code ticket_order_202503}. */
     public String table(String baseTable) {
         return baseTable + "_" + value;
     }

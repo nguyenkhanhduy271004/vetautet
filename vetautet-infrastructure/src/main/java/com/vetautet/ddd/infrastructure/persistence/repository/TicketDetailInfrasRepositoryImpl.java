@@ -10,7 +10,6 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Optional;
 
-/** Ported from Spring Data JPA to MyBatis; method bodies unchanged so endpoints behave identically. */
 @Service
 @Slf4j
 public class TicketDetailInfrasRepositoryImpl implements TicketDetailRepository {
@@ -44,8 +43,6 @@ public class TicketDetailInfrasRepositoryImpl implements TicketDetailRepository 
 
     @Override
     public int getStockAvailable(Long ticketId) {
-        // JPA unboxed a null into a NullPointerException when the row was missing; 0 keeps every
-        // successful path identical and fails softly instead.
         Integer stockAvailable = ticketDetailSqlMapper.getStockAvailable(ticketId);
         return stockAvailable == null ? 0 : stockAvailable;
     }

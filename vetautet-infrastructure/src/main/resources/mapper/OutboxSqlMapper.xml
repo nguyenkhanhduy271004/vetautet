@@ -28,11 +28,7 @@
         )
     </insert>
 
-    <!--
-        SKIP LOCKED is the important part: without it a second dispatcher pod would block on the
-        first one's rows and dispatch would serialise. Requires an open transaction.
-        retry_count < 10 keeps a permanently broken message out of every batch.
-    -->
+    <!-- SKIP LOCKED (needs an open transaction) keeps concurrent dispatchers from blocking each other. -->
     <select id="lockBatchForDispatch" resultMap="outboxMap">
         SELECT id, message_id, aggregate_type, aggregate_id, topic, message_key,
                payload, status, retry_count, last_error, created_at, sent_at

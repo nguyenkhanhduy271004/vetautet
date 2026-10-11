@@ -1,12 +1,10 @@
 package com.vetautet.ddd.domain.model.enums;
 
-/** Status of a payment transaction. */
 public enum PaymentStatus {
 
     PENDING(0),
     CAPTURED(1),
     FAILED(2),
-    /** Saga compensation. */
     REFUNDED(3);
 
     private final int code;

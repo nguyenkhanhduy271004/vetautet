@@ -7,7 +7,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.concurrent.CompletableFuture;
 
-/** Publishes saga messages to Kafka on behalf of {@code SagaEventPublisher}. */
 @Component
 @Slf4j
 public class SagaMessagePublisher {
@@ -18,12 +17,6 @@ public class SagaMessagePublisher {
         this.kafkaTemplate = kafkaTemplate;
     }
 
-    /**
-     * Publishes and waits for the broker acknowledgement - the dispatcher must not mark a row sent
-     * that the broker never accepted, or the saga stalls with no trace.
-     *
-     * @param key the order number, keeping one order's steps on one partition
-     */
     public SendResult<String, String> publishSync(String topic, String key, String payload) {
         try {
             CompletableFuture<SendResult<String, String>> future = kafkaTemplate.send(topic, key, payload);

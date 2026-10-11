@@ -30,16 +30,45 @@ POST /api/orders
  ┌────────────────────────────────────────────────┐
  │ 1. Idempotency latch      (Redis SET NX)       │
  │ 2. Reserve stock          (Redis Lua, atomic)  │
- │ 3. Order + saga row       (one MySQL tx)       │
- │ 4. Publish PAYMENT event  (direct to Kafka)    │
+ │ 3. Order row, CREATED     (MySQL tx)           │
+ │ 4. ZADD order:expire      (score = deadline)   │
  └────────────────────────────────────────────────┘
-      │  returns an order number immediately
+      │  returns order number + paymentDeadline (default 15 min)
       ▼
+POST /api/orders/{orderNumber}/pay          ── or no payment before the deadline ──┐
+      │  CAS CREATED → PAYMENT_PROCESSING                                           │
+      │  + saga row + PAYMENT command in the outbox (one MySQL tx)                  ▼
+      ▼                                                   CAS CREATED → EXPIRED, return Redis stock
  PAYMENT ──▶ INVENTORY ──▶ SHIPPING ──▶ COMPLETED
       │           │            │
       └───────────┴────────────┴──▶ on failure: compensate in reverse,
                                      then cancel the order and return the Redis stock
 ```
+
+### Payment timeout
+
+An order is created `CREATED` (awaiting payment) with its tickets already held in Redis. If the
+buyer does not call `/pay` within `vetautet.order.payment-timeout-minutes`, it is expired and the
+tickets go back on sale.
+
+- **Schedule.** After the order commits, `ZADD order:expire <deadline-millis> <orderNumber>`.
+- **Detect.** `OrderPaymentTimeoutWorker` runs every second: `ZRANGEBYSCORE order:expire -inf now
+  LIMIT 0 500`, publishes each order number to `vetautet.order.payment-timeout` (keyed by order
+  number), and only then `ZREM`s it. A failed send leaves the member in place for the next cycle;
+  two instances polling the same member just publish a duplicate event.
+- **Cancel.** `OrderPaymentTimeoutListener` → `OrderPaymentTimeoutService.expire`: CAS
+  `CREATED → EXPIRED`, then return the stock with the same `RELEASE_STOCK` script the saga uses
+  (`SET NX` marker per order, so it can only happen once). Duplicate events find the order already
+  `EXPIRED` and the release is a no-op; an event that arrives early just reschedules.
+- **Pay vs. expire race.** `/pay` moves `CREATED → PAYMENT_PROCESSING` with the same CAS, so the
+  database decides: exactly one of "pay" and "expire" wins. `/pay` also refuses after the deadline
+  even if the worker has not run yet.
+- **Safety net.** `OrderPaymentTimeoutSafetyNetJob` scans MySQL every minute for `CREATED` orders
+  older than the timeout + 1 minute (current and previous month tables, `idx_status`) and puts them
+  back in the ZSET — covering a `ZADD` that failed after commit or a Redis failover that lost the set.
+- **Payment details.** The delivery/payment fields from the booking request are kept in Redis
+  (`order:ctx:{orderNumber}`, TTL = timeout + 10 min) until `/pay`; if lost, they are rebuilt from
+  the order row and `/pay`'s `paymentMethod`.
 
 **Why stock is reserved before the order is written.** The other order would create a row for
 every hopeful buyer and only then discover the train is full — millions of doomed rows and a
@@ -47,8 +76,8 @@ compensation storm. Reserving first means requests arriving after sell-out are r
 Redis call and never touch MySQL.
 
 **Why the response is asynchronous.** `accepted: true` means the seat is held and the order is
-recorded — not that the ticket is issued. The client polls `GET /api/orders/{orderNumber}` until
-`COMPLETED` or `CANCELLED`. That is the trade the design makes: the booking request stays fast
+recorded — not that the ticket is issued. After `/pay`, the client polls `GET /api/orders/{orderNumber}`
+until `COMPLETED`, `CANCELLED` or `EXPIRED`. That is the trade the design makes: the booking request stays fast
 under extreme load, and the answer arrives in two parts.
 
 ### Orchestration, not choreography
@@ -61,26 +90,33 @@ both the forward order and its reverse are written down in one file. Each step (
 and never calls another step directly — everything goes back through the coordinator via one shared
 reply topic (`SagaEvent`, carrying either a forward command or a reply).
 
-### Deliberately basic — not an outbox, not deduplicated
+### Transactional outbox for saga commands
 
-This was simplified down from an earlier version that used a transactional outbox table (DB write
-and Kafka publish atomic together) plus a `saga_step_log` dedup journal (`UNIQUE(message_id)`, so a
-Kafka redelivery could never be processed twice). Both were removed in favour of a much shorter,
-more readable flow: `SagaEventPublisher` sends straight to Kafka, and `OrderSagaCoordinator` /
-`*StepListener` act on whatever they receive without checking if they have seen that exact message
-before.
+Every **command** the saga sends — the first `PAYMENT` command from `OrderTransactionalWriter` and
+every forward/compensation command from `OrderSagaCoordinator` — is written to `outbox_message` by
+`SagaEventPublisher.enqueue`, inside the same transaction as the DB change that caused it (order +
+saga row, or the saga CAS + order status). `enqueue` uses `Propagation.MANDATORY`, so calling it
+outside a transaction fails loudly instead of silently losing atomicity. `OrderSagaCoordinator.onReply`
+is `@Transactional` for this reason.
 
-**What this costs, stated plainly:**
-- A crash between the DB commit (order + saga row) and the Kafka publish can leave an order with no
-  saga message ever in flight — nothing will ever drive it forward. `SagaReconciliationJob` will
-  eventually flag it as stuck, but nothing auto-repairs it.
-- Kafka's at-least-once delivery means a step can occasionally be redelivered and reprocessed (e.g.
-  charged twice) if a worker dies after doing its work but before its reply is sent and acknowledged.
-  The CAS on `saga_instance.version` still stops two *concurrent* replies from both advancing the
-  saga, but it does not stop one step's business action from running twice on separate deliveries.
+`OutboxDispatcher` polls every `vetautet.outbox.dispatch-interval-ms` (200 ms), locks a batch with
+`FOR UPDATE SKIP LOCKED` (so several instances share the work without blocking each other), sends
+each row to Kafka keyed by order number, and marks it `SENT`. A failed send is retried up to
+`max-retries`, then the row is marked `DEAD`. Sent rows are purged after `retention-hours`.
 
-Both are recoverable by reintroducing the outbox + dedup layer (the previous implementation is still
-in git history) if this ever needs to handle real payment volume rather than a learning/demo flow.
+Delivery is **at-least-once**: a crash after the broker ack but before `markSent` republishes the
+row. That is safe because:
+- the step workers are idempotent (`INSERT IGNORE` on `UNIQUE(order_number)`, status checks before
+  charging/refunding/issuing);
+- the coordinator ignores a reply whose step/compensate flag does not match the saga's current
+  step/status (a stale or duplicate reply), on top of the CAS on `saga_instance.version`.
+
+**Replies** from the step workers are still sent straight to Kafka (`SagaEventPublisher.publish`).
+If the send fails or the worker dies before it, the command is not acknowledged, Kafka redelivers
+it, and the idempotent step returns the same result and replies again.
+
+Not reintroduced: the `saga_step_log` per-message dedup journal — the guards above cover the same
+cases for this flow.
 
 ---
 
@@ -98,11 +134,8 @@ in git history) if this ever needs to handle real payment volume rather than a l
 | DB stock goes negative                                   | `UPDATE ... WHERE stock_available >= quantity`                                           |
 | Two orders claim the same physical seat                  | `UNIQUE(ticket_item_id, seat_number)`                                                    |
 | Steps of one order processed out of order                | Kafka key = order number → one partition → ordered                                       |
-
-**Not guarded, by choice (see "Deliberately basic" above):** a Kafka redelivery of a saga message is
-no longer deduplicated at the message level (`saga_step_log` is gone), and an order can end up with
-no saga message in flight if the process crashes between the DB commit and the Kafka publish (no
-outbox). Both are the cost of keeping this flow short and readable.
+| Crash between the DB commit and the Kafka send           | Transactional outbox: the command row commits with the DB change; `OutboxDispatcher` sends it later |
+| A duplicate/stale reply re-advances the saga             | Coordinator ignores replies whose step/compensate flag does not match the saga's current state |
 
 ---
 
@@ -116,9 +149,8 @@ ticket_order_details_202603, ticket_order_details_202604, ...
 ```
 
 Everything else is a single table — `payment_transaction`, `inventory_reservation`,
-`shipping_order`, `saga_instance`. (`saga_step_log` and `outbox_message` still exist in the schema
-from the earlier implementation but are unused by the application code now — see "Deliberately
-basic" above.)
+`shipping_order`, `saga_instance`, `outbox_message`. (`saga_step_log` still exists in the schema
+from an earlier implementation but is unused by the application code.)
 
 **Why only those two.** They are the only tables that grow without bound (tens of millions of rows
 by the end of a Tet season) and the only ones under heavy write pressure during a sale. The rest
@@ -223,7 +255,8 @@ java -jar ... --server.port=1123 --vetautet.kafka.group-prefix=dev-local
 ```
 GET  /api/tickets                       ticket classes currently on sale
 GET  /api/tickets/{ticketId}            one ticket class, with live Redis stock
-POST /api/orders                        place an order (saga)
+POST /api/orders                        place an order (holds tickets, awaiting payment)
+POST /api/orders/{orderNumber}/pay      pay before paymentDeadline - starts the saga; body {"userId", "paymentMethod"}
 GET  /api/orders/{orderNumber}          order + payment + shipping + saga status
 GET  /api/users/{userId}/orders         recent orders, ?months=3&limit=20
 GET  /api/admin/saga/{orderNumber}      saga inspection (requires X-Admin-Token)
@@ -274,9 +307,9 @@ DB stock untouched (INVENTORY never ran).
 | `WarmupDataBeforeEvent`   | startup + 1 min | Load stock into Redis (fills **missing** keys only) |
 | `PartitionMaintenanceJob` | 02:00 daily | Create upcoming monthly tables                     |
 | `SagaReconciliationJob`   | 5 min       | Log sagas stuck > 15 min                           |
-
-The first saga event (PAYMENT) is published directly to Kafka from `OrderTransactionalWriter` when
-an order is placed, not polled off a queue — so there is no dispatcher job for it.
+| `OutboxDispatcher`        | 200 ms      | Send `outbox_message` rows to Kafka; purge sent rows every 10 min |
+| `OrderPaymentTimeoutWorker` | 1 s       | Due members of `order:expire` → `vetautet.order.payment-timeout` |
+| `OrderPaymentTimeoutSafetyNetJob` | 1 min | Re-queue unpaid orders past the deadline that the ZSET missed |
 
 The warm-up deliberately does **not** overwrite a live counter. Once selling starts, Redis is ahead
 of MySQL (it holds reservations the saga has not settled yet), so copying MySQL over it would hand

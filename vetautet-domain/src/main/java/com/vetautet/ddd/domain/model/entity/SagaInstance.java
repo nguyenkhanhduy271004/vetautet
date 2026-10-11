@@ -9,12 +9,6 @@ import lombok.experimental.Accessors;
 
 import java.time.LocalDateTime;
 
-/**
- * Durable saga state (table {@code saga_instance}) - survives a pod dying mid-flight.
- *
- * <p>{@code version} drives compare-and-swap, so two concurrent messages cannot both advance
- * the same saga.
- */
 @Data
 @Accessors(chain = true)
 @NoArgsConstructor
@@ -27,7 +21,6 @@ public class SagaInstance {
 
     private String orderNumber;
 
-    /** Step currently awaiting a reply. */
     private int currentStep;
 
     private int status;

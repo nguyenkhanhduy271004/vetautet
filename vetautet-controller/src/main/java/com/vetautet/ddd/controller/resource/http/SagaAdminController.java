@@ -15,13 +15,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
-/**
- * Operational endpoints, read-only except for the partition roll-forward. There is deliberately no
- * "force-complete this saga" or "reset this stock counter" - repair belongs in a reviewed runbook,
- * not an HTTP call.
- *
- * <p>Not authenticated here; put it behind an internal route or add auth before exposing it.
- */
 @RestController
 @RequestMapping("/api/admin/saga")
 @Slf4j
@@ -57,7 +50,6 @@ public class SagaAdminController {
                 "updatedAt", String.valueOf(saga.getUpdatedAt())));
     }
 
-    /** A null value means the warm-up job has not run for this ticket class. */
     @GetMapping("/stock/{ticketItemId}")
     public ResultMessage<Map<String, Object>> inspectStock(@PathVariable("ticketItemId") Long ticketItemId) {
         Integer stock = stockRedisRepository.getStock(ticketItemId);

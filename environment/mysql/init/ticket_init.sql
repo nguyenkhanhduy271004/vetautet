@@ -95,7 +95,7 @@ CREATE TABLE IF NOT EXISTS `vetautet`.`ticket_order_template` (
     `terminal_id`     VARCHAR(20)     NOT NULL DEFAULT 'WEB' COMMENT 'Sales channel',
     `order_date`      DATETIME        NOT NULL COMMENT 'When the order was placed',
     `order_notes`     VARCHAR(255)    NULL DEFAULT NULL,
-    `status`          INT             NOT NULL DEFAULT 0 COMMENT '0 CREATED,1 PAID,2 INVENTORY_CONFIRMED,3 SHIPPING_ARRANGED,4 COMPLETED,5 CANCELLED,6 FAILED',
+    `status`          INT             NOT NULL DEFAULT 0 COMMENT '0 CREATED(awaiting payment),1 PAID,2 INVENTORY_CONFIRMED,3 SHIPPING_ARRANGED,4 COMPLETED,5 CANCELLED,6 FAILED,7 PAYMENT_PROCESSING,8 EXPIRED',
     `idempotency_key` VARCHAR(64)     NULL DEFAULT NULL COMMENT 'Client-supplied retry key',
     `version`         INT             NOT NULL DEFAULT 0 COMMENT 'Optimistic lock for status CAS',
     `created_at`      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -6,13 +6,6 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
 
-/**
- * Order number: {@code ORD} + {@code yyyyMM} + 12 digits, e.g. {@code ORD202503174852900137}.
- *
- * <p>The month is embedded so {@link PartitionKey#fromOrderNumber(String)} can resolve the
- * physical table without a query. The 12-digit tail combines a timestamp, an in-process counter
- * and a random suffix; the UNIQUE constraint on {@code order_number} is the final backstop.
- */
 public final class OrderNumber {
 
     public static final String PREFIX = "ORD";

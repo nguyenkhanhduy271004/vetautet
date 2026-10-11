@@ -10,21 +10,10 @@ import org.springframework.stereotype.Service;
 
 import java.util.Collections;
 
-/**
- * Stock cache behind the original /order endpoints. Behaviour unchanged; two things tightened
- * underneath: the Lua script is a constant instead of a new {@link DefaultRedisScript} per call
- * (so Spring can send {@code EVALSHA} instead of the whole script text on every order), and keys
- * come from {@link RedisKeys} so this and the saga flow share one stock counter.
- */
 @Service
 @Slf4j
 public class StockOrderCacheService {
 
-    /**
-     * Kept exactly as it was, including its behaviour when the key is missing (comparing against
-     * a nil raises a Lua error). The newer reserve script handles that case explicitly and also
-     * enforces the per-user cap - that is the one the saga booking flow uses.
-     */
     private static final String DECREASE_STOCK_LUA =
             "local stock = tonumber(redis.call('GET', KEYS[1])); "
                     + "if (stock >= tonumber(ARGV[1])) then "
@@ -33,7 +22,6 @@ public class StockOrderCacheService {
                     + "end; "
                     + "   return 0; ";
 
-    /** One instance, one SHA1, reused for the life of the process. */
     private static final DefaultRedisScript<Long> DECREASE_STOCK_SCRIPT =
             new DefaultRedisScript<>(DECREASE_STOCK_LUA, Long.class);
 
@@ -59,10 +47,7 @@ public class StockOrderCacheService {
         return true;
     }
 
-    /**
-     * The read-then-write variant, kept for comparison. Not safe under concurrency: between the
-     * GET and the SET, other requests read the same value and all conclude there is stock left.
-     */
+    // Not atomic: concurrent GET-then-SET can oversell.
     public int decreaseStickOrder(Long ticketId, Integer quantity) {
         String keyStockNormal = getKeyStockItemCache(ticketId);
         int stockAvailable = redisInfrasService.getInt(keyStockNormal);

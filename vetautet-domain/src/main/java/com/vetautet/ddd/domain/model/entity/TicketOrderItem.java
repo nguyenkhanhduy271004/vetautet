@@ -8,11 +8,6 @@ import lombok.experimental.Accessors;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/**
- * One ticket within an order - one row per passenger, in {@code ticket_order_details_yyyyMM}.
- *
- * <p>UNIQUE {@code (ticket_item_id, seat_number)} guards against two orders holding one seat.
- */
 @Data
 @Accessors(chain = true)
 @NoArgsConstructor
@@ -30,7 +25,6 @@ public class TicketOrderItem {
     private String arrivalStation;
     private LocalDateTime departureTime;
 
-    /** Economy / Business / First. */
     private String seatClass;
     private String seatNumber;
 

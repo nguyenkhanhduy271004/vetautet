@@ -18,13 +18,6 @@ import java.util.Optional;
 @Slf4j
 public class RedisInfrasServiceImpl implements RedisInfrasService {
 
-    /**
-     * One shared mapper instead of a {@code new ObjectMapper()} inside every read.
-     *
-     * <p>Constructing an ObjectMapper is genuinely expensive - it builds and caches serializers
-     * per type - and the instance is thread-safe once configured, so it is meant to be shared.
-     * Creating one per cache hit threw that cache away on every single request.
-     */
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper()
             .registerModule(new JavaTimeModule())
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
@@ -45,10 +38,10 @@ public class RedisInfrasServiceImpl implements RedisInfrasService {
     public Integer getInt(String key) {
         Object value = redisTemplate.opsForValue().get(key);
         if (value == null) {
-            return null;                        // cache miss
+            return null;
         }
         if (value instanceof Number n) {
-            return n.intValue();                // the JSON serializer hands back Integer/Long
+            return n.intValue();
         }
         try {
             return Integer.valueOf(value.toString().trim());
@@ -57,14 +50,9 @@ public class RedisInfrasServiceImpl implements RedisInfrasService {
         }
     }
 
-    /**
-     * The guard was inverted here before ({@code if (hasLength(key)) return;}), so this method
-     * silently did nothing for every valid key and only attempted a write for null/empty ones.
-     * Corrected to skip blank keys, matching {@link #setObject(String, Object)}.
-     */
     @Override
     public void setString(String key, String value) {
-        if (!StringUtils.hasLength(key)) { // null or ''
+        if (!StringUtils.hasLength(key)) {
             return;
         }
         redisTemplate.opsForValue().set(key, value);
@@ -79,7 +67,7 @@ public class RedisInfrasServiceImpl implements RedisInfrasService {
 
     @Override
     public void setObject(String key, Object value) {
-        if (!StringUtils.hasLength(key)) { // null or ''
+        if (!StringUtils.hasLength(key)) {
             return;
         }
 
@@ -114,7 +102,6 @@ public class RedisInfrasServiceImpl implements RedisInfrasService {
             return null;
         }
 
-        // The JSON serializer usually hands back a LinkedHashMap
         if (result instanceof Map) {
             try {
                 return OBJECT_MAPPER.convertValue(result, targetClass);
@@ -124,7 +111,6 @@ public class RedisInfrasServiceImpl implements RedisInfrasService {
             }
         }
 
-        // Raw JSON string written by something else
         if (result instanceof String) {
             try {
                 return OBJECT_MAPPER.readValue((String) result, targetClass);
