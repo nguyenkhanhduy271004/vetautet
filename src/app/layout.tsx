@@ -1,30 +1,34 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Be_Vietnam_Pro, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/context/auth-context";
 import { NavBar } from "@/components/NavBar";
+import { SiteFooter } from "@/components/SiteFooter";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+const beVietnamPro = Be_Vietnam_Pro({
+  variable: "--font-be-vietnam",
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "500", "600", "700"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const jetbrainsMono = JetBrains_Mono({
+  variable: "--font-jetbrains-mono",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
-  title: "vetautet",
-  description: "Vietnamese train ticket booking platform",
+  title: "vetautet.vn — Đặt vé tàu Tết & Vé tàu hỏa trực tuyến",
+  description:
+    "Hệ thống đặt vé tàu hỏa trực tuyến nhanh chóng, giá vé minh bạch, giữ chỗ tức thì và xuất vé điện tử QR trên toàn tuyến Đường sắt Việt Nam.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      lang="vi"
+      className={`${beVietnamPro.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <head>
         {/* Sets the theme attribute before first paint - avoids a light/dark flash on load. */}
@@ -33,9 +37,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col bg-background text-foreground">
         <AuthProvider>
           <NavBar />
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
-            {children}
-          </main>
+          <main className="flex-1">{children}</main>
+          <SiteFooter />
         </AuthProvider>
       </body>
     </html>

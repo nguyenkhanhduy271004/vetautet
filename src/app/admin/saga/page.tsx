@@ -7,6 +7,7 @@ import { apiGet, apiPost, getErrorMessage } from "@/lib/api-client";
 import type { SagaLookupResponse, SagaStockResponse, SimpleMessageResponse } from "@/types/api";
 import { ErrorBanner, SuccessBanner } from "@/components/ErrorBanner";
 import { Spinner } from "@/components/Spinner";
+import { AdminHeader } from "@/components/AdminHeader";
 import { formatDate } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -74,140 +75,145 @@ export default function AdminSagaPage() {
     }
   };
 
-  if (authLoading) return <Spinner label="Loading..." />;
+  if (authLoading) return <Spinner label="Đang tải quyền quản trị..." />;
   if (role !== "ADMIN") {
-    return <ErrorBanner message="Forbidden: this area is only available to administrators." />;
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+        <ErrorBanner message="Forbidden: this area is only available to administrators." />
+      </div>
+    );
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-2">
-        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-light text-primary">
-          <GitBranch className="h-5 w-5" />
-        </span>
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Saga &amp; stock tools</h1>
-          <p className="text-sm text-muted-foreground">
-            Debug order sagas, Redis stock, and Kafka partitions.
-          </p>
-        </div>
-      </div>
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <AdminHeader
+        title="Công cụ Saga & Tồn kho Redis"
+        description="Tra cứu saga xử lý đơn hàng, kiểm tra tồn kho Redis và đảm bảo phân vùng Kafka."
+        icon={GitBranch}
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <Search className="h-4 w-4 text-primary" />
-            Look up saga by order number
-          </CardTitle>
-        </CardHeader>
-        <form onSubmit={lookupSaga}>
-          <CardContent className="flex flex-col gap-3">
-            <ErrorBanner message={sagaError} />
-            <div className="flex gap-2">
-              <Input
-                value={orderNumber}
-                onChange={(e) => setOrderNumber(e.target.value)}
-                placeholder="Order number"
-                required
-                className="flex-1"
-              />
-              <Button type="submit" loading={sagaLoading}>
-                {sagaLoading ? "Looking up..." : "Look up"}
-              </Button>
-            </div>
-            {sagaResult && (
-              <div className="rounded-lg bg-surface-hover p-3 text-sm">
-                {sagaResult.found ? (
-                  <dl className="grid grid-cols-2 gap-y-1.5">
-                    <dt className="text-muted-foreground">Saga ID</dt>
-                    <dd>{sagaResult.sagaId}</dd>
-                    <dt className="text-muted-foreground">Order number</dt>
-                    <dd>{sagaResult.orderNumber}</dd>
-                    <dt className="text-muted-foreground">Step</dt>
-                    <dd>{sagaResult.step}</dd>
-                    <dt className="text-muted-foreground">Status</dt>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="bg-surface-muted/70">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <Search className="h-4 w-4 text-primary" />
+              Tra cứu Saga theo mã đơn hàng
+            </CardTitle>
+          </CardHeader>
+          <form onSubmit={lookupSaga}>
+            <CardContent className="flex flex-col gap-3 p-5">
+              <ErrorBanner message={sagaError} />
+              <div className="flex gap-2">
+                <Input
+                  value={orderNumber}
+                  onChange={(e) => setOrderNumber(e.target.value)}
+                  placeholder="Nhập mã đơn hàng (Order number)"
+                  required
+                  className="flex-1 font-mono"
+                />
+                <Button type="submit" loading={sagaLoading}>
+                  {sagaLoading ? "Đang tra cứu..." : "Tra cứu"}
+                </Button>
+              </div>
+              {sagaResult && (
+                <div className="rounded-xl border border-border bg-surface-muted p-4 text-sm">
+                  {sagaResult.found ? (
+                    <dl className="grid grid-cols-2 gap-y-2">
+                      <dt className="text-muted-foreground">Saga ID</dt>
+                      <dd className="font-mono text-xs font-semibold">{sagaResult.sagaId}</dd>
+                      <dt className="text-muted-foreground">Order number</dt>
+                      <dd className="font-mono text-xs font-semibold">{sagaResult.orderNumber}</dd>
+                      <dt className="text-muted-foreground">Step</dt>
+                      <dd className="font-mono text-xs">{sagaResult.step}</dd>
+                      <dt className="text-muted-foreground">Status</dt>
+                      <dd>
+                        <Badge variant={statusBadgeVariant(sagaResult.status)}>
+                          {sagaResult.status}
+                        </Badge>
+                      </dd>
+                      <dt className="text-muted-foreground">Version</dt>
+                      <dd className="font-mono text-xs">{sagaResult.version}</dd>
+                      <dt className="text-muted-foreground">Last error</dt>
+                      <dd className="text-xs">{sagaResult.lastError || "-"}</dd>
+                      <dt className="text-muted-foreground">Updated at</dt>
+                      <dd className="text-xs">{formatDate(sagaResult.updatedAt)}</dd>
+                    </dl>
+                  ) : (
+                    <p className="text-muted-foreground">Không tìm thấy saga cho đơn hàng này.</p>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </form>
+        </Card>
+
+        <Card>
+          <CardHeader className="bg-surface-muted/70">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <Boxes className="h-4 w-4 text-primary" />
+              Kiểm tra tồn kho Redis theo Ticket Item ID
+            </CardTitle>
+          </CardHeader>
+          <form onSubmit={lookupStock}>
+            <CardContent className="flex flex-col gap-3 p-5">
+              <ErrorBanner message={stockError} />
+              <div className="flex gap-2">
+                <Input
+                  value={ticketItemId}
+                  onChange={(e) => setTicketItemId(e.target.value)}
+                  placeholder="Nhập Ticket item ID"
+                  required
+                  className="flex-1 font-mono"
+                />
+                <Button type="submit" loading={stockLoading}>
+                  {stockLoading ? "Đang kiểm tra..." : "Kiểm tra"}
+                </Button>
+              </div>
+              {stockResult && (
+                <div className="rounded-xl border border-border bg-surface-muted p-4 text-sm">
+                  <dl className="grid grid-cols-2 gap-y-2">
+                    <dt className="text-muted-foreground">Ticket item ID</dt>
+                    <dd className="font-mono font-semibold">{stockResult.ticketItemId}</dd>
+                    <dt className="text-muted-foreground">Redis stock</dt>
+                    <dd className="font-mono font-semibold">
+                      {stockResult.redisStock === -1
+                        ? "Chưa warm vào Redis (-1)"
+                        : stockResult.redisStock}
+                    </dd>
+                    <dt className="text-muted-foreground">Warmed</dt>
                     <dd>
-                      <Badge variant={statusBadgeVariant(sagaResult.status)}>
-                        {sagaResult.status}
+                      <Badge variant={stockResult.warmed ? "success" : "neutral"}>
+                        {stockResult.warmed ? "Yes" : "No"}
                       </Badge>
                     </dd>
-                    <dt className="text-muted-foreground">Version</dt>
-                    <dd>{sagaResult.version}</dd>
-                    <dt className="text-muted-foreground">Last error</dt>
-                    <dd>{sagaResult.lastError || "-"}</dd>
-                    <dt className="text-muted-foreground">Updated at</dt>
-                    <dd>{formatDate(sagaResult.updatedAt)}</dd>
                   </dl>
-                ) : (
-                  <p className="text-muted-foreground">No saga found for this order.</p>
-                )}
-              </div>
-            )}
-          </CardContent>
-        </form>
-      </Card>
+                </div>
+              )}
+            </CardContent>
+          </form>
+        </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <Boxes className="h-4 w-4 text-primary" />
-            Look up Redis stock by ticket item ID
-          </CardTitle>
-        </CardHeader>
-        <form onSubmit={lookupStock}>
-          <CardContent className="flex flex-col gap-3">
-            <ErrorBanner message={stockError} />
-            <div className="flex gap-2">
-              <Input
-                value={ticketItemId}
-                onChange={(e) => setTicketItemId(e.target.value)}
-                placeholder="Ticket item ID"
-                required
-                className="flex-1"
-              />
-              <Button type="submit" loading={stockLoading}>
-                {stockLoading ? "Looking up..." : "Look up"}
+        <Card className="lg:col-span-2">
+          <CardHeader className="bg-surface-muted/70">
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <Layers className="h-4 w-4 text-primary" />
+              Đảm bảo Kafka partitions
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 p-5">
+            <ErrorBanner message={ensureError} />
+            <SuccessBanner message={ensureMessage} />
+            <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+              <p className="text-sm text-muted-foreground">
+                Kiểm tra và khởi tạo đầy đủ Kafka topic partitions phục vụ luồng đặt vé Saga.
+              </p>
+              <Button onClick={ensurePartitions} loading={ensureLoading} variant="primary">
+                {ensureLoading ? "Đang thực thi..." : "Ensure partitions"}
               </Button>
             </div>
-            {stockResult && (
-              <div className="rounded-lg bg-surface-hover p-3 text-sm">
-                <dl className="grid grid-cols-2 gap-y-1.5">
-                  <dt className="text-muted-foreground">Ticket item ID</dt>
-                  <dd>{stockResult.ticketItemId}</dd>
-                  <dt className="text-muted-foreground">Redis stock</dt>
-                  <dd>
-                    {stockResult.redisStock === -1
-                      ? "Not warmed into Redis yet"
-                      : stockResult.redisStock}
-                  </dd>
-                  <dt className="text-muted-foreground">Warmed</dt>
-                  <dd>
-                    <Badge variant={stockResult.warmed ? "success" : "neutral"}>
-                      {stockResult.warmed ? "Yes" : "No"}
-                    </Badge>
-                  </dd>
-                </dl>
-              </div>
-            )}
           </CardContent>
-        </form>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <Layers className="h-4 w-4 text-primary" />
-            Ensure Kafka partitions
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <ErrorBanner message={ensureError} />
-          <SuccessBanner message={ensureMessage} />
-          <Button onClick={ensurePartitions} loading={ensureLoading} className="w-fit">
-            {ensureLoading ? "Running..." : "Ensure partitions"}
-          </Button>
-        </CardContent>
-      </Card>
+        </Card>
+      </div>
     </div>
   );
 }

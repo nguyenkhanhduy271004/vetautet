@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ShieldCheck, Users as UsersIcon } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Search, ShieldCheck, Users as UsersIcon } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { apiGet, apiPatch, getErrorMessage } from "@/lib/api-client";
 import type { User, UserRole } from "@/types/api";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Spinner } from "@/components/Spinner";
+import { AdminHeader } from "@/components/AdminHeader";
 import { Badge } from "@/components/ui/Badge";
+import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { SkeletonRow } from "@/components/ui/Skeleton";
 import {
@@ -16,8 +18,8 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  Th,
   Td,
+  Th,
 } from "@/components/ui/Table";
 
 export default function AdminUsersPage() {
@@ -26,6 +28,8 @@ export default function AdminUsersPage() {
   const [error, setError] = useState<string | null>(null);
   const [rowError, setRowError] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState<"" | UserRole>("");
 
   const load = () => {
     apiGet<User[]>("/users")
@@ -36,6 +40,16 @@ export default function AdminUsersPage() {
   useEffect(() => {
     if (role === "ADMIN") load();
   }, [role]);
+
+  const filteredUsers = useMemo(() => {
+    if (!users) return null;
+    const q = query.trim().toLowerCase();
+    return users.filter((u) => {
+      if (roleFilter && u.role !== roleFilter) return false;
+      if (q && !`${u.username} ${u.email ?? ""}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [users, query, roleFilter]);
 
   const handleRoleChange = async (user: User, newRole: UserRole) => {
     setBusyId(String(user.id));
@@ -65,26 +79,55 @@ export default function AdminUsersPage() {
     }
   };
 
-  if (authLoading) return <Spinner label="Loading..." />;
+  if (authLoading) return <Spinner label="Đang tải quyền quản trị..." />;
   if (role !== "ADMIN") {
-    return <ErrorBanner message="Forbidden: this area is only available to administrators." />;
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+        <ErrorBanner message="Forbidden: this area is only available to administrators." />
+      </div>
+    );
   }
 
   return (
-    <div>
-      <div className="mb-6 flex items-center gap-2">
-        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-light text-primary">
-          <UsersIcon className="h-5 w-5" />
-        </span>
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">User management</h1>
-          <p className="text-sm text-muted-foreground">
-            Change roles and activate or deactivate accounts.
-          </p>
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <AdminHeader
+        title="Quản lý người dùng"
+        description="Thay đổi quyền hạn (USER / ADMIN) và bật/tắt trạng thái hoạt động của tài khoản."
+        icon={UsersIcon}
+      />
+
+      <div className="mb-4 flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex-1 sm:max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Tìm theo username hoặc email..."
+            className="pl-9"
+          />
+        </div>
+        <div className="flex items-center gap-3">
+          {users && (
+            <span className="text-xs font-medium text-muted-foreground">
+              Tổng <strong className="text-foreground">{users.length}</strong> tài khoản
+            </span>
+          )}
+          <div className="w-40">
+            <Select
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value as "" | UserRole)}
+            >
+              <option value="">Tất cả vai trò</option>
+              <option value="USER">USER</option>
+              <option value="ADMIN">ADMIN</option>
+            </Select>
+          </div>
         </div>
       </div>
+
       <ErrorBanner message={error} />
-      {!users && !error && (
+
+      {!filteredUsers && !error && (
         <TableContainer>
           <Table>
             <TableHead>
@@ -104,7 +147,8 @@ export default function AdminUsersPage() {
           </Table>
         </TableContainer>
       )}
-      {users && (
+
+      {filteredUsers && (
         <TableContainer>
           <Table>
             <TableHead>
@@ -117,9 +161,9 @@ export default function AdminUsersPage() {
               </tr>
             </TableHead>
             <TableBody>
-              {users.map((u) => (
+              {filteredUsers.map((u) => (
                 <TableRow key={u.id}>
-                  <Td className="font-medium">{u.username}</Td>
+                  <Td className="font-semibold">{u.username}</Td>
                   <Td className="text-muted-foreground">{u.email || "-"}</Td>
                   <Td>
                     <div className="flex items-center gap-2">
@@ -142,7 +186,7 @@ export default function AdminUsersPage() {
                     <button
                       disabled={busyId === String(u.id)}
                       onClick={() => handleActiveToggle(u)}
-                      className="disabled:cursor-not-allowed disabled:opacity-50"
+                      className="cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Badge variant={u.isActive ? "success" : "danger"}>
                         {u.isActive ? "Active" : "Inactive"}

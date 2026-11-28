@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
   Clock,
@@ -10,6 +12,7 @@ import {
   Plus,
   Receipt,
   Send,
+  ShieldCheck,
   TrainFront,
   Users,
   Zap,
@@ -28,6 +31,11 @@ import type {
 import { formatDate, formatDuration, formatTime, formatVnd } from "@/lib/format";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Spinner } from "@/components/Spinner";
+import { BookingStepper } from "@/components/BookingStepper";
+import {
+  DeliveryMethodSelector,
+  PaymentMethodSelector,
+} from "@/components/PaymentDeliverySelector";
 import { SkeletonCard } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useAuth } from "@/context/auth-context";
@@ -36,7 +44,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
-import { Select } from "@/components/ui/Select";
 import { cn } from "@/components/ui/cn";
 
 function emptyPassenger(): PassengerInput {
@@ -60,7 +67,7 @@ export default function TripDetailPage({
   params: Promise<{ tripId: string }>;
 }) {
   return (
-    <Suspense fallback={<Spinner label="Loading..." />}>
+    <Suspense fallback={<Spinner label="Đang tải thông tin chuyến tàu..." />}>
       <TripDetailPageInner params={params} />
     </Suspense>
   );
@@ -79,14 +86,17 @@ function TripDetailPageInner({
   const origin = searchParams.get("origin") ?? "";
   const destination = searchParams.get("destination") ?? "";
   const date = searchParams.get("date") ?? "";
+  const initialTicketItemId = searchParams.get("ticketItemId");
 
   const [trip, setTrip] = useState<TripSearchResult | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
 
-  const [selectedTicketItemId, setSelectedTicketItemId] = useState<string | null>(null);
+  const [selectedTicketItemId, setSelectedTicketItemId] = useState<string | null>(
+    initialTicketItemId,
+  );
   const [quantity, setQuantity] = useState(1);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("VNPAY");
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>("E_TICKET");
   const [recipientName, setRecipientName] = useState("");
   const [recipientContact, setRecipientContact] = useState("");
@@ -121,6 +131,13 @@ function TripDetailPageInner({
           return;
         }
         setTrip(match);
+        setSelectedTicketItemId((prev) => {
+          if (prev && match.seatClasses.some((sc) => String(sc.ticketItemId) === prev && sc.stockAvailable > 0)) {
+            return prev;
+          }
+          const firstAvailable = match.seatClasses.find((sc) => sc.stockAvailable > 0);
+          return firstAvailable ? String(firstAvailable.ticketItemId) : null;
+        });
       })
       .catch((err) => {
         if (!cancelled) setLoadError(getErrorMessage(err));
@@ -143,6 +160,17 @@ function TripDetailPageInner({
       ? selectedSeatClass.priceFlash
       : selectedSeatClass.priceOriginal;
   }, [selectedSeatClass]);
+
+  const flashSavings = useMemo(() => {
+    if (!selectedSeatClass) return 0;
+    if (
+      selectedSeatClass.priceFlash > 0 &&
+      selectedSeatClass.priceFlash < selectedSeatClass.priceOriginal
+    ) {
+      return (selectedSeatClass.priceOriginal - selectedSeatClass.priceFlash) * quantity;
+    }
+    return 0;
+  }, [selectedSeatClass, quantity]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- resize passenger list to match quantity
@@ -198,7 +226,7 @@ function TripDetailPageInner({
       };
       const res = await apiPost<PlaceOrderResponse>("/orders", body);
       if (!res.accepted) {
-        setSubmitError(res.message || res.failureCode || "Order was not accepted");
+        setSubmitError(res.message || res.failureCode || "Đơn đặt vé chưa được chấp nhận");
         return;
       }
       router.push(`/checkout/${res.orderNumber}`);
@@ -209,31 +237,50 @@ function TripDetailPageInner({
     }
   };
 
+  const backToResultsHref =
+    origin && destination && date
+      ? `/trips?${new URLSearchParams({ origin, destination, date, page: "1" }).toString()}`
+      : "/";
+
   if (authLoading || (!isAuthenticated && !authLoading)) {
-    return <Spinner label="Checking session..." />;
+    return <Spinner label="Đang kiểm tra phiên đăng nhập..." />;
   }
 
   if (notFound) {
     return (
-      <EmptyState
-        icon={TrainFront}
-        title="Không tìm thấy chuyến tàu"
-        description="Chuyến tàu này có thể đã hết hoặc đường dẫn không hợp lệ. Vui lòng tìm kiếm lại."
-      />
+      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+        <EmptyState
+          icon={TrainFront}
+          title="Không tìm thấy chuyến tàu"
+          description="Chuyến tàu này có thể đã hết chỗ hoặc đường dẫn không hợp lệ. Vui lòng tìm kiếm lại."
+          action={
+            <Link
+              href={backToResultsHref}
+              className="mt-2 inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
+            >
+              Quay lại kết quả tìm kiếm
+            </Link>
+          }
+        />
+      </div>
     );
   }
 
   if (loadError && !trip) {
-    return <ErrorBanner message={loadError} />;
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+        <ErrorBanner message={loadError} />
+      </div>
+    );
   }
 
   if (!trip) {
     return (
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-        <div className="lg:col-span-2">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 py-8 sm:px-6 lg:grid-cols-12">
+        <div className="lg:col-span-7">
           <SkeletonCard />
         </div>
-        <div className="lg:col-span-3">
+        <div className="lg:col-span-5">
           <SkeletonCard />
         </div>
       </div>
@@ -241,48 +288,73 @@ function TripDetailPageInner({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-      <div className="lg:col-span-2">
-        <Card className="lg:sticky lg:top-20">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <TrainFront className="h-4 w-4 text-primary" />
-              <CardTitle className="text-xl">{trip.trainName}</CardTitle>
-            </div>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="flex items-center justify-between gap-2 text-sm">
-              <div>
-                <p className="text-lg font-bold text-foreground">{formatTime(trip.departureTime)}</p>
-                <p className="text-muted-foreground">
-                  {trip.originName} ({trip.originCode})
-                </p>
-              </div>
-              <div className="flex flex-col items-center gap-1 text-muted-foreground">
-                <Clock className="h-3.5 w-3.5" />
-                <span className="text-xs">{formatDuration(trip.departureTime, trip.arrivalTime)}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </div>
-              <div className="text-right">
-                <p className="text-lg font-bold text-foreground">{formatTime(trip.arrivalTime)}</p>
-                <p className="text-muted-foreground">
-                  {trip.destinationName} ({trip.destinationCode})
-                </p>
-              </div>
-            </div>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link
+          href={backToResultsHref}
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Quay lại danh sách chuyến tàu
+        </Link>
+        <span className="text-xs text-muted-foreground">
+          {trip.originName} &rarr; {trip.destinationName}
+        </span>
+      </div>
 
-            <div className="flex items-start gap-2 rounded-lg bg-surface-hover px-3 py-2 text-sm text-muted-foreground">
-              <Clock className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                Khởi hành {formatDate(trip.departureTime)} &rarr; Đến {formatDate(trip.arrivalTime)}
-              </span>
-            </div>
+      <BookingStepper currentStep={2} />
 
-            <div>
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Chọn hạng ghế
-              </h3>
-              <div className="flex flex-col gap-2">
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Main booking column */}
+        <div className="flex flex-col gap-5 lg:col-span-7">
+          {/* Trip Summary Banner Card */}
+          <Card>
+            <CardHeader className="flex-row items-center justify-between bg-surface-muted/70">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-navy px-2.5 py-1 font-mono text-xs font-bold text-white">
+                  <TrainFront className="h-3.5 w-3.5 text-accent" />
+                  {trip.trainName}
+                </span>
+                <CardTitle>Thông tin hành trình</CardTitle>
+              </div>
+              <Badge variant="info">{formatDuration(trip.departureTime, trip.arrivalTime)}</Badge>
+            </CardHeader>
+            <CardContent className="p-5">
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+                <div>
+                  <p className="font-mono text-2xl font-bold tabular-nums text-foreground">
+                    {formatTime(trip.departureTime)}
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold text-foreground">
+                    {trip.originName} ({trip.originCode})
+                  </p>
+                  <p className="text-xs text-muted-foreground">{formatDate(trip.departureTime)}</p>
+                </div>
+                <div className="flex flex-col items-center text-muted-foreground">
+                  <Clock className="h-4 w-4 text-primary" />
+                  <ArrowRight className="mt-1 h-4 w-4 text-accent" />
+                </div>
+                <div className="text-right">
+                  <p className="font-mono text-2xl font-bold tabular-nums text-foreground">
+                    {formatTime(trip.arrivalTime)}
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold text-foreground">
+                    {trip.destinationName} ({trip.destinationCode})
+                  </p>
+                  <p className="text-xs text-muted-foreground">{formatDate(trip.arrivalTime)}</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Step A: Seat class selection */}
+          <Card>
+            <CardHeader>
+              <CardTitle>1. Chọn hạng ghế &amp; số lượng</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              {/* TODO(backend): Interactive carriage/seat map requires a carriage layout & seat availability endpoint */}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {trip.seatClasses.map((sc) => {
                   const isFlash = sc.priceFlash > 0 && sc.priceFlash !== sc.priceOriginal;
                   const price = isFlash ? sc.priceFlash : sc.priceOriginal;
@@ -295,30 +367,43 @@ function TripDetailPageInner({
                       disabled={soldOut}
                       onClick={() => selectSeatClass(sc)}
                       className={cn(
-                        "flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors",
+                        "flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-all",
                         selected
-                          ? "border-primary bg-primary-light"
-                          : "border-border bg-surface hover:bg-surface-hover",
+                          ? "border-primary bg-primary-light/70 ring-2 ring-primary/20"
+                          : "border-border bg-surface hover:border-border-strong hover:bg-surface-hover",
                         soldOut && "cursor-not-allowed opacity-50",
                       )}
                     >
-                      <div className="flex flex-col gap-0.5">
-                        <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                          {selected && <Check className="h-3.5 w-3.5 text-primary" />}
+                      <div className="flex flex-col gap-1">
+                        <span className="flex items-center gap-1.5 text-sm font-bold text-foreground">
+                          {selected && <Check className="h-4 w-4 text-primary" />}
                           {sc.seatClass}
                         </span>
-                        {isFlash && (
-                          <Badge variant="warning" className="w-fit">
-                            <Zap className="h-3 w-3" />
-                            Flash sale
-                          </Badge>
-                        )}
-                        <span className="text-xs text-muted-foreground">
-                          {soldOut ? "Hết chỗ" : `Còn ${sc.stockAvailable} chỗ`}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {isFlash && (
+                            <Badge variant="accent">
+                              <Zap className="h-3 w-3" />
+                              Flash sale
+                            </Badge>
+                          )}
+                          <span
+                            className={cn(
+                              "text-xs",
+                              soldOut
+                                ? "font-semibold text-danger"
+                                : sc.stockAvailable <= 5
+                                  ? "font-semibold text-warning"
+                                  : "text-muted-foreground",
+                            )}
+                          >
+                            {soldOut ? "Hết chỗ" : `Còn ${sc.stockAvailable} chỗ`}
+                          </span>
+                        </div>
                       </div>
                       <div className="text-right">
-                        <p className="font-semibold text-foreground">{formatVnd(price)}</p>
+                        <p className="font-mono text-base font-bold tabular-nums text-accent-hover">
+                          {formatVnd(price)}
+                        </p>
                         {isFlash && (
                           <p className="text-xs text-muted-foreground line-through">
                             {formatVnd(sc.priceOriginal)}
@@ -329,162 +414,225 @@ function TripDetailPageInner({
                   );
                 })}
               </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
 
-      <div className="lg:col-span-3">
-        <form onSubmit={handleSubmit}>
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <TrainFront className="h-4 w-4 text-primary" />
-                Đặt vé
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-6">
-              <ErrorBanner message={submitError} />
-
-              {!selectedSeatClass ? (
-                <p className="text-sm text-muted-foreground">
-                  Vui lòng chọn một hạng ghế ở bên trái để tiếp tục.
-                </p>
-              ) : (
-                <>
-                  <section className="flex flex-col gap-4">
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Số lượng &amp; tổng tiền
-                    </h3>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <div>
-                        <Label>Số lượng</Label>
-                        <div className="flex h-10 items-center justify-between rounded-lg border border-border-strong bg-surface px-2">
-                          <button
-                            type="button"
-                            onClick={() => adjustQuantity(-1)}
-                            disabled={quantity <= 1}
-                            className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            <Minus className="h-4 w-4" />
-                          </button>
-                          <span className="text-sm font-semibold text-foreground">{quantity}</span>
-                          <button
-                            type="button"
-                            onClick={() => adjustQuantity(1)}
-                            disabled={quantity >= maxQuantity}
-                            className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            <Plus className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-                      <div>
-                        <Label>Tổng tiền</Label>
-                        <div className="flex h-10 items-center rounded-lg bg-primary-light px-3 text-sm font-semibold text-primary">
-                          {formatVnd(effectivePrice * quantity)}
-                        </div>
-                      </div>
-                      <div>
-                        <Label htmlFor="paymentMethod">Phương thức thanh toán</Label>
-                        <Select
-                          id="paymentMethod"
-                          value={paymentMethod}
-                          onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                        >
-                          <option value="CASH">Tiền mặt</option>
-                          <option value="VNPAY">VNPay</option>
-                          <option value="MOMO">MoMo</option>
-                          <option value="CREDIT_CARD">Thẻ tín dụng</option>
-                        </Select>
-                      </div>
-                      <div>
-                        <Label htmlFor="deliveryMethod">Hình thức nhận vé</Label>
-                        <Select
-                          id="deliveryMethod"
-                          value={deliveryMethod}
-                          onChange={(e) => setDeliveryMethod(e.target.value as DeliveryMethod)}
-                        >
-                          <option value="E_TICKET">Vé điện tử</option>
-                          <option value="POSTAL">Chuyển phát</option>
-                        </Select>
-                      </div>
-                    </div>
-                  </section>
-
-                  <section className="flex flex-col gap-4 border-t border-border pt-5">
-                    <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      <Receipt className="h-3.5 w-3.5" /> Người nhận
-                    </h3>
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <div>
-                        <Label htmlFor="recipientName">Tên người nhận</Label>
-                        <Input
-                          id="recipientName"
-                          required
-                          value={recipientName}
-                          onChange={(e) => setRecipientName(e.target.value)}
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="recipientContact">Liên hệ</Label>
-                        <Input
-                          id="recipientContact"
-                          required
-                          value={recipientContact}
-                          onChange={(e) => setRecipientContact(e.target.value)}
-                          placeholder="Số điện thoại hoặc email"
-                        />
-                      </div>
-                    </div>
-                  </section>
-
-                  <section className="flex flex-col gap-3 border-t border-border pt-5">
-                    <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      <Users className="h-3.5 w-3.5" /> Hành khách ({passengers.length})
-                    </h3>
-                    {passengers.map((p, idx) => (
-                      <div
-                        key={idx}
-                        className="grid grid-cols-1 gap-3 rounded-lg border border-border bg-surface-hover/50 p-3 sm:grid-cols-2"
-                      >
-                        <div className="col-span-1 text-xs font-semibold text-muted-foreground sm:col-span-2">
-                          Hành khách {idx + 1}
-                        </div>
-                        <Input
-                          required
-                          placeholder="Họ và tên"
-                          value={p.passengerName}
-                          onChange={(e) => updatePassenger(idx, "passengerName", e.target.value)}
-                          className="h-9"
-                        />
-                        <Input
-                          required
-                          placeholder="Số CMND/CCCD"
-                          value={p.passengerId}
-                          onChange={(e) => updatePassenger(idx, "passengerId", e.target.value)}
-                          className="h-9"
-                        />
-                      </div>
-                    ))}
-                  </section>
-
-                  <Button
-                    type="submit"
-                    disabled={submitting}
-                    loading={submitting}
-                    size="lg"
-                    className="mt-1 w-full"
-                  >
-                    {!submitting && <Send className="h-4 w-4" />}
-                    {submitting ? "Đang đặt vé..." : "Đặt vé"}
-                  </Button>
-                </>
+              {selectedSeatClass && (
+                <div className="flex items-center justify-between rounded-xl border border-border bg-surface-muted px-4 py-3">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">Số lượng hành khách</p>
+                    <p className="text-xs text-muted-foreground">
+                      Tối đa {maxQuantity} vé cho hạng {selectedSeatClass.seatClass}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-lg border border-border-strong bg-surface p-1">
+                    <button
+                      type="button"
+                      onClick={() => adjustQuantity(-1)}
+                      disabled={quantity <= 1}
+                      aria-label="Giảm số lượng"
+                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <Minus className="h-4 w-4" />
+                    </button>
+                    <span className="min-w-8 text-center font-mono text-sm font-bold text-foreground">
+                      {quantity}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => adjustQuantity(1)}
+                      disabled={quantity >= maxQuantity}
+                      aria-label="Tăng số lượng"
+                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
               )}
             </CardContent>
           </Card>
-        </form>
-      </div>
+
+          {selectedSeatClass && (
+            <>
+              {/* Step B: Contact / Recipient */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Receipt className="h-4 w-4 text-primary" />
+                    2. Thông tin người nhận vé
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="recipientName">Họ và tên người nhận</Label>
+                    <Input
+                      id="recipientName"
+                      required
+                      placeholder="VD: Nguyễn Văn An"
+                      value={recipientName}
+                      onChange={(e) => setRecipientName(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="recipientContact">Số điện thoại hoặc Email</Label>
+                    <Input
+                      id="recipientContact"
+                      required
+                      value={recipientContact}
+                      onChange={(e) => setRecipientContact(e.target.value)}
+                      placeholder="VD: 0901234567 hoặc email"
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Step C: Passengers */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Users className="h-4 w-4 text-primary" />
+                    3. Danh sách hành khách ({passengers.length})
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3">
+                  {passengers.map((p, idx) => (
+                    <div
+                      key={idx}
+                      className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface-muted p-4 sm:grid-cols-2"
+                    >
+                      <div className="col-span-1 flex items-center justify-between text-xs font-bold uppercase tracking-wide text-primary sm:col-span-2">
+                        <span>Hành khách {idx + 1}</span>
+                        <span className="font-normal text-muted-foreground">
+                          {selectedSeatClass.seatClass}
+                        </span>
+                      </div>
+                      <div>
+                        <Label className="text-xs">Họ và tên trên vé</Label>
+                        <Input
+                          required
+                          placeholder="Nhập đúng theo CCCD/CMND"
+                          value={p.passengerName}
+                          onChange={(e) => updatePassenger(idx, "passengerName", e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Số CMND / CCCD / Hộ chiếu</Label>
+                        <Input
+                          required
+                          placeholder="VD: 079099001234"
+                          value={p.passengerId}
+                          onChange={(e) => updatePassenger(idx, "passengerId", e.target.value)}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+
+              {/* Step D: Payment & Delivery */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>4. Thanh toán &amp; hình thức nhận vé</CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-5">
+                  <div>
+                    <Label className="mb-2">Phương thức thanh toán</Label>
+                    <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} />
+                  </div>
+                  <div>
+                    <Label className="mb-2">Hình thức nhận vé</Label>
+                    <DeliveryMethodSelector value={deliveryMethod} onChange={setDeliveryMethod} />
+                  </div>
+                </CardContent>
+              </Card>
+            </>
+          )}
+        </div>
+
+        {/* Sticky Fare Summary Sidebar */}
+        <div className="lg:col-span-5">
+          <Card className="lg:sticky lg:top-24 border-primary/20">
+            <CardHeader className="bg-navy text-white rounded-t-xl">
+              <CardTitle className="text-white">Tóm tắt đặt vé</CardTitle>
+              <p className="text-xs text-white/75">
+                Kiểm tra kỹ thông tin trước khi tạo đơn giữ chỗ
+              </p>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4 p-5">
+              <ErrorBanner message={submitError} />
+
+              <div className="rounded-xl bg-surface-muted p-3.5 text-sm">
+                <div className="flex items-center justify-between font-bold text-foreground">
+                  <span>{trip.originName}</span>
+                  <ArrowRight className="h-4 w-4 text-accent" />
+                  <span>{trip.destinationName}</span>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Tàu <strong className="text-foreground">{trip.trainName}</strong> &middot; Khởi
+                  hành {formatDate(trip.departureTime)}
+                </p>
+              </div>
+
+              {selectedSeatClass ? (
+                <>
+                  <dl className="flex flex-col gap-2.5 text-sm">
+                    <div className="flex items-center justify-between">
+                      <dt className="text-muted-foreground">Hạng ghế</dt>
+                      <dd className="font-semibold text-foreground">
+                        {selectedSeatClass.seatClass}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <dt className="text-muted-foreground">Đơn giá</dt>
+                      <dd className="font-mono font-semibold text-foreground">
+                        {formatVnd(effectivePrice)}
+                      </dd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <dt className="text-muted-foreground">Số lượng</dt>
+                      <dd className="font-semibold text-foreground">&times; {quantity} vé</dd>
+                    </div>
+                    {flashSavings > 0 && (
+                      <div className="flex items-center justify-between text-success">
+                        <dt>Tiết kiệm Flash Sale</dt>
+                        <dd className="font-mono font-semibold">-{formatVnd(flashSavings)}</dd>
+                      </div>
+                    )}
+                  </dl>
+
+                  <div className="flex items-baseline justify-between border-t border-border pt-4">
+                    <span className="text-sm font-bold text-foreground">Tổng thanh toán</span>
+                    <span className="font-mono text-2xl font-bold tabular-nums text-accent-hover">
+                      {formatVnd(effectivePrice * quantity)}
+                    </span>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    variant="accent"
+                    disabled={submitting}
+                    loading={submitting}
+                    size="lg"
+                    className="w-full"
+                  >
+                    {!submitting && <Send className="h-4 w-4" />}
+                    {submitting ? "Đang tạo đơn giữ chỗ..." : "Xác nhận & Tiếp tục thanh toán"}
+                  </Button>
+
+                  <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                    <ShieldCheck className="h-4 w-4 text-success" />
+                    <span>Giữ chỗ tự động bằng khóa idempotency an toàn</span>
+                  </div>
+                </>
+              ) : (
+                <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
+                  Vui lòng chọn một hạng ghế ở cột bên trái để xem tổng chi phí và điền thông tin
+                  hành khách.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </form>
     </div>
   );
 }

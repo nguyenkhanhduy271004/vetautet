@@ -1,10 +1,18 @@
 import type { HTMLAttributes } from "react";
 import { cn } from "./cn";
 
-export type BadgeVariant = "primary" | "success" | "warning" | "danger" | "info" | "neutral";
+export type BadgeVariant =
+  | "primary"
+  | "accent"
+  | "success"
+  | "warning"
+  | "danger"
+  | "info"
+  | "neutral";
 
 const variants: Record<BadgeVariant, string> = {
   primary: "bg-primary-light text-primary",
+  accent: "bg-accent-light text-accent-hover",
   success: "bg-success-light text-success",
   warning: "bg-warning-light text-warning",
   danger: "bg-danger-light text-danger",
@@ -20,7 +28,7 @@ export function Badge({ variant = "neutral", className, ...props }: BadgeProps) 
   return (
     <span
       className={cn(
-        "inline-flex w-fit shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold",
+        "inline-flex w-fit shrink-0 items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-semibold",
         variants[variant],
         className,
       )}

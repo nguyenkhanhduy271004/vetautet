@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { LogIn, Ticket } from "lucide-react";
+import { ArrowLeft, BadgeCheck, LogIn, TrainFront } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { getErrorMessage } from "@/lib/api-client";
 import { ErrorBanner } from "@/components/ErrorBanner";
@@ -36,61 +36,94 @@ function LoginForm() {
   };
 
   return (
-    <div className="flex min-h-[calc(100vh-2rem)] items-center justify-center py-10">
-      <div className="grid w-full max-w-3xl grid-cols-1 overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--shadow-card-hover)] md:grid-cols-5">
-        <div className="relative hidden flex-col justify-between bg-primary p-8 text-primary-foreground md:col-span-2 md:flex">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/15">
-              <Ticket className="h-5 w-5" />
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-10">
+      <div className="mb-4 w-full max-w-4xl">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Về trang chủ tìm vé
+        </Link>
+      </div>
+
+      <div className="grid w-full max-w-4xl grid-cols-1 overflow-hidden rounded-2xl border border-border bg-surface shadow-[var(--shadow-search)] md:grid-cols-5">
+        <div className="relative hidden flex-col justify-between bg-gradient-to-br from-navy-dark via-navy to-[#00559b] p-8 text-white md:col-span-2 md:flex">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-white">
+              <TrainFront className="h-5 w-5" />
             </span>
-            <span className="text-lg font-bold">vetautet</span>
+            <div>
+              <span className="text-lg font-bold tracking-tight">
+                vetautet<span className="text-accent">.vn</span>
+              </span>
+              <span className="block text-[10px] text-white/70">VÉ TÀU TRỰC TUYẾN</span>
+            </div>
           </div>
+
           <div>
-            <p className="text-xl font-semibold leading-snug">
-              Flash-sale train tickets, booked in seconds.
+            <p className="text-xl font-bold leading-snug">
+              Đặt vé tàu Tết &amp; vé Flash Sale chỉ trong vài bước.
             </p>
-            <p className="mt-2 text-sm text-white/70">
-              Sign in to grab seats before they&apos;re gone.
+            <p className="mt-2.5 text-xs leading-relaxed text-white/75">
+              Đăng nhập để giữ chỗ tức thì, thanh toán trực tuyến và theo dõi đơn hàng theo thời
+              gian thực.
             </p>
+            <ul className="mt-5 flex flex-col gap-2 text-xs text-white/90">
+              <li className="flex items-center gap-2">
+                <BadgeCheck className="h-4 w-4 shrink-0 text-accent" />
+                Giá vé niêm yết rõ ràng
+              </li>
+              <li className="flex items-center gap-2">
+                <BadgeCheck className="h-4 w-4 shrink-0 text-accent" />
+                Hỗ trợ VNPay, MoMo, Thẻ &amp; Tiền mặt
+              </li>
+            </ul>
           </div>
         </div>
 
-        <div className="p-6 sm:p-8 md:col-span-3">
-          <h1 className="mb-1 text-xl font-semibold text-foreground">Welcome back</h1>
-          <p className="mb-6 text-sm text-muted-foreground">
-            Log in to continue to your account.
-          </p>
+        <div className="p-6 sm:p-9 md:col-span-3">
+          <div className="mb-6">
+            <h1 className="text-2xl font-bold text-foreground">Đăng nhập tài khoản</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Chào mừng bạn quay lại vetautet.vn
+            </p>
+          </div>
+
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <ErrorBanner message={error} />
             <div>
-              <Label htmlFor="username">Username</Label>
+              <Label htmlFor="username">Tên đăng nhập</Label>
               <Input
                 id="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
+                placeholder="Nhập tên đăng nhập"
                 required
                 autoFocus
               />
             </div>
             <div>
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password">Mật khẩu</Label>
               <Input
                 id="password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                placeholder="Nhập mật khẩu"
                 required
               />
             </div>
-            <Button type="submit" loading={submitting} className="mt-2 w-full">
+            <Button type="submit" variant="accent" size="lg" loading={submitting} className="mt-2 w-full">
               <LogIn className="h-4 w-4" />
-              {submitting ? "Logging in..." : "Log in"}
+              {submitting ? "Đang đăng nhập..." : "Đăng nhập"}
             </Button>
           </form>
-          <p className="mt-5 text-center text-sm text-muted-foreground">
-            No account?{" "}
-            <Link href="/register" className="font-medium text-primary hover:underline">
-              Register
+
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            Chưa có tài khoản?{" "}
+            <Link href="/register" className="font-semibold text-primary hover:underline">
+              Đăng ký ngay
             </Link>
           </p>
         </div>

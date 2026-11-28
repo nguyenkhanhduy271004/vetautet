@@ -2,19 +2,21 @@ import type { ButtonHTMLAttributes } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "./cn";
 
-export type ButtonVariant = "primary" | "secondary" | "outline" | "danger" | "ghost";
+export type ButtonVariant = "primary" | "accent" | "secondary" | "outline" | "danger" | "ghost";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50";
 
 const variants: Record<ButtonVariant, string> = {
   primary:
     "bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover",
+  accent:
+    "bg-accent text-accent-foreground shadow-sm hover:bg-accent-hover",
   secondary:
     "bg-surface-hover text-foreground border border-border hover:bg-border/60",
   outline:
-    "border border-border-strong text-foreground bg-transparent hover:bg-surface-hover",
+    "border border-border-strong text-foreground bg-surface hover:bg-surface-hover",
   danger: "bg-danger text-danger-foreground shadow-sm hover:bg-danger-hover",
   ghost: "bg-transparent text-foreground hover:bg-surface-hover",
 };

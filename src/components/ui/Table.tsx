@@ -5,7 +5,7 @@ export function TableContainer({ className, ...props }: HTMLAttributes<HTMLDivEl
   return (
     <div
       className={cn(
-        "overflow-x-auto rounded-2xl border border-border bg-surface shadow-[var(--shadow-card)]",
+        "overflow-x-auto rounded-xl border border-border bg-surface shadow-[var(--shadow-card)]",
         className,
       )}
       {...props}
@@ -21,7 +21,7 @@ export function TableHead({ className, ...props }: HTMLAttributes<HTMLTableSecti
   return (
     <thead
       className={cn(
-        "border-b border-border bg-surface-hover text-xs font-semibold uppercase tracking-wide text-muted-foreground",
+        "border-b border-border bg-surface-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground",
         className,
       )}
       {...props}
