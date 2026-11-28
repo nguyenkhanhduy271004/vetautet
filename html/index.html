@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demo Upload File</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: "Segoe UI", sans-serif;
+            background: #f4f5f7;
+            color: #1c1c1c;
+        }
+
+        main {
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 32px 16px 48px;
+        }
+
+        h1 {
+            margin: 0 0 8px;
+            font-size: 28px;
+        }
+
+        .lead {
+            margin: 0 0 24px;
+            color: #4b5563;
+        }
+
+        section {
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 16px;
+        }
+
+        h2 {
+            margin: 0 0 8px;
+            font-size: 18px;
+        }
+
+        p {
+            margin: 0 0 16px;
+            color: #4b5563;
+        }
+
+        form {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            border: 0;
+            border-radius: 8px;
+            background: #111827;
+            color: #fff;
+            padding: 10px 16px;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: default;
+        }
+
+        .status {
+            margin: 16px 0 0;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .status.error {
+            color: #b91c1c;
+        }
+
+        .preview {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        .preview img {
+            width: 140px;
+            height: 140px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+            background: #f9fafb;
+        }
+
+        .bar {
+            display: none;
+            height: 8px;
+            margin-top: 16px;
+            overflow: hidden;
+            border-radius: 99px;
+            background: #e5e7eb;
+        }
+
+        .bar span {
+            display: block;
+            height: 100%;
+            width: 0;
+            background: #111827;
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Demo upload file</h1>
+        <p class="lead">Chỉ nhận jpg, jpeg, png. Trình duyệt cắt file mỗi phần 1MB bằng <code>file.slice</code>, server ghép lại thành một ảnh.</p>
+
+        <section>
+            <h2>Ảnh đại diện</h2>
+            <p>Mỗi phần gửi field <code>file</code> tới <code>POST /user/upload/avt</code>.</p>
+            <form id="avatar-form">
+                <input type="file" name="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required>
+                <button type="submit">Tải lên</button>
+            </form>
+            <div class="bar" id="avatar-bar"><span></span></div>
+            <p class="status" id="avatar-status"></p>
+            <div class="preview" id="avatar-preview"></div>
+        </section>
+    </main>
+
+    <script>
+        const CHUNK_SIZE = 1024 * 1024;
+
+        function toPublicUrl(filePath) {
+            return '/' + String(filePath).replaceAll('\\', '/');
+        }
+
+        function showImages(container, paths) {
+            container.replaceChildren();
+            for (const filePath of paths) {
+                const image = document.createElement('img');
+                image.src = toPublicUrl(filePath);
+                image.alt = filePath;
+                container.append(image);
+            }
+        }
+
+        function bindChunkUpload(formId, statusId, previewId, barId, url, fieldName) {
+            const form = document.getElementById(formId);
+            const status = document.getElementById(statusId);
+            const preview = document.getElementById(previewId);
+            const bar = document.getElementById(barId);
+            const button = form.querySelector('button');
+
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                const file = form.querySelector('input').files[0];
+                if (!file || file.size === 0) {
+                    status.className = 'status error';
+                    status.textContent = 'Chọn một file có nội dung.';
+                    return;
+                }
+
+                const total = Math.ceil(file.size / CHUNK_SIZE);
+                const uploadId = crypto.randomUUID();
+                button.disabled = true;
+                bar.style.display = 'block';
+                bar.firstElementChild.style.width = '0';
+                preview.replaceChildren();
+                status.className = 'status';
+
+                try {
+                    let savedPath = '';
+                    for (let index = 0; index < total; index++) {
+                        const blob = file.slice(index * CHUNK_SIZE, (index + 1) * CHUNK_SIZE);
+                        const data = new FormData();
+                        data.append('uploadId', uploadId);
+                        data.append('index', String(index));
+                        data.append('total', String(total));
+                        data.append('filename', file.name);
+                        data.append(fieldName, blob, file.name);
+
+                        status.textContent = `Đang gửi phần ${index + 1}/${total}...`;
+                        const response = await fetch(url, { method: 'POST', body: data });
+                        const text = await response.text();
+                        if (!response.ok) {
+                            throw new Error(text);
+                        }
+                        const result = JSON.parse(text);
+                        bar.firstElementChild.style.width = `${((index + 1) / total) * 100}%`;
+                        if (result.done) {
+                            savedPath = result.path;
+                        }
+                    }
+
+                    status.className = 'status';
+                    status.textContent = savedPath;
+                    showImages(preview, [savedPath]);
+                    form.reset();
+                } catch (error) {
+                    status.className = 'status error';
+                    status.textContent = error.message;
+                } finally {
+                    button.disabled = false;
+                }
+            });
+        }
+
+        bindChunkUpload('avatar-form', 'avatar-status', 'avatar-preview', 'avatar-bar', '/user/upload/avt', 'file');
+    </script>
+</body>
+</html>
