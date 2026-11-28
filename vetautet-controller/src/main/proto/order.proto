@@ -103,6 +103,7 @@ message OrderDetail {
   string shipping_status = 14;
   string tracking_code = 15;
   repeated PassengerDetail passengers = 16;
+  string payment_deadline = 17;
 }
 
 message ListUserOrdersRequest {

@@ -435,6 +435,7 @@ public class OrderAppServiceImpl implements OrderAppService {
                 .setTerminalId(order.getTerminalId())
                 .setOrderDate(order.getOrderDate())
                 .setOrderNotes(order.getOrderNotes())
+                .setPaymentDeadline(orderPaymentTimeoutService.paymentDeadlineOf(order))
                 .setStatus(order.statusEnum().name());
 
         if (!withDetails) {

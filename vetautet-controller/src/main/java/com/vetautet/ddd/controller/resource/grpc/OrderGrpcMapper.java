@@ -94,6 +94,7 @@ final class OrderGrpcMapper {
                 .setTerminalId(nullToEmpty(dto.getTerminalId()))
                 .setOrderDate(formatDateTime(dto.getOrderDate()))
                 .setOrderNotes(nullToEmpty(dto.getOrderNotes()))
+                .setPaymentDeadline(formatDateTime(dto.getPaymentDeadline()))
                 .setStatus(nullToEmpty(dto.getStatus()))
                 .setSagaStep(nullToEmpty(dto.getSagaStep()))
                 .setSagaStatus(nullToEmpty(dto.getSagaStatus()))

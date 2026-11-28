@@ -19,6 +19,7 @@ public class OrderDetailDTO {
     private String terminalId;
     private LocalDateTime orderDate;
     private String orderNotes;
+    private LocalDateTime paymentDeadline;
 
     private String status;
 
