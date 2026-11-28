@@ -30,6 +30,13 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { Spinner } from "@/components/Spinner";
 import { BookingStepper } from "@/components/BookingStepper";
 import {
+  AssignedSeatBadge,
+  SeatMap,
+  SeatSummaryRow,
+  SeatValidationAlert,
+  useSeatSelection,
+} from "@/components/SeatMap";
+import {
   DeliveryMethodSelector,
   PaymentMethodSelector,
 } from "@/components/PaymentDeliverySelector";
@@ -130,18 +137,29 @@ export default function TicketDetailPage({
 
   const maxQuantity = ticket ? Math.max(1, ticket.stockAvailable) : 1;
 
+  const seatSelection = useSeatSelection(ticket?.id ?? null, quantity);
+
   const effectivePrice = useMemo(() => {
     if (!ticket) return 0;
     return ticket.priceFlash > 0 ? ticket.priceFlash : ticket.priceOriginal;
   }, [ticket]);
 
   const adjustQuantity = (delta: number) => {
-    setQuantity((q) => Math.min(maxQuantity, Math.max(1, q + delta)));
+    const nextQuantity = Math.min(maxQuantity, Math.max(1, quantity + delta));
+    seatSelection.clampToQuantity(nextQuantity);
+    setQuantity(nextQuantity);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ticket) return;
+    if (!seatSelection.isSeatsReady) {
+      setSubmitError(
+        seatSelection.seatValidationMessage ||
+          "Vui lòng chọn đủ số ghế hoặc bật chế độ để hệ thống tự chọn chỗ.",
+      );
+      return;
+    }
     setSubmitError(null);
     setSubmitting(true);
     try {
@@ -155,15 +173,29 @@ export default function TicketDetailPage({
         recipientContact,
         terminalId: terminalId || undefined,
         orderNotes: orderNotes || undefined,
-        passengers,
+        passengers: passengers.map((p, idx) => ({
+          passengerName: p.passengerName,
+          passengerId: p.passengerId,
+          departureStation: p.departureStation,
+          arrivalStation: p.arrivalStation,
+          departureTime: p.departureTime,
+          seatClass: p.seatClass,
+          ...(seatSelection.effectiveAutoAssign
+            ? {}
+            : { seatNumber: seatSelection.selectedSeats[idx] }),
+        })),
       };
       const res = await apiPost<PlaceOrderResponse>("/orders", body);
       if (!res.accepted) {
+        idempotencyKeyRef.current = generateUuid();
+        seatSelection.refreshSeats();
         setSubmitError(res.message || res.failureCode || "Đơn đặt vé chưa được chấp nhận");
         return;
       }
       router.push(`/checkout/${res.orderNumber}`);
     } catch (err) {
+      idempotencyKeyRef.current = generateUuid();
+      seatSelection.refreshSeats();
       setSubmitError(getErrorMessage(err));
     } finally {
       setSubmitting(false);
@@ -305,6 +337,29 @@ export default function TicketDetailPage({
             </CardContent>
           </Card>
 
+          {ticket.stockAvailable > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Chọn chỗ ngồi</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <SeatMap
+                  seats={seatSelection.seats}
+                  loading={seatSelection.loading}
+                  error={seatSelection.error}
+                  quantity={quantity}
+                  selectedSeats={seatSelection.selectedSeats}
+                  autoAssign={seatSelection.autoAssign}
+                  takenNotice={seatSelection.takenNotice}
+                  onToggleSeat={seatSelection.toggleSeat}
+                  onClearSeats={seatSelection.clearSeats}
+                  onAutoAssignChange={seatSelection.setAutoAssign}
+                  onRefresh={seatSelection.refreshSeats}
+                />
+              </CardContent>
+            </Card>
+          )}
+
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -403,12 +458,18 @@ export default function TicketDetailPage({
                     value={p.arrivalStation}
                     onChange={(e) => updatePassenger(idx, "arrivalStation", e.target.value)}
                   />
-                  <Input
-                    required
-                    placeholder="Số ghế"
-                    value={p.seatNumber}
-                    onChange={(e) => updatePassenger(idx, "seatNumber", e.target.value)}
-                  />
+                  <div
+                    aria-label={`Số ghế hành khách ${idx + 1}`}
+                    className="flex h-10 items-center justify-between rounded-lg border border-border bg-surface px-3 text-xs"
+                  >
+                    <span className="text-muted-foreground">Số ghế</span>
+                    <AssignedSeatBadge
+                      seatNumber={seatSelection.selectedSeats[idx]}
+                      autoAssign={seatSelection.effectiveAutoAssign}
+                      emptyLabel="Chưa chọn"
+                      autoLabel="Tự động"
+                    />
+                  </div>
                   <div className="col-span-1 sm:col-span-3">
                     <Label className="mb-1 text-xs text-muted-foreground">Giờ khởi hành</Label>
                     <Input
@@ -467,6 +528,10 @@ export default function TicketDetailPage({
                   <dt className="text-muted-foreground">Số lượng</dt>
                   <dd className="font-semibold text-foreground">&times; {quantity}</dd>
                 </div>
+                <SeatSummaryRow
+                  effectiveAutoAssign={seatSelection.effectiveAutoAssign}
+                  selectedSeats={seatSelection.selectedSeats}
+                />
                 {flashSavings > 0 && (
                   <div className="flex items-center justify-between text-success">
                     <dt>Tiết kiệm Flash Sale</dt>
@@ -482,10 +547,14 @@ export default function TicketDetailPage({
                 </span>
               </div>
 
+              {ticket.stockAvailable > 0 && (
+                <SeatValidationAlert seatSelection={seatSelection} />
+              )}
+
               <Button
                 type="submit"
                 variant="accent"
-                disabled={submitting || ticket.stockAvailable <= 0}
+                disabled={submitting || ticket.stockAvailable <= 0 || !seatSelection.isSeatsReady}
                 loading={submitting}
                 size="lg"
                 className="w-full"

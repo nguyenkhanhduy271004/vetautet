@@ -117,6 +117,7 @@ export default function CheckoutPage({
   const canPayForCountdown = order?.status === "CREATED";
   useEffect(() => {
     if (!canPayForCountdown) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- start the tick immediately, then every second
     setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);

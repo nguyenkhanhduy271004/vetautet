@@ -33,6 +33,13 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { Spinner } from "@/components/Spinner";
 import { BookingStepper } from "@/components/BookingStepper";
 import {
+  AssignedSeatBadge,
+  SeatMap,
+  SeatSummaryRow,
+  SeatValidationAlert,
+  useSeatSelection,
+} from "@/components/SeatMap";
+import {
   DeliveryMethodSelector,
   PaymentMethodSelector,
 } from "@/components/PaymentDeliverySelector";
@@ -154,6 +161,8 @@ function TripDetailPageInner({
 
   const maxQuantity = selectedSeatClass ? Math.max(1, selectedSeatClass.stockAvailable) : 1;
 
+  const seatSelection = useSeatSelection(selectedSeatClass?.ticketItemId ?? null, quantity);
+
   const effectivePrice = useMemo(() => {
     if (!selectedSeatClass) return 0;
     return selectedSeatClass.priceFlash > 0
@@ -196,16 +205,26 @@ function TripDetailPageInner({
 
   const selectSeatClass = (sc: SeatClassOption) => {
     setSelectedTicketItemId(String(sc.ticketItemId));
+    setSubmitError(null);
   };
 
   const adjustQuantity = (delta: number) => {
-    setQuantity((q) => Math.min(maxQuantity, Math.max(1, q + delta)));
+    const nextQuantity = Math.min(maxQuantity, Math.max(1, quantity + delta));
+    seatSelection.clampToQuantity(nextQuantity);
+    setQuantity(nextQuantity);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSeatClass) {
       setSubmitError("Vui lòng chọn hạng ghế.");
+      return;
+    }
+    if (!seatSelection.isSeatsReady) {
+      setSubmitError(
+        seatSelection.seatValidationMessage ||
+          "Vui lòng chọn đủ số ghế hoặc bật chế độ để hệ thống tự chọn chỗ.",
+      );
       return;
     }
     setSubmitError(null);
@@ -219,18 +238,25 @@ function TripDetailPageInner({
         deliveryMethod,
         recipientName,
         recipientContact,
-        passengers: passengers.map((p) => ({
+        passengers: passengers.map((p, idx) => ({
           passengerName: p.passengerName,
           passengerId: p.passengerId,
+          ...(seatSelection.effectiveAutoAssign
+            ? {}
+            : { seatNumber: seatSelection.selectedSeats[idx] }),
         })),
       };
       const res = await apiPost<PlaceOrderResponse>("/orders", body);
       if (!res.accepted) {
+        idempotencyKeyRef.current = generateUuid();
+        seatSelection.refreshSeats();
         setSubmitError(res.message || res.failureCode || "Đơn đặt vé chưa được chấp nhận");
         return;
       }
       router.push(`/checkout/${res.orderNumber}`);
     } catch (err) {
+      idempotencyKeyRef.current = generateUuid();
+      seatSelection.refreshSeats();
       setSubmitError(getErrorMessage(err));
     } finally {
       setSubmitting(false);
@@ -347,13 +373,12 @@ function TripDetailPageInner({
             </CardContent>
           </Card>
 
-          {/* Step A: Seat class selection */}
+          {/* Step A: Seat class & seat map selection */}
           <Card>
             <CardHeader>
-              <CardTitle>1. Chọn hạng ghế &amp; số lượng</CardTitle>
+              <CardTitle>1. Chọn hạng ghế &amp; chỗ ngồi</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              {/* TODO(backend): Interactive carriage/seat map requires a carriage layout & seat availability endpoint */}
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {trip.seatClasses.map((sc) => {
                   const isFlash = sc.priceFlash > 0 && sc.priceFlash !== sc.priceOriginal;
@@ -416,37 +441,54 @@ function TripDetailPageInner({
               </div>
 
               {selectedSeatClass && (
-                <div className="flex items-center justify-between rounded-xl border border-border bg-surface-muted px-4 py-3">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">Số lượng hành khách</p>
-                    <p className="text-xs text-muted-foreground">
-                      Tối đa {maxQuantity} vé cho hạng {selectedSeatClass.seatClass}
-                    </p>
+                <>
+                  <div className="flex items-center justify-between rounded-xl border border-border bg-surface-muted px-4 py-3">
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">Số lượng hành khách</p>
+                      <p className="text-xs text-muted-foreground">
+                        Tối đa {maxQuantity} vé cho hạng {selectedSeatClass.seatClass}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 rounded-lg border border-border-strong bg-surface p-1">
+                      <button
+                        type="button"
+                        onClick={() => adjustQuantity(-1)}
+                        disabled={quantity <= 1}
+                        aria-label="Giảm số lượng"
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Minus className="h-4 w-4" />
+                      </button>
+                      <span className="min-w-8 text-center font-mono text-sm font-bold text-foreground">
+                        {quantity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => adjustQuantity(1)}
+                        disabled={quantity >= maxQuantity}
+                        aria-label="Tăng số lượng"
+                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 rounded-lg border border-border-strong bg-surface p-1">
-                    <button
-                      type="button"
-                      onClick={() => adjustQuantity(-1)}
-                      disabled={quantity <= 1}
-                      aria-label="Giảm số lượng"
-                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      <Minus className="h-4 w-4" />
-                    </button>
-                    <span className="min-w-8 text-center font-mono text-sm font-bold text-foreground">
-                      {quantity}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => adjustQuantity(1)}
-                      disabled={quantity >= maxQuantity}
-                      aria-label="Tăng số lượng"
-                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
+
+                  <SeatMap
+                    seats={seatSelection.seats}
+                    loading={seatSelection.loading}
+                    error={seatSelection.error}
+                    quantity={quantity}
+                    selectedSeats={seatSelection.selectedSeats}
+                    autoAssign={seatSelection.autoAssign}
+                    seatClassName={selectedSeatClass.seatClass}
+                    takenNotice={seatSelection.takenNotice}
+                    onToggleSeat={seatSelection.toggleSeat}
+                    onClearSeats={seatSelection.clearSeats}
+                    onAutoAssignChange={seatSelection.setAutoAssign}
+                    onRefresh={seatSelection.refreshSeats}
+                  />
+                </>
               )}
             </CardContent>
           </Card>
@@ -499,11 +541,17 @@ function TripDetailPageInner({
                       key={idx}
                       className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface-muted p-4 sm:grid-cols-2"
                     >
-                      <div className="col-span-1 flex items-center justify-between text-xs font-bold uppercase tracking-wide text-primary sm:col-span-2">
+                      <div className="col-span-1 flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-wide text-primary sm:col-span-2">
                         <span>Hành khách {idx + 1}</span>
-                        <span className="font-normal text-muted-foreground">
-                          {selectedSeatClass.seatClass}
-                        </span>
+                        <div className="flex items-center gap-2 font-normal normal-case">
+                          <span className="text-muted-foreground">
+                            {selectedSeatClass.seatClass}
+                          </span>
+                          <AssignedSeatBadge
+                            seatNumber={seatSelection.selectedSeats[idx]}
+                            autoAssign={seatSelection.effectiveAutoAssign}
+                          />
+                        </div>
                       </div>
                       <div>
                         <Label className="text-xs">Họ và tên trên vé</Label>
@@ -591,6 +639,10 @@ function TripDetailPageInner({
                       <dt className="text-muted-foreground">Số lượng</dt>
                       <dd className="font-semibold text-foreground">&times; {quantity} vé</dd>
                     </div>
+                    <SeatSummaryRow
+                      effectiveAutoAssign={seatSelection.effectiveAutoAssign}
+                      selectedSeats={seatSelection.selectedSeats}
+                    />
                     {flashSavings > 0 && (
                       <div className="flex items-center justify-between text-success">
                         <dt>Tiết kiệm Flash Sale</dt>
@@ -606,10 +658,12 @@ function TripDetailPageInner({
                     </span>
                   </div>
 
+                  <SeatValidationAlert seatSelection={seatSelection} />
+
                   <Button
                     type="submit"
                     variant="accent"
-                    disabled={submitting}
+                    disabled={submitting || !seatSelection.isSeatsReady}
                     loading={submitting}
                     size="lg"
                     className="w-full"
