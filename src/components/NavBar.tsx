@@ -31,7 +31,7 @@ export function NavBar() {
   const router = useRouter();
   const { isAuthenticated, user, role, logout, isLoading } = useAuth();
 
-  if (pathname === "/login" || pathname === "/register") {
+  if (pathname === "/login" || pathname === "/register" || pathname.startsWith("/admin")) {
     return null;
   }
 

@@ -6,7 +6,7 @@ import { CheckCircle2, Lock, ShieldCheck, TrainFront } from "lucide-react";
 
 export function SiteFooter() {
   const pathname = usePathname();
-  if (pathname === "/login" || pathname === "/register") {
+  if (pathname === "/login" || pathname === "/register" || pathname.startsWith("/admin")) {
     return null;
   }
 
