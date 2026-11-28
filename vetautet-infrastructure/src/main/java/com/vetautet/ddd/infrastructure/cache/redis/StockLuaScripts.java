@@ -100,6 +100,49 @@ public class StockLuaScripts {
             return result
             """;
 
+    // User-picked counterpart to RESERVE_SEATS: reserves the exact seat numbers the client asked
+    // for (from the seat map UI) instead of a random SPOP. All requested seats are checked with
+    // SISMEMBER before any are removed, so a partially-taken request fails closed with none held.
+    //
+    // KEYS[1] = seat set, KEYS[2] = buyer quota counter
+    // ARGV[1] = quantity, ARGV[2] = user limit, ARGV[3] = buyer quota TTL seconds, ARGV[4..] = requested seat numbers
+    public static final String RESERVE_SPECIFIC_SEATS = """
+            local quantity = tonumber(ARGV[1])
+            local userLimit = tonumber(ARGV[2])
+
+            if redis.call('EXISTS', KEYS[1]) == 0 then
+                return {'-2'}
+            end
+
+            if userLimit > 0 then
+                local alreadyBought = tonumber(redis.call('GET', KEYS[2]) or '0')
+                if alreadyBought + quantity > userLimit then
+                    return {'-1'}
+                end
+            end
+
+            for i = 1, quantity do
+                if redis.call('SISMEMBER', KEYS[1], ARGV[3 + i]) == 0 then
+                    return {'0'}
+                end
+            end
+
+            for i = 1, quantity do
+                redis.call('SREM', KEYS[1], ARGV[3 + i])
+            end
+
+            if userLimit > 0 then
+                redis.call('INCRBY', KEYS[2], quantity)
+                redis.call('EXPIRE', KEYS[2], tonumber(ARGV[3]))
+            end
+
+            local result = {'1'}
+            for i = 1, quantity do
+                table.insert(result, ARGV[3 + i])
+            end
+            return result
+            """;
+
     // KEYS[1] = seat set, KEYS[2] = buyer quota counter, KEYS[3] = rollback marker
     // ARGV[1] = quantity, ARGV[2] = rollback marker TTL seconds, ARGV[3..] = seat numbers to return
     public static final String RELEASE_SEATS = """
@@ -123,6 +166,14 @@ public class StockLuaScripts {
     public DefaultRedisScript<List> reserveSeatsScript() {
         DefaultRedisScript<List> script = new DefaultRedisScript<>();
         script.setScriptSource(new StaticScriptSource(RESERVE_SEATS));
+        script.setResultType(List.class);
+        return script;
+    }
+
+    @Bean("reserveSpecificSeatsScript")
+    public DefaultRedisScript<List> reserveSpecificSeatsScript() {
+        DefaultRedisScript<List> script = new DefaultRedisScript<>();
+        script.setScriptSource(new StaticScriptSource(RESERVE_SPECIFIC_SEATS));
         script.setResultType(List.class);
         return script;
     }

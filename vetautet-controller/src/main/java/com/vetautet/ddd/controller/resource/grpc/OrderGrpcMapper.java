@@ -23,6 +23,8 @@ import com.vetautet.ddd.grpc.order.PriceCalendarEntry;
 import com.vetautet.ddd.grpc.order.PriceCalendarResponse;
 import com.vetautet.ddd.grpc.order.SearchTripsResponse;
 import com.vetautet.ddd.grpc.order.SeatClassOption;
+import com.vetautet.ddd.grpc.order.SeatInfo;
+import com.vetautet.ddd.grpc.order.SeatMapResponse;
 import com.vetautet.ddd.grpc.order.StationInfo;
 import com.vetautet.ddd.grpc.order.TicketDetail;
 import com.vetautet.ddd.grpc.order.TripSearchResult;
@@ -246,6 +248,17 @@ final class OrderGrpcMapper {
             builder.addEntries(PriceCalendarEntry.newBuilder()
                     .setDate(entry.getDate() == null ? "" : entry.getDate().toString())
                     .setLowestPrice(entry.getLowestPrice() == null ? 0 : entry.getLowestPrice())
+                    .build());
+        }
+        return builder.build();
+    }
+
+    static SeatMapResponse toSeatMapResponse(java.util.List<com.vetautet.ddd.application.model.order.SeatMapEntryDTO> seats) {
+        SeatMapResponse.Builder builder = SeatMapResponse.newBuilder();
+        for (com.vetautet.ddd.application.model.order.SeatMapEntryDTO seat : seats) {
+            builder.addSeats(SeatInfo.newBuilder()
+                    .setSeatNumber(nullToEmpty(seat.getSeatNumber()))
+                    .setAvailable(seat.isAvailable())
                     .build());
         }
         return builder.build();

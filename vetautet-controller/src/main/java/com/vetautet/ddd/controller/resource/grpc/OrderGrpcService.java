@@ -4,6 +4,7 @@ import com.vetautet.ddd.application.model.TicketDetailDTO;
 import com.vetautet.ddd.application.model.order.OrderDetailDTO;
 import com.vetautet.ddd.application.model.order.PlaceOrderCommand;
 import com.vetautet.ddd.application.model.order.PlaceOrderResult;
+import com.vetautet.ddd.application.model.order.SeatMapEntryDTO;
 import com.vetautet.ddd.application.model.route.PriceCalendarEntryDTO;
 import com.vetautet.ddd.application.model.route.SearchTripsResultDTO;
 import com.vetautet.ddd.application.service.order.OrderAppService;
@@ -19,6 +20,7 @@ import com.vetautet.ddd.grpc.order.AdminSagaInfo;
 import com.vetautet.ddd.grpc.order.AdminStockInfo;
 import com.vetautet.ddd.grpc.order.Empty;
 import com.vetautet.ddd.grpc.order.GetOrderRequest;
+import com.vetautet.ddd.grpc.order.GetSeatMapRequest;
 import com.vetautet.ddd.grpc.order.GetTicketRequest;
 import com.vetautet.ddd.grpc.order.ListStationsResponse;
 import com.vetautet.ddd.grpc.order.ListTicketsRequest;
@@ -34,6 +36,7 @@ import com.vetautet.ddd.grpc.order.PriceCalendarRequest;
 import com.vetautet.ddd.grpc.order.PriceCalendarResponse;
 import com.vetautet.ddd.grpc.order.SearchTripsRequest;
 import com.vetautet.ddd.grpc.order.SearchTripsResponse;
+import com.vetautet.ddd.grpc.order.SeatMapResponse;
 import com.vetautet.ddd.grpc.order.TicketDetail;
 import com.vetautet.ddd.infrastructure.cache.redis.StockRedisRepository;
 import com.vetautet.ddd.infrastructure.persistence.partition.MonthlyPartitionManager;
@@ -230,6 +233,13 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         List<PriceCalendarEntryDTO> entries = routeSearchAppService.getPriceCalendar(
                 request.getOriginCode(), request.getDestinationCode(), month);
         responseObserver.onNext(OrderGrpcMapper.toPriceCalendarResponse(entries));
+        responseObserver.onCompleted();
+    }
+
+    @Override
+    public void getSeatMap(GetSeatMapRequest request, StreamObserver<SeatMapResponse> responseObserver) {
+        List<SeatMapEntryDTO> seats = orderAppService.getSeatMap(request.getTicketItemId());
+        responseObserver.onNext(OrderGrpcMapper.toSeatMapResponse(seats));
         responseObserver.onCompleted();
     }
 }

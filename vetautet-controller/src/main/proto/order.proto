@@ -24,11 +24,13 @@ service OrderService {
 
   // Real route/schedule catalog: search trips by origin/destination/date, with filters, sort and
   // pagination, plus a cheapest-price-per-day calendar strip. Ticket items found this way carry
-  // real seat inventory (see Seat/StockLuaScripts.RESERVE_SEATS) - PlaceOrder auto-assigns real
-  // seats for them instead of trusting client-supplied seat numbers.
+  // real seat inventory (see Seat/StockLuaScripts.RESERVE_SEATS): PlaceOrder honors a
+  // client-supplied seat_number per passenger (reserving those exact seats) when every passenger
+  // names one, from GetSeatMap, and otherwise auto-assigns a random seat per passenger.
   rpc ListStations (Empty) returns (ListStationsResponse);
   rpc SearchTrips (SearchTripsRequest) returns (SearchTripsResponse);
   rpc GetPriceCalendar (PriceCalendarRequest) returns (PriceCalendarResponse);
+  rpc GetSeatMap (GetSeatMapRequest) returns (SeatMapResponse);
 }
 
 message Empty {}
@@ -239,4 +241,17 @@ message PriceCalendarEntry {
 
 message PriceCalendarResponse {
   repeated PriceCalendarEntry entries = 1;
+}
+
+message GetSeatMapRequest {
+  int64 ticket_item_id = 1;
+}
+
+message SeatInfo {
+  string seat_number = 1;
+  bool available = 2;
+}
+
+message SeatMapResponse {
+  repeated SeatInfo seats = 1;
 }

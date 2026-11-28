@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 // StringRedisTemplate, not the JSON template: DECRBY and the Lua scripts need plain integers, not JSON-quoted values.
 @Repository
@@ -23,6 +24,7 @@ public class StockRedisRepository {
     private final DefaultRedisScript<Long> reserveStockScript;
     private final DefaultRedisScript<Long> releaseStockScript;
     private final DefaultRedisScript<List> reserveSeatsScript;
+    private final DefaultRedisScript<List> reserveSpecificSeatsScript;
     private final DefaultRedisScript<Long> releaseSeatsScript;
     private final long buyerQuotaTtlSeconds;
     private final long rollbackMarkerTtlSeconds;
@@ -31,6 +33,7 @@ public class StockRedisRepository {
                                 @Qualifier("reserveStockScript") DefaultRedisScript<Long> reserveStockScript,
                                 @Qualifier("releaseStockScript") DefaultRedisScript<Long> releaseStockScript,
                                 @Qualifier("reserveSeatsScript") DefaultRedisScript<List> reserveSeatsScript,
+                                @Qualifier("reserveSpecificSeatsScript") DefaultRedisScript<List> reserveSpecificSeatsScript,
                                 @Qualifier("releaseSeatsScript") DefaultRedisScript<Long> releaseSeatsScript,
                                 @Value("${vetautet.stock.buyer-quota-ttl-seconds:604800}") long buyerQuotaTtlSeconds,
                                 @Value("${vetautet.stock.rollback-marker-ttl-seconds:604800}") long rollbackMarkerTtlSeconds) {
@@ -38,6 +41,7 @@ public class StockRedisRepository {
         this.reserveStockScript = reserveStockScript;
         this.releaseStockScript = releaseStockScript;
         this.reserveSeatsScript = reserveSeatsScript;
+        this.reserveSpecificSeatsScript = reserveSpecificSeatsScript;
         this.releaseSeatsScript = releaseSeatsScript;
         this.buyerQuotaTtlSeconds = buyerQuotaTtlSeconds;
         this.rollbackMarkerTtlSeconds = rollbackMarkerTtlSeconds;
@@ -127,6 +131,46 @@ public class StockRedisRepository {
         }
         log.debug("Reserved seats {} of item {} for user {}", seatNumbers, ticketItemId, userId);
         return new SeatReserveResult(StockReserveResult.RESERVED, seatNumbers);
+    }
+
+    // User-picked counterpart to reserveSeats(): reserves exactly the seat numbers requested
+    // (from the seat map UI) instead of random SPOP ones. Fails closed - and reserves nothing -
+    // if any requested seat is no longer available.
+    public SeatReserveResult reserveSpecificSeats(Long ticketItemId, Long userId, List<String> seatNumbers, int userLimit) {
+        List<String> keys = Arrays.asList(
+                RedisKeys.seatSet(ticketItemId),
+                RedisKeys.buyerQuota(ticketItemId, userId));
+
+        List<String> args = new ArrayList<>(seatNumbers.size() + 3);
+        args.add(String.valueOf(seatNumbers.size()));
+        args.add(String.valueOf(userLimit));
+        args.add(String.valueOf(buyerQuotaTtlSeconds));
+        args.addAll(seatNumbers);
+
+        List<?> raw = stringRedisTemplate.execute(reserveSpecificSeatsScript, keys, args.toArray(new String[0]));
+
+        if (raw == null || raw.isEmpty()) {
+            log.error("Reserve-specific-seats script returned empty/null for item {} (user {}) - treating as sold out",
+                    ticketItemId, userId);
+            return new SeatReserveResult(StockReserveResult.SOLD_OUT, List.of());
+        }
+
+        StockReserveResult status = StockReserveResult.fromCode(Long.parseLong(String.valueOf(raw.get(0))));
+        if (!status.isSuccess()) {
+            log.info("Specific seat reservation refused for item {} (user {}, seats {}) - {}",
+                    ticketItemId, userId, seatNumbers, status);
+            return new SeatReserveResult(status, List.of());
+        }
+
+        log.debug("Reserved requested seats {} of item {} for user {}", seatNumbers, ticketItemId, userId);
+        return new SeatReserveResult(StockReserveResult.RESERVED, seatNumbers);
+    }
+
+    // Live view of which seats are still free - backs the seat map UI (findByTicketItemId gives
+    // the static seat layout; this gives the current availability to overlay on it).
+    public Set<String> getAvailableSeatNumbers(Long ticketItemId) {
+        Set<String> members = stringRedisTemplate.opsForSet().members(RedisKeys.seatSet(ticketItemId));
+        return members == null ? Set.of() : members;
     }
 
     public boolean releaseSeats(Long ticketItemId, Long userId, List<String> seatNumbers, String orderNumber) {

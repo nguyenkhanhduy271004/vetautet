@@ -7,6 +7,7 @@ import com.vetautet.ddd.application.model.order.OrderDetailDTO;
 import com.vetautet.ddd.application.model.order.PayOrderCommand;
 import com.vetautet.ddd.application.model.order.PlaceOrderCommand;
 import com.vetautet.ddd.application.model.order.PlaceOrderResult;
+import com.vetautet.ddd.application.model.order.SeatMapEntryDTO;
 import com.vetautet.ddd.application.service.order.OrderAppService;
 import com.vetautet.ddd.application.service.order.OrderPaymentTimeoutService;
 import com.vetautet.ddd.application.service.order.OrderTransactionalWriter;
@@ -15,6 +16,7 @@ import com.vetautet.ddd.domain.model.entity.SagaInstance;
 import com.vetautet.ddd.domain.model.entity.ShippingOrder;
 import com.vetautet.ddd.domain.model.entity.TicketDetail;
 import com.vetautet.ddd.domain.model.entity.TicketOrder;
+import com.vetautet.ddd.domain.model.entity.Seat;
 import com.vetautet.ddd.domain.model.entity.TicketOrderItem;
 import com.vetautet.ddd.domain.model.enums.OrderStatus;
 import com.vetautet.ddd.domain.model.valueobject.OrderNumber;
@@ -30,6 +32,7 @@ import com.vetautet.ddd.infrastructure.cache.redis.PendingPaymentRedisRepository
 import com.vetautet.ddd.infrastructure.cache.redis.SeatReserveResult;
 import com.vetautet.ddd.infrastructure.cache.redis.StockRedisRepository;
 import com.vetautet.ddd.infrastructure.cache.redis.StockReserveResult;
+import com.vetautet.ddd.infrastructure.persistence.mapper.SeatSqlMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -38,7 +41,11 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Reserve in Redis before persisting, so requests after sell-out never reach the database. */
 @Service
@@ -63,6 +70,7 @@ public class OrderAppServiceImpl implements OrderAppService {
     private final ShippingDomainService shippingDomainService;
     private final SagaDomainService sagaDomainService;
     private final TrainTripDomainService trainTripDomainService;
+    private final SeatSqlMapper seatSqlMapper;
 
     private final int maxQuantityPerOrder;
     private final int maxTicketsPerUser;
@@ -78,6 +86,7 @@ public class OrderAppServiceImpl implements OrderAppService {
                                ShippingDomainService shippingDomainService,
                                SagaDomainService sagaDomainService,
                                TrainTripDomainService trainTripDomainService,
+                               SeatSqlMapper seatSqlMapper,
                                @Value("${vetautet.order.max-quantity-per-order:5}") int maxQuantityPerOrder,
                                @Value("${vetautet.order.max-tickets-per-user:10}") int maxTicketsPerUser) {
         this.stockRedisRepository = stockRedisRepository;
@@ -91,6 +100,7 @@ public class OrderAppServiceImpl implements OrderAppService {
         this.shippingDomainService = shippingDomainService;
         this.sagaDomainService = sagaDomainService;
         this.trainTripDomainService = trainTripDomainService;
+        this.seatSqlMapper = seatSqlMapper;
         this.maxQuantityPerOrder = maxQuantityPerOrder;
         this.maxTicketsPerUser = maxTicketsPerUser;
     }
@@ -131,8 +141,24 @@ public class OrderAppServiceImpl implements OrderAppService {
         TripRouteInfo tripRouteInfo = null;
 
         if (hasSeatInventory) {
-            SeatReserveResult seatReserveResult = stockRedisRepository.reserveSeats(
-                    command.getTicketItemId(), userId, command.getQuantity(), maxTicketsPerUser);
+            List<String> requestedSeats = requestedSeatNumbers(command);
+            if (requestedSeats != null
+                    && (requestedSeats.size() != command.getQuantity()
+                        || requestedSeats.stream().anyMatch(s -> s == null || s.isBlank()))) {
+                idempotencyRedisRepository.release(userId, idempotencyKey);
+                return PlaceOrderResult.rejected("INVALID_REQUEST",
+                        "Either every passenger picks a seat, or none do");
+            }
+            if (requestedSeats != null && new HashSet<>(requestedSeats).size() != requestedSeats.size()) {
+                idempotencyRedisRepository.release(userId, idempotencyKey);
+                return PlaceOrderResult.rejected("INVALID_REQUEST", "Duplicate seat requested");
+            }
+
+            SeatReserveResult seatReserveResult = requestedSeats != null
+                    ? stockRedisRepository.reserveSpecificSeats(
+                            command.getTicketItemId(), userId, requestedSeats, maxTicketsPerUser)
+                    : stockRedisRepository.reserveSeats(
+                            command.getTicketItemId(), userId, command.getQuantity(), maxTicketsPerUser);
             if (!seatReserveResult.isSuccess()) {
                 idempotencyRedisRepository.release(userId, idempotencyKey);
                 return toRejection(seatReserveResult.status());
@@ -159,6 +185,66 @@ public class OrderAppServiceImpl implements OrderAppService {
 
         // Stock/seats are held from here on, so every failure path below must give them back.
         return createOrderAwaitingPayment(command, ticketItem, assignedSeats, tripRouteInfo);
+    }
+
+    // null = no seat picked by the client (caller falls back to random SPOP assignment, same as
+    // before this feature existed); non-null = every passenger named a seat, honor those exactly.
+    private List<String> requestedSeatNumbers(PlaceOrderCommand command) {
+        if (command.getPassengers() == null || command.getPassengers().isEmpty()) {
+            return null;
+        }
+        boolean anySelected = command.getPassengers().stream()
+                .anyMatch(p -> p.getSeatNumber() != null && !p.getSeatNumber().isBlank());
+        if (!anySelected) {
+            return null;
+        }
+        List<String> seats = new ArrayList<>(command.getPassengers().size());
+        for (PlaceOrderCommand.PassengerCommand passenger : command.getPassengers()) {
+            seats.add(passenger.getSeatNumber());
+        }
+        return seats;
+    }
+
+    @Override
+    public List<SeatMapEntryDTO> getSeatMap(Long ticketItemId) {
+        List<Seat> seats = seatSqlMapper.findByTicketItemId(ticketItemId);
+        Set<String> available = stockRedisRepository.getAvailableSeatNumbers(ticketItemId);
+
+        // findByTicketItemId orders by seat_number as a string ("A1" < "A10" < "A2" < ...), which
+        // doesn't match the physical seat layout a seat map needs to render in - sort naturally
+        // (letter prefix, then numeric suffix) instead.
+        List<Seat> sorted = new ArrayList<>(seats);
+        sorted.sort(Comparator.comparing((Seat s) -> alphaPrefix(s.getSeatNumber()))
+                .thenComparingInt(s -> numericSuffix(s.getSeatNumber())));
+
+        List<SeatMapEntryDTO> result = new ArrayList<>(sorted.size());
+        Set<String> dedup = new LinkedHashSet<>();
+        for (Seat seat : sorted) {
+            if (!dedup.add(seat.getSeatNumber())) {
+                continue;
+            }
+            result.add(new SeatMapEntryDTO()
+                    .setSeatNumber(seat.getSeatNumber())
+                    .setAvailable(available.contains(seat.getSeatNumber())));
+        }
+        return result;
+    }
+
+    private static String alphaPrefix(String seatNumber) {
+        int i = 0;
+        while (i < seatNumber.length() && !Character.isDigit(seatNumber.charAt(i))) {
+            i++;
+        }
+        return seatNumber.substring(0, i);
+    }
+
+    private static int numericSuffix(String seatNumber) {
+        int i = 0;
+        while (i < seatNumber.length() && !Character.isDigit(seatNumber.charAt(i))) {
+            i++;
+        }
+        String digits = seatNumber.substring(i);
+        return digits.isEmpty() ? 0 : Integer.parseInt(digits);
     }
 
     private PlaceOrderResult checkIdempotency(Long userId, String idempotencyKey) {
