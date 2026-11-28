@@ -97,6 +97,7 @@ export interface OrderDetail {
   terminalId: string;
   orderDate: string;
   orderNotes: string;
+  paymentDeadline: string;
   status: string;
   sagaStep: string;
   sagaStatus: string;

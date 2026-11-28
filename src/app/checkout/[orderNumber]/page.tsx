@@ -88,6 +88,7 @@ export default function CheckoutPage({
   const [paying, setPaying] = useState(false);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [now, setNow] = useState<number | null>(null);
 
   const loadOrder = useCallback(async () => {
     try {
@@ -112,6 +113,29 @@ export default function CheckoutPage({
       if (timerRef.current) clearInterval(timerRef.current);
     };
   }, [loadOrder]);
+
+  const canPayForCountdown = order?.status === "CREATED";
+  useEffect(() => {
+    if (!canPayForCountdown) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [canPayForCountdown]);
+
+  const remainingMs =
+    now !== null && order?.paymentDeadline
+      ? new Date(order.paymentDeadline).getTime() - now
+      : null;
+  const countdownLabel =
+    remainingMs !== null
+      ? remainingMs > 0
+        ? `${Math.floor(remainingMs / 60000)
+            .toString()
+            .padStart(2, "0")}:${Math.floor((remainingMs % 60000) / 1000)
+            .toString()
+            .padStart(2, "0")}`
+        : "00:00"
+      : null;
 
   const handlePay = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -158,8 +182,6 @@ export default function CheckoutPage({
   const canPay = order.status === "CREATED";
   const isTerminal = isTerminalOrderStatus(order.status);
 
-  // TODO(backend): OrderDetail does not include paymentDeadline after order placement,
-  // so an exact countdown timer cannot be shown here yet.
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
       <BookingStepper currentStep={completed ? 4 : 3} failed={failed} />
@@ -197,15 +219,25 @@ export default function CheckoutPage({
           </div>
         </div>
       ) : canPay ? (
-        <div className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning-light p-5 text-warning">
-          <Clock className="mt-0.5 h-6 w-6 shrink-0" />
-          <div>
-            <h1 className="text-lg font-bold">Chờ thanh toán đơn hàng</h1>
-            <p className="mt-0.5 text-sm opacity-90">
-              Vui lòng chọn phương thức và hoàn tất thanh toán để hệ thống giữ chỗ và phát hành vé
-              cho đơn <strong className="font-mono">{order.orderNumber}</strong>.
-            </p>
+        <div className="flex items-start justify-between gap-3 rounded-xl border border-warning/30 bg-warning-light p-5 text-warning">
+          <div className="flex items-start gap-3">
+            <Clock className="mt-0.5 h-6 w-6 shrink-0" />
+            <div>
+              <h1 className="text-lg font-bold">Chờ thanh toán đơn hàng</h1>
+              <p className="mt-0.5 text-sm opacity-90">
+                Vui lòng chọn phương thức và hoàn tất thanh toán để hệ thống giữ chỗ và phát hành vé
+                cho đơn <strong className="font-mono">{order.orderNumber}</strong>.
+              </p>
+            </div>
           </div>
+          {countdownLabel && (
+            <div className="shrink-0 rounded-lg bg-warning/10 px-3 py-2 text-center">
+              <p className="text-[10px] font-semibold uppercase tracking-wide opacity-80">
+                Giữ chỗ còn
+              </p>
+              <p className="font-mono text-xl font-bold">{countdownLabel}</p>
+            </div>
+          )}
         </div>
       ) : (
         <div className="flex items-start gap-3 rounded-xl border border-info/30 bg-info-light p-5 text-info">
