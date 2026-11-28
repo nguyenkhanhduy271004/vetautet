@@ -3,6 +3,7 @@ package com.vetautet.ddd.application.cronjob;
 import com.vetautet.ddd.domain.model.entity.TicketDetail;
 import com.vetautet.ddd.domain.service.TicketDetailDomainService;
 import com.vetautet.ddd.infrastructure.cache.redis.StockRedisRepository;
+import com.vetautet.ddd.infrastructure.persistence.mapper.SeatSqlMapper;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,13 +21,16 @@ public class WarmupDataBeforeEvent {
 
     private final TicketDetailDomainService ticketDetailDomainService;
     private final StockRedisRepository stockRedisRepository;
+    private final SeatSqlMapper seatSqlMapper;
     private final boolean warmupEnabled;
 
     public WarmupDataBeforeEvent(TicketDetailDomainService ticketDetailDomainService,
                                  StockRedisRepository stockRedisRepository,
+                                 SeatSqlMapper seatSqlMapper,
                                  @Value("${vetautet.stock.warmup-enabled:true}") boolean warmupEnabled) {
         this.ticketDetailDomainService = ticketDetailDomainService;
         this.stockRedisRepository = stockRedisRepository;
+        this.seatSqlMapper = seatSqlMapper;
         this.warmupEnabled = warmupEnabled;
     }
 
@@ -56,10 +60,24 @@ public class WarmupDataBeforeEvent {
         }
 
         Map<Long, Integer> missing = new HashMap<>();
+        int warmedSeatClasses = 0;
         for (TicketDetail item : sellableItems) {
             if (stockRedisRepository.getStock(item.getId()) == null) {
                 missing.put(item.getId(), item.getStockAvailable());
             }
+            // Trip-linked items also need their seat SET warmed - same "missing keys only" rule,
+            // via seatSetExists rather than getStock (the two keys are independent).
+            if (item.getTripId() != null && !stockRedisRepository.seatSetExists(item.getId())) {
+                List<String> availableSeats = seatSqlMapper.findAvailableSeatNumbers(item.getId());
+                if (!availableSeats.isEmpty()) {
+                    stockRedisRepository.warmUpSeats(item.getId(), availableSeats);
+                    warmedSeatClasses++;
+                }
+            }
+        }
+
+        if (warmedSeatClasses > 0) {
+            log.info("Warmed seat sets for {} trip-linked ticket classes", warmedSeatClasses);
         }
 
         if (missing.isEmpty()) {

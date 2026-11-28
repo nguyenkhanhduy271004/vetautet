@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.vetautet.ddd.infrastructure.persistence.mapper.RouteSqlMapper">
+
+    <resultMap id="routeMap" type="com.vetautet.ddd.domain.model.entity.Route">
+        <id     property="id"                   column="id"/>
+        <result property="originStationId"      column="origin_station_id"/>
+        <result property="destinationStationId" column="destination_station_id"/>
+        <result property="distanceKm"           column="distance_km"/>
+        <result property="updatedAt"            column="updated_at"/>
+        <result property="createdAt"            column="created_at"/>
+    </resultMap>
+
+    <sql id="columns">
+        r.id, r.origin_station_id, r.destination_station_id, r.distance_km, r.updated_at, r.created_at
+    </sql>
+
+    <select id="findByStationCodes" resultMap="routeMap">
+        SELECT <include refid="columns"/>
+        FROM route r
+        JOIN station os ON r.origin_station_id = os.id
+        JOIN station ds ON r.destination_station_id = ds.id
+        WHERE os.code = #{originCode}
+          AND ds.code = #{destinationCode}
+    </select>
+
+    <select id="findById" resultMap="routeMap">
+        SELECT <include refid="columns"/>
+        FROM route r
+        WHERE r.id = #{id}
+    </select>
+
+    <insert id="insert" parameterType="com.vetautet.ddd.domain.model.entity.Route" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO route (origin_station_id, destination_station_id, distance_km)
+        VALUES (#{originStationId}, #{destinationStationId}, #{distanceKm})
+    </insert>
+
+</mapper>

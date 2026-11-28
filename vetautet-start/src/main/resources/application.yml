@@ -4,6 +4,14 @@ server:
     threads:
       max: 200 #
 
+grpc:
+  server:
+    port: ${GRPC_SERVER_PORT:6565}
+  client:
+    nest-auth:
+      address: ${NEST_GRPC_ADDRESS:static://localhost:50051}
+      negotiation-type: plaintext
+
 spring:
   # application
   application:
@@ -18,9 +26,9 @@ spring:
       minimum-idle: 10
       connection-timeout: 3000   # fail fast instead of piling up threads waiting for a connection
       max-lifetime: 1800000
-    url: jdbc:mysql://localhost:3316/vetautet?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&rewriteBatchedStatements=true
-    username: root
-    password: root1234
+    url: ${DB_URL:jdbc:mysql://localhost:3316/vetautet?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&rewriteBatchedStatements=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root1234}
     driver-class-name: com.mysql.cj.jdbc.Driver
     type: com.zaxxer.hikari.HikariDataSource
   jackson:
@@ -29,8 +37,8 @@ spring:
   # Redis server connection settings
   data:
     redis:
-      host: 127.0.0.1 # Host of the Redis server
-      port: 6319 # Port of the Redis server for connection
+      host: ${REDIS_HOST:127.0.0.1} # Host of the Redis server
+      port: ${REDIS_PORT:6319} # Port of the Redis server for connection
       password: ""  # Password for connecting to the Redis server (default is empty)
       lettuce:
         pool: # Connection pool settings
@@ -46,7 +54,7 @@ spring:
     virtual:
       enabled: true
   kafka:
-    bootstrap-servers: localhost:9092
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
 
 # MyBatis - replaces the previous spring.jpa block
 mybatis:
@@ -104,9 +112,10 @@ vetautet:
   shipping:
     issuer: simulated
   admin:
-    # Required to call /api/admin/saga/**; requests must send it back as the X-Admin-Token header.
-    # Left blank here on purpose - an unset token closes the route rather than leaving it open.
-    token: ""
+    # Required to call /api/admin/saga/** (and the gRPC Admin* RPCs); requests must send it back as
+    # the X-Admin-Token header / x-admin-token gRPC metadata. Left blank here on purpose - an unset
+    # token closes the route rather than leaving it open.
+    token: ${VETAUTET_ADMIN_TOKEN:}
 
 management:
   health:

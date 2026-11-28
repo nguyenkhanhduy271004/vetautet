@@ -1,0 +1,10 @@
+.git
+.idea
+.idea.bak
+target
+environment/data
+environment/grafana-storage
+benchmark
+logs
+*.log
+*.log.gz

@@ -25,6 +25,8 @@ public class TicketDetail {
     private Date saleEndTime;
     private int status;
     private Long activityId;
+    private Long tripId;
+    private String seatClass;
     private Date updatedAt;
     private Date createdAt;
 }

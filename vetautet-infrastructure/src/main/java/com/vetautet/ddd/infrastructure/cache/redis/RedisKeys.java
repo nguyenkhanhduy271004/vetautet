@@ -9,6 +9,10 @@ public final class RedisKeys {
 
     private static final String RESERVE_ROLLBACK = "ticket:rollback:{%d}:%s";
 
+    private static final String SEAT_SET = "ticket:seats:available:{%d}";
+
+    private static final String SEAT_RESERVE_ROLLBACK = "ticket:seats:rollback:{%d}:%s";
+
     private static final String ORDER_IDEMPOTENCY = "order:idem:%d:%s";
 
     private static final String ORDER_RESULT = "order:result:%d:%s";
@@ -33,6 +37,14 @@ public final class RedisKeys {
 
     public static String reserveRollback(Long ticketItemId, String orderNumber) {
         return String.format(RESERVE_ROLLBACK, ticketItemId, orderNumber);
+    }
+
+    public static String seatSet(Long ticketItemId) {
+        return String.format(SEAT_SET, ticketItemId);
+    }
+
+    public static String seatReserveRollback(Long ticketItemId, String orderNumber) {
+        return String.format(SEAT_RESERVE_ROLLBACK, ticketItemId, orderNumber);
     }
 
     public static String orderIdempotency(Long userId, String idempotencyKey) {

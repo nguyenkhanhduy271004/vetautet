@@ -24,4 +24,6 @@ public interface TicketDetailSqlMapper {
     int increaseStock(@Param("ticketId") Long ticketId, @Param("quantity") int quantity);
 
     List<TicketDetail> findSellableItems();
+
+    List<TicketDetail> findByTripId(@Param("tripId") Long tripId);
 }

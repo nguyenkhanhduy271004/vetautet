@@ -4,7 +4,6 @@ import com.vetautet.ddd.domain.model.entity.TicketOrder;
 import com.vetautet.ddd.domain.model.enums.OrderStatus;
 import com.vetautet.ddd.domain.service.OrderDomainService;
 import com.vetautet.ddd.infrastructure.cache.redis.PendingPaymentRedisRepository;
-import com.vetautet.ddd.infrastructure.cache.redis.StockRedisRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -18,16 +17,16 @@ import java.time.ZoneId;
 public class OrderPaymentTimeoutService {
 
     private final OrderDomainService orderDomainService;
-    private final StockRedisRepository stockRedisRepository;
+    private final StockReleaseCoordinator stockReleaseCoordinator;
     private final PendingPaymentRedisRepository pendingPaymentRedisRepository;
     private final Duration paymentTimeout;
 
     public OrderPaymentTimeoutService(OrderDomainService orderDomainService,
-                                      StockRedisRepository stockRedisRepository,
+                                      StockReleaseCoordinator stockReleaseCoordinator,
                                       PendingPaymentRedisRepository pendingPaymentRedisRepository,
                                       @Value("${vetautet.order.payment-timeout-minutes:15}") long paymentTimeoutMinutes) {
         this.orderDomainService = orderDomainService;
-        this.stockRedisRepository = stockRedisRepository;
+        this.stockReleaseCoordinator = stockReleaseCoordinator;
         this.pendingPaymentRedisRepository = pendingPaymentRedisRepository;
         this.paymentTimeout = Duration.ofMinutes(paymentTimeoutMinutes);
     }
@@ -76,7 +75,7 @@ public class OrderPaymentTimeoutService {
             return;
         }
 
-        stockRedisRepository.release(order.getTicketItemId(), order.getUserId(), order.getQuantity(), orderNumber);
+        stockReleaseCoordinator.release(order.getTicketItemId(), order.getUserId(), order.getQuantity(), orderNumber);
         pendingPaymentRedisRepository.deleteContext(orderNumber);
         log.info("Order {} expired unpaid - {} ticket(s) of item {} returned",
                 orderNumber, order.getQuantity(), order.getTicketItemId());

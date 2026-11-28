@@ -18,13 +18,16 @@ import com.vetautet.ddd.domain.model.entity.TicketOrder;
 import com.vetautet.ddd.domain.model.entity.TicketOrderItem;
 import com.vetautet.ddd.domain.model.enums.OrderStatus;
 import com.vetautet.ddd.domain.model.valueobject.OrderNumber;
+import com.vetautet.ddd.domain.model.valueobject.TripRouteInfo;
 import com.vetautet.ddd.domain.service.OrderDomainService;
 import com.vetautet.ddd.domain.service.PaymentDomainService;
 import com.vetautet.ddd.domain.service.SagaDomainService;
 import com.vetautet.ddd.domain.service.ShippingDomainService;
 import com.vetautet.ddd.domain.service.TicketDetailDomainService;
+import com.vetautet.ddd.domain.service.TrainTripDomainService;
 import com.vetautet.ddd.infrastructure.cache.redis.IdempotencyRedisRepository;
 import com.vetautet.ddd.infrastructure.cache.redis.PendingPaymentRedisRepository;
+import com.vetautet.ddd.infrastructure.cache.redis.SeatReserveResult;
 import com.vetautet.ddd.infrastructure.cache.redis.StockRedisRepository;
 import com.vetautet.ddd.infrastructure.cache.redis.StockReserveResult;
 import lombok.extern.slf4j.Slf4j;
@@ -59,6 +62,7 @@ public class OrderAppServiceImpl implements OrderAppService {
     private final PaymentDomainService paymentDomainService;
     private final ShippingDomainService shippingDomainService;
     private final SagaDomainService sagaDomainService;
+    private final TrainTripDomainService trainTripDomainService;
 
     private final int maxQuantityPerOrder;
     private final int maxTicketsPerUser;
@@ -73,6 +77,7 @@ public class OrderAppServiceImpl implements OrderAppService {
                                PaymentDomainService paymentDomainService,
                                ShippingDomainService shippingDomainService,
                                SagaDomainService sagaDomainService,
+                               TrainTripDomainService trainTripDomainService,
                                @Value("${vetautet.order.max-quantity-per-order:5}") int maxQuantityPerOrder,
                                @Value("${vetautet.order.max-tickets-per-user:10}") int maxTicketsPerUser) {
         this.stockRedisRepository = stockRedisRepository;
@@ -85,6 +90,7 @@ public class OrderAppServiceImpl implements OrderAppService {
         this.paymentDomainService = paymentDomainService;
         this.shippingDomainService = shippingDomainService;
         this.sagaDomainService = sagaDomainService;
+        this.trainTripDomainService = trainTripDomainService;
         this.maxQuantityPerOrder = maxQuantityPerOrder;
         this.maxTicketsPerUser = maxTicketsPerUser;
     }
@@ -112,16 +118,47 @@ public class OrderAppServiceImpl implements OrderAppService {
             return PlaceOrderResult.rejected("INVALID_REQUEST", "Unknown ticket item");
         }
 
-        StockReserveResult reserveResult = stockRedisRepository.reserve(
-                command.getTicketItemId(), userId, command.getQuantity(), maxTicketsPerUser);
+        boolean hasSeatInventory = ticketItem.getTripId() != null;
 
-        if (!reserveResult.isSuccess()) {
+        if (hasSeatInventory && (command.getPassengers() == null
+                || command.getPassengers().size() != command.getQuantity())) {
             idempotencyRedisRepository.release(userId, idempotencyKey);
-            return toRejection(reserveResult);
+            return PlaceOrderResult.rejected("INVALID_REQUEST",
+                    "A passenger (name/id) is required per seat for trip bookings");
         }
 
-        // Stock is held from here on, so every failure path below must give it back.
-        return createOrderAwaitingPayment(command, ticketItem);
+        List<String> assignedSeats = null;
+        TripRouteInfo tripRouteInfo = null;
+
+        if (hasSeatInventory) {
+            SeatReserveResult seatReserveResult = stockRedisRepository.reserveSeats(
+                    command.getTicketItemId(), userId, command.getQuantity(), maxTicketsPerUser);
+            if (!seatReserveResult.isSuccess()) {
+                idempotencyRedisRepository.release(userId, idempotencyKey);
+                return toRejection(seatReserveResult.status());
+            }
+            assignedSeats = seatReserveResult.seatNumbers();
+
+            // Looked up after the reservation succeeds: a missing trip here would be a data bug
+            // (every trip-linked ticket_item must point at a real train_trip), not a sale-time
+            // condition worth failing the reservation over - fall back to whatever the client sent.
+            tripRouteInfo = trainTripDomainService.getTripRouteInfo(ticketItem.getTripId());
+            if (tripRouteInfo == null) {
+                log.error("ticket_item {} has trip_id {} but no matching train_trip - falling back to client-supplied passenger fields",
+                        ticketItem.getId(), ticketItem.getTripId());
+            }
+        } else {
+            StockReserveResult reserveResult = stockRedisRepository.reserve(
+                    command.getTicketItemId(), userId, command.getQuantity(), maxTicketsPerUser);
+
+            if (!reserveResult.isSuccess()) {
+                idempotencyRedisRepository.release(userId, idempotencyKey);
+                return toRejection(reserveResult);
+            }
+        }
+
+        // Stock/seats are held from here on, so every failure path below must give them back.
+        return createOrderAwaitingPayment(command, ticketItem, assignedSeats, tripRouteInfo);
     }
 
     private PlaceOrderResult checkIdempotency(Long userId, String idempotencyKey) {
@@ -145,7 +182,8 @@ public class OrderAppServiceImpl implements OrderAppService {
                 "An identical request is being processed, please retry shortly");
     }
 
-    private PlaceOrderResult createOrderAwaitingPayment(PlaceOrderCommand command, TicketDetail ticketItem) {
+    private PlaceOrderResult createOrderAwaitingPayment(PlaceOrderCommand command, TicketDetail ticketItem,
+                                                         List<String> assignedSeats, TripRouteInfo tripRouteInfo) {
         Long userId = command.getUserId();
         String idempotencyKey = command.getIdempotencyKey();
         String orderNumber = OrderNumber.generate();
@@ -156,12 +194,17 @@ public class OrderAppServiceImpl implements OrderAppService {
         TicketOrder order = buildOrder(command, orderNumber, totalAmount);
 
         try {
-            orderTransactionalWriter.persistOrder(order, buildItems(command, orderNumber, unitPrice));
+            orderTransactionalWriter.persistOrder(order,
+                    buildItems(command, orderNumber, unitPrice, ticketItem, assignedSeats, tripRouteInfo));
         } catch (Exception e) {
             // No order row means nothing will ever expire it, so the Redis stock must be returned here.
             log.error("Failed to persist order {} - returning reserved stock", orderNumber, e);
-            stockRedisRepository.release(
-                    command.getTicketItemId(), userId, command.getQuantity(), orderNumber);
+            if (assignedSeats != null) {
+                stockRedisRepository.releaseSeats(command.getTicketItemId(), userId, assignedSeats, orderNumber);
+            } else {
+                stockRedisRepository.release(
+                        command.getTicketItemId(), userId, command.getQuantity(), orderNumber);
+            }
             idempotencyRedisRepository.release(userId, idempotencyKey);
             throw e;
         }
@@ -308,13 +351,16 @@ public class OrderAppServiceImpl implements OrderAppService {
                 .withStatus(OrderStatus.CREATED);
     }
 
-    private List<TicketOrderItem> buildItems(PlaceOrderCommand command, String orderNumber, BigDecimal unitPrice) {
+    private List<TicketOrderItem> buildItems(PlaceOrderCommand command, String orderNumber, BigDecimal unitPrice,
+                                             TicketDetail ticketItem, List<String> assignedSeats,
+                                             TripRouteInfo tripRouteInfo) {
         List<TicketOrderItem> items = new ArrayList<>();
         if (command.getPassengers() == null) {
             return items;
         }
+        int index = 0;
         for (PlaceOrderCommand.PassengerCommand passenger : command.getPassengers()) {
-            items.add(new TicketOrderItem()
+            TicketOrderItem item = new TicketOrderItem()
                     .setOrderNumber(orderNumber)
                     .setTicketItemId(command.getTicketItemId())
                     .setPassengerName(passenger.getPassengerName())
@@ -325,7 +371,24 @@ public class OrderAppServiceImpl implements OrderAppService {
                             ? null : LocalDateTime.parse(passenger.getDepartureTime()))
                     .setSeatClass(passenger.getSeatClass())
                     .setSeatNumber(passenger.getSeatNumber())
-                    .setTicketPrice(unitPrice));
+                    .setTicketPrice(unitPrice);
+
+            // Trip-linked booking: overwrite whatever the client sent with the real catalog data
+            // and the seat this order actually, atomically, reserved.
+            if (assignedSeats != null) {
+                item.setSeatNumber(assignedSeats.get(index));
+                if (ticketItem.getSeatClass() != null) {
+                    item.setSeatClass(ticketItem.getSeatClass());
+                }
+                if (tripRouteInfo != null) {
+                    item.setDepartureStation(tripRouteInfo.getOriginStationCode())
+                            .setArrivalStation(tripRouteInfo.getDestinationStationCode())
+                            .setDepartureTime(tripRouteInfo.getDepartureTime());
+                }
+            }
+
+            items.add(item);
+            index++;
         }
         return items;
     }

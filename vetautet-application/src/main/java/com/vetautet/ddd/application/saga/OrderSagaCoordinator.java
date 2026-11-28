@@ -5,9 +5,9 @@ import com.vetautet.ddd.domain.model.entity.SagaInstance;
 import com.vetautet.ddd.domain.model.enums.OrderStatus;
 import com.vetautet.ddd.domain.model.enums.SagaStatus;
 import com.vetautet.ddd.domain.model.enums.SagaStep;
+import com.vetautet.ddd.application.service.order.StockReleaseCoordinator;
 import com.vetautet.ddd.domain.service.OrderDomainService;
 import com.vetautet.ddd.domain.service.SagaDomainService;
-import com.vetautet.ddd.infrastructure.cache.redis.StockRedisRepository;
 import com.vetautet.ddd.infrastructure.messaging.kafka.KafkaTopics;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -21,16 +21,16 @@ public class OrderSagaCoordinator {
     private final SagaEventPublisher sagaEventPublisher;
     private final SagaDomainService sagaDomainService;
     private final OrderDomainService orderDomainService;
-    private final StockRedisRepository stockRedisRepository;
+    private final StockReleaseCoordinator stockReleaseCoordinator;
 
     public OrderSagaCoordinator(SagaEventPublisher sagaEventPublisher,
                                 SagaDomainService sagaDomainService,
                                 OrderDomainService orderDomainService,
-                                StockRedisRepository stockRedisRepository) {
+                                StockReleaseCoordinator stockReleaseCoordinator) {
         this.sagaEventPublisher = sagaEventPublisher;
         this.sagaDomainService = sagaDomainService;
         this.orderDomainService = orderDomainService;
-        this.stockRedisRepository = stockRedisRepository;
+        this.stockReleaseCoordinator = stockReleaseCoordinator;
     }
 
     @KafkaListener(
@@ -120,7 +120,7 @@ public class OrderSagaCoordinator {
         OrderContext context = reply.getContext();
 
         if (context != null) {
-            stockRedisRepository.release(
+            stockReleaseCoordinator.release(
                     context.getTicketItemId(), context.getUserId(), context.getQuantity(), reply.getOrderNumber());
         } else {
             log.error("No context on the compensation reply for order {} - Redis stock must be "

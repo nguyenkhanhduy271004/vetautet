@@ -9,6 +9,7 @@ import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Repository;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -21,17 +22,23 @@ public class StockRedisRepository {
     private final StringRedisTemplate stringRedisTemplate;
     private final DefaultRedisScript<Long> reserveStockScript;
     private final DefaultRedisScript<Long> releaseStockScript;
+    private final DefaultRedisScript<List> reserveSeatsScript;
+    private final DefaultRedisScript<Long> releaseSeatsScript;
     private final long buyerQuotaTtlSeconds;
     private final long rollbackMarkerTtlSeconds;
 
     public StockRedisRepository(StringRedisTemplate stringRedisTemplate,
                                 @Qualifier("reserveStockScript") DefaultRedisScript<Long> reserveStockScript,
                                 @Qualifier("releaseStockScript") DefaultRedisScript<Long> releaseStockScript,
+                                @Qualifier("reserveSeatsScript") DefaultRedisScript<List> reserveSeatsScript,
+                                @Qualifier("releaseSeatsScript") DefaultRedisScript<Long> releaseSeatsScript,
                                 @Value("${vetautet.stock.buyer-quota-ttl-seconds:604800}") long buyerQuotaTtlSeconds,
                                 @Value("${vetautet.stock.rollback-marker-ttl-seconds:604800}") long rollbackMarkerTtlSeconds) {
         this.stringRedisTemplate = stringRedisTemplate;
         this.reserveStockScript = reserveStockScript;
         this.releaseStockScript = releaseStockScript;
+        this.reserveSeatsScript = reserveSeatsScript;
+        this.releaseSeatsScript = releaseSeatsScript;
         this.buyerQuotaTtlSeconds = buyerQuotaTtlSeconds;
         this.rollbackMarkerTtlSeconds = rollbackMarkerTtlSeconds;
     }
@@ -85,6 +92,77 @@ public class StockRedisRepository {
             log.info("Redis stock for order {} was already released - skipping", orderNumber);
         }
         return released;
+    }
+
+    // Seat-level reservation for trip-linked ticket_items: same quota/fail-closed semantics as
+    // reserve(), but assigns real seat numbers atomically via SPOP instead of decrementing a counter.
+    public SeatReserveResult reserveSeats(Long ticketItemId, Long userId, int quantity, int userLimit) {
+        List<String> keys = Arrays.asList(
+                RedisKeys.seatSet(ticketItemId),
+                RedisKeys.buyerQuota(ticketItemId, userId));
+
+        List<?> raw = stringRedisTemplate.execute(
+                reserveSeatsScript,
+                keys,
+                String.valueOf(quantity),
+                String.valueOf(userLimit),
+                String.valueOf(buyerQuotaTtlSeconds));
+
+        if (raw == null || raw.isEmpty()) {
+            log.error("Reserve-seats script returned empty/null for item {} (user {}) - treating as sold out",
+                    ticketItemId, userId);
+            return new SeatReserveResult(StockReserveResult.SOLD_OUT, List.of());
+        }
+
+        StockReserveResult status = StockReserveResult.fromCode(Long.parseLong(String.valueOf(raw.get(0))));
+        if (!status.isSuccess()) {
+            log.info("Seat reservation refused for item {} (user {}, qty {}) - {}",
+                    ticketItemId, userId, quantity, status);
+            return new SeatReserveResult(status, List.of());
+        }
+
+        List<String> seatNumbers = new ArrayList<>(raw.size() - 1);
+        for (int i = 1; i < raw.size(); i++) {
+            seatNumbers.add(String.valueOf(raw.get(i)));
+        }
+        log.debug("Reserved seats {} of item {} for user {}", seatNumbers, ticketItemId, userId);
+        return new SeatReserveResult(StockReserveResult.RESERVED, seatNumbers);
+    }
+
+    public boolean releaseSeats(Long ticketItemId, Long userId, List<String> seatNumbers, String orderNumber) {
+        List<String> keys = Arrays.asList(
+                RedisKeys.seatSet(ticketItemId),
+                RedisKeys.buyerQuota(ticketItemId, userId),
+                RedisKeys.seatReserveRollback(ticketItemId, orderNumber));
+
+        List<String> args = new ArrayList<>(seatNumbers.size() + 2);
+        args.add(String.valueOf(seatNumbers.size()));
+        args.add(String.valueOf(rollbackMarkerTtlSeconds));
+        args.addAll(seatNumbers);
+
+        Long code = stringRedisTemplate.execute(releaseSeatsScript, keys, args.toArray(new String[0]));
+
+        boolean released = code != null && code == 1L;
+        if (released) {
+            log.info("Returned seats {} of item {} to Redis for order {}", seatNumbers, ticketItemId, orderNumber);
+        } else {
+            log.info("Redis seats for order {} were already released - skipping", orderNumber);
+        }
+        return released;
+    }
+
+    // Fills the seat set only if it doesn't exist yet - same "missing keys only" rule as
+    // warmUpStock, so a live sale's already-popped seats are never handed back by a restart.
+    public void warmUpSeats(Long ticketItemId, List<String> availableSeatNumbers) {
+        if (availableSeatNumbers == null || availableSeatNumbers.isEmpty()) {
+            return;
+        }
+        stringRedisTemplate.opsForSet().add(
+                RedisKeys.seatSet(ticketItemId), availableSeatNumbers.toArray(new String[0]));
+    }
+
+    public boolean seatSetExists(Long ticketItemId) {
+        return Boolean.TRUE.equals(stringRedisTemplate.hasKey(RedisKeys.seatSet(ticketItemId)));
     }
 
     public void setStock(Long ticketItemId, int stockAvailable) {
