@@ -167,6 +167,17 @@ export interface TripSearchResult {
   lowestPrice: number;
 }
 
+// --- Seat map (per seat class / "carriage") ---
+
+export interface SeatInfo {
+  seatNumber: string;
+  available: boolean;
+}
+
+export interface SeatMapResponse {
+  seats: SeatInfo[];
+}
+
 export interface TripSearchResponse {
   trips: TripSearchResult[];
   total: number;
