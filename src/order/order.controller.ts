@@ -33,6 +33,12 @@ export class OrderController {
     return this.javaOrderClient.getTicket(id, version ? Number(version) : undefined);
   }
 
+  @Public()
+  @Get('tickets/:id/seats')
+  getSeatMap(@Param('id', ParseIntPipe) id: number) {
+    return this.javaOrderClient.getSeatMap(id);
+  }
+
   @Post('orders')
   placeOrder(@CurrentUser() user: AuthenticatedUser, @Body() dto: PlaceOrderDto) {
     return this.javaOrderClient.placeOrder({

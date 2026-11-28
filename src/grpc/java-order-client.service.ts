@@ -74,6 +74,10 @@ export class JavaOrderClientService implements OnModuleInit {
     return firstValueFrom(this.orderService.getPriceCalendar({ originCode, destinationCode, month }));
   }
 
+  getSeatMap(ticketItemId: number) {
+    return firstValueFrom(this.orderService.getSeatMap({ ticketItemId }));
+  }
+
   private adminMetadata(): Metadata {
     const metadata = new Metadata();
     metadata.set('x-admin-token', this.configService.get<string>('VETAUTET_ADMIN_TOKEN', ''));

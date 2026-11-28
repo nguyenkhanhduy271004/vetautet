@@ -177,6 +177,19 @@ export interface PriceCalendarResponseWire {
   entries: PriceCalendarEntryWire[];
 }
 
+export interface GetSeatMapRequestWire {
+  ticketItemId: number;
+}
+
+export interface SeatInfoWire {
+  seatNumber: string;
+  available: boolean;
+}
+
+export interface SeatMapResponseWire {
+  seats: SeatInfoWire[];
+}
+
 type Metadata = import('@grpc/grpc-js').Metadata;
 type Observable<T> = import('rxjs').Observable<T>;
 
@@ -193,4 +206,5 @@ export interface OrderServiceClient {
   listStations(data: Record<string, never>, metadata?: Metadata): Observable<ListStationsResponseWire>;
   searchTrips(data: SearchTripsRequestWire, metadata?: Metadata): Observable<SearchTripsResponseWire>;
   getPriceCalendar(data: PriceCalendarRequestWire, metadata?: Metadata): Observable<PriceCalendarResponseWire>;
+  getSeatMap(data: GetSeatMapRequestWire, metadata?: Metadata): Observable<SeatMapResponseWire>;
 }
