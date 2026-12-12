@@ -26,7 +26,7 @@ interface AuthContextValue {
   role: UserRole | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (username: string, password: string) => Promise<void>;
+  login: (username: string, password: string) => Promise<UserRole | null>;
   register: (username: string, password: string, email?: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
@@ -75,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         { skipAuth: true },
       );
       applyAuthResponse(data);
+      return decodeJwt(data.accessToken)?.role ?? null;
     },
     [applyAuthResponse],
   );

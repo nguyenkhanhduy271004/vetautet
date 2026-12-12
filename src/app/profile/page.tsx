@@ -2,15 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import {
-  Camera,
-  Save,
-  ShieldCheck,
-  TicketCheck,
-  TrainFront,
-  UploadCloud,
-  UserCircle2,
-} from "lucide-react";
+import { Camera, Save, ShieldCheck, TicketCheck, TrainFront, UploadCloud } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { apiPatch, apiPostForm, getErrorMessage, resolveApiUrl } from "@/lib/api-client";
 import type { User } from "@/types/api";
@@ -86,7 +78,7 @@ export default function ProfilePage() {
     await uploadAvatar(file);
   };
 
-  if (isLoading) return <Spinner label="Đang tải thông tin tài khoản..." />;
+  if (isLoading) return <Spinner label="Đang tải thông tin tài khoản…" />;
   if (!user) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
@@ -100,7 +92,7 @@ export default function ProfilePage() {
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-foreground">Tài khoản của tôi</h1>
+        <h1 className="text-2xl font-semibold text-foreground">Tài khoản của tôi</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Quản lý ảnh đại diện, email liên hệ và trạng thái tài khoản đặt vé.
         </p>
@@ -110,7 +102,7 @@ export default function ProfilePage() {
         {/* Left column: Avatar & quick shortcuts */}
         <div className="flex flex-col gap-5 lg:col-span-5">
           <Card>
-            <CardHeader className="bg-surface-muted/70">
+            <CardHeader>
               <CardTitle>Ảnh đại diện</CardTitle>
             </CardHeader>
             <CardContent className="p-5">
@@ -127,7 +119,7 @@ export default function ProfilePage() {
                 disabled={uploading}
                 className={`mt-2 flex w-full cursor-pointer items-center gap-4 rounded-xl border-2 border-dashed px-4 py-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                   dragOver
-                    ? "border-primary bg-primary-light"
+                    ? "border-foreground/50 bg-surface-muted"
                     : "border-border-strong hover:border-primary hover:bg-surface-hover"
                 }`}
               >
@@ -140,18 +132,18 @@ export default function ProfilePage() {
                       className="h-20 w-20 rounded-full object-cover ring-2 ring-border"
                     />
                   ) : (
-                    <span className="flex h-20 w-20 items-center justify-center rounded-full bg-navy text-xl font-bold text-white ring-2 ring-border">
+                    <span className="flex h-20 w-20 items-center justify-center rounded-full bg-surface-hover text-xl font-medium text-foreground">
                       {user.username.slice(0, 1).toUpperCase()}
                     </span>
                   )}
-                  <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-accent text-white shadow-sm">
+                  <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-surface text-muted-foreground">
                     <Camera className="h-3.5 w-3.5" />
                   </span>
                 </span>
                 <span>
                   <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                    <UploadCloud className="h-4 w-4 text-primary" />
-                    {uploading ? "Đang tải lên..." : "Nhấn hoặc kéo ảnh vào đây"}
+                    <UploadCloud className="h-4 w-4 text-muted-foreground" />
+                    {uploading ? "Đang tải lên…" : "Nhấn hoặc kéo ảnh vào đây"}
                   </span>
                   <span className="mt-1 block text-xs text-muted-foreground">
                     Hỗ trợ định dạng PNG hoặc JPG.
@@ -171,7 +163,7 @@ export default function ProfilePage() {
 
           <Card>
             <CardContent className="flex flex-col gap-2.5 p-5">
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <p className="text-xs font-semibold text-muted-foreground">
                 Lối tắt nhanh
               </p>
               <Link
@@ -179,7 +171,7 @@ export default function ProfilePage() {
                 className="flex items-center justify-between rounded-lg border border-border bg-surface-muted px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-primary hover:text-primary"
               >
                 <span className="flex items-center gap-2">
-                  <TicketCheck className="h-4 w-4 text-primary" />
+                  <TicketCheck className="h-4 w-4 text-muted-foreground" />
                   Đơn đặt vé của tôi
                 </span>
               </Link>
@@ -188,7 +180,7 @@ export default function ProfilePage() {
                 className="flex items-center justify-between rounded-lg border border-border bg-surface-muted px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-primary hover:text-primary"
               >
                 <span className="flex items-center gap-2">
-                  <TrainFront className="h-4 w-4 text-accent" />
+                  <TrainFront className="h-4 w-4 text-muted-foreground" />
                   Tìm chuyến tàu mới
                 </span>
               </Link>
@@ -200,9 +192,7 @@ export default function ProfilePage() {
         <div className="flex flex-col gap-5 lg:col-span-7">
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <UserCircle2 className="h-4 w-4 text-primary" />
-                Thông tin tài khoản
+              <CardTitle>Thông tin tài khoản
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -248,7 +238,7 @@ export default function ProfilePage() {
                 </div>
                 <Button type="submit" variant="primary" loading={savingEmail} className="w-fit">
                   <Save className="h-4 w-4" />
-                  {savingEmail ? "Đang lưu..." : "Lưu thay đổi"}
+                  {savingEmail ? "Đang lưu…" : "Lưu thay đổi"}
                 </Button>
               </CardContent>
             </form>

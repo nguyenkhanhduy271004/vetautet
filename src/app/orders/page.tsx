@@ -62,14 +62,14 @@ export default function OrdersPage() {
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Đơn đặt vé của tôi</h1>
+          <h1 className="text-2xl font-semibold text-foreground">Đơn đặt vé của tôi</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Theo dõi trạng thái thanh toán, giữ chỗ và lịch sử đặt vé trong 3 tháng gần đây.
           </p>
         </div>
         <Link
           href="/"
-          className="inline-flex h-10 shrink-0 items-center gap-1.5 self-start rounded-lg bg-accent px-4 text-sm font-bold text-white shadow-sm hover:bg-accent-hover sm:self-auto"
+          className="inline-flex h-10 shrink-0 items-center gap-1.5 self-start rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover sm:self-auto"
         >
           <TrainFront className="h-4 w-4" />
           Đặt vé chuyến mới
@@ -91,9 +91,9 @@ export default function OrdersPage() {
             type="button"
             onClick={() => setActiveTab(tab.key)}
             className={cn(
-              "cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+              "cursor-pointer rounded-lg px-3 h-9 text-sm font-medium transition-colors",
               activeTab === tab.key
-                ? "bg-primary text-primary-foreground"
+                ? "bg-surface-hover text-foreground"
                 : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
             )}
           >
@@ -141,15 +141,15 @@ export default function OrdersPage() {
             <Link
               key={order.orderNumber}
               href={`/checkout/${order.orderNumber}`}
-              className="group flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[var(--shadow-card-hover)] sm:flex-row sm:items-center sm:justify-between"
+              className="group flex flex-col gap-4 rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] transition-colors duration-200 hover:border-border-strong sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex items-start gap-3.5">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-light text-primary">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-hover text-muted-foreground">
                   <Receipt className="h-5 w-5" />
                 </span>
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-base font-bold text-foreground group-hover:text-primary">
+                    <span className="font-mono text-base font-semibold text-foreground">
                       {order.orderNumber}
                     </span>
                     <Badge variant={statusBadgeVariant(order.status)}>{order.status}</Badge>
@@ -177,16 +177,16 @@ export default function OrdersPage() {
               <div className="flex items-center justify-between gap-4 border-t border-border pt-3 sm:border-t-0 sm:pt-0">
                 <div className="sm:text-right">
                   <p className="text-xs text-muted-foreground">Tổng tiền</p>
-                  <p className="font-mono text-lg font-bold tabular-nums text-accent-hover">
+                  <p className="text-lg font-medium tabular-nums text-foreground">
                     {formatVnd(order.totalAmount)}
                   </p>
                 </div>
                 <span
                   className={cn(
-                    "inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-bold transition-colors",
+                    "inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors",
                     isCreated
                       ? "bg-accent text-white group-hover:bg-accent-hover"
-                      : "border border-border-strong bg-surface-muted text-foreground group-hover:border-primary group-hover:text-primary",
+                      : "border border-border-strong bg-surface-muted text-foreground group-hover:border-primary",
                   )}
                 >
                   {isCreated ? "Thanh toán" : "Chi tiết"}

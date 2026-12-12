@@ -33,13 +33,12 @@ export function TripResultCard({
   // TODO(backend): TripSearchResult currently lacks train operator logo, carriage amenities
   // (AC, Wi-Fi, power outlets, dining car), and intermediate station stops.
   return (
-    <Card className="overflow-hidden transition-all duration-200 hover:border-primary/40 hover:shadow-[var(--shadow-card-hover)]">
+    <Card className="overflow-hidden transition-colors duration-200 hover:border-border-strong">
       <div className="flex flex-col lg:flex-row">
         <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-navy px-2.5 py-1 font-mono text-xs font-bold tracking-wide text-white">
-                <TrainFront className="h-3.5 w-3.5 text-accent" />
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-border-strong px-2 py-0.5 font-mono text-xs font-medium text-foreground">
                 {trip.trainName}
               </span>
               {hasFlashDeal && (
@@ -61,7 +60,7 @@ export function TripResultCard({
           <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-lg bg-surface-muted px-3.5 py-3 border border-border/70">
             <div>
               <div className="flex items-baseline gap-2">
-                <span className="font-mono text-xl font-bold tabular-nums text-foreground">
+                <span className="font-mono text-xl font-semibold tabular-nums text-foreground">
                   {formatTime(trip.departureTime)}
                 </span>
                 <span className="text-xs font-medium text-muted-foreground">{depDay}</span>
@@ -78,22 +77,22 @@ export function TripResultCard({
               <div className="my-1.5 flex w-20 items-center sm:w-28">
                 <span className="h-2 w-2 rounded-full border-2 border-primary bg-surface" />
                 <span className="h-0.5 flex-1 bg-border-strong" />
-                <TrainFront className="mx-1 h-3.5 w-3.5 text-primary" />
+                <TrainFront className="mx-1 h-3.5 w-3.5 text-muted-foreground" />
                 <span className="h-0.5 flex-1 bg-border-strong" />
                 <span className="h-2 w-2 rounded-full bg-accent" />
               </div>
-              <span className="text-[11px] text-muted-foreground">Chạy thẳng</span>
+              <span className="text-xs text-muted-foreground">Chạy thẳng</span>
             </div>
 
             <div className="text-right">
               <div className="flex items-baseline justify-end gap-1.5">
-                <span className="font-mono text-xl font-bold tabular-nums text-foreground">
+                <span className="font-mono text-xl font-semibold tabular-nums text-foreground">
                   {formatTime(trip.arrivalTime)}
                 </span>
                 <span className="text-xs font-medium text-muted-foreground">
                   {arrDay}
                   {overnight && (
-                    <span className="ml-1 rounded bg-warning-light px-1 py-0.5 text-[10px] font-bold text-warning">
+                    <span className="ml-1 text-xs text-muted-foreground">
                       +1 ngày
                     </span>
                   )}
@@ -125,17 +124,17 @@ export function TripResultCard({
                       "flex flex-col rounded-lg border px-3 py-1.5 text-xs transition-colors",
                       soldOut
                         ? "pointer-events-none border-border bg-surface-muted opacity-50"
-                        : "border-border bg-surface hover:border-primary hover:bg-primary-light/50",
+                        : "border-border bg-surface hover:border-border-strong hover:bg-surface-hover",
                     )}
                   >
                     <span className="font-semibold text-foreground">{sc.seatClass}</span>
                     <div className="mt-0.5 flex items-center gap-2">
-                      <span className="font-mono font-bold tabular-nums text-accent-hover">
+                      <span className="font-medium tabular-nums text-foreground">
                         {formatVnd(price)}
                       </span>
                       <span
                         className={cn(
-                          "text-[11px]",
+                          "text-xs",
                           soldOut
                             ? "text-danger"
                             : sc.stockAvailable <= 5
@@ -157,14 +156,14 @@ export function TripResultCard({
         <div className="flex flex-row items-center justify-between gap-4 border-t border-border bg-surface-muted/70 px-4 py-4 lg:w-52 lg:flex-col lg:items-end lg:justify-center lg:border-l lg:border-t-0 lg:px-5">
           <div className="lg:text-right">
             <p className="text-xs font-medium text-muted-foreground">Giá vé chỉ từ</p>
-            <p className="mt-0.5 font-mono text-2xl font-bold tabular-nums text-accent-hover">
+            <p className="mt-0.5 text-2xl font-medium tabular-nums text-foreground">
               {formatVnd(trip.lowestPrice)}
             </p>
-            <p className="mt-0.5 text-[11px] text-muted-foreground">/ hành khách</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">/ hành khách</p>
           </div>
           <Link
             href={`/trips/${trip.tripId}?${baseParams.toString()}`}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-accent px-5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-accent-hover lg:w-full"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-accent px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover lg:w-full"
           >
             Chọn chuyến
             <ArrowRight className="h-4 w-4" />

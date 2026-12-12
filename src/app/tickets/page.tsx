@@ -53,23 +53,19 @@ export default function TicketsPage() {
   return (
     <div className="flex flex-col">
       {/* Flash Sale Hero Header */}
-      <section className="border-b border-border bg-gradient-to-r from-navy-dark via-navy to-[#00559b] py-8 text-white">
+      <section className="border-b border-border bg-surface py-8">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-bold text-white">
-              <Zap className="h-3.5 w-3.5" />
-              Săn vé giá tốt
-            </span>
-            <h1 className="mt-2.5 text-2xl font-bold tracking-tight sm:text-3xl">
-              Vé tàu lẻ &amp; Đợt mở bán Flash Sale
+            <h1 className="text-2xl font-semibold sm:text-3xl">
+              Vé lẻ và đợt mở bán Flash Sale
             </h1>
-            <p className="mt-1 text-sm text-white/80">
-              Chọn trực tiếp vé tàu đang mở bán theo từng hạng chỗ hoặc đợt ưu đãi đặc biệt.
+            <p className="mt-1 text-sm text-muted-foreground">
+              Chọn vé đang mở bán theo từng hạng chỗ hoặc đợt ưu đãi
             </p>
           </div>
           <Link
             href="/"
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 self-start rounded-lg border border-white/25 bg-white/10 px-4 text-sm font-semibold text-white transition-colors hover:bg-white/20 sm:self-center"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 self-start rounded-lg border border-border-strong px-4 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover sm:self-center"
           >
             Tìm theo ga đi / ga đến
             <ArrowRight className="h-4 w-4" />
@@ -93,10 +89,10 @@ export default function TicketsPage() {
                 type="button"
                 onClick={() => setFilterTab(tab.key)}
                 className={cn(
-                  "cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
+                  "cursor-pointer rounded-lg px-3 h-9 text-sm font-medium transition-colors",
                   filterTab === tab.key
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-surface-muted text-muted-foreground hover:bg-surface-hover hover:text-foreground",
+                    ? "bg-surface-hover text-foreground"
+                    : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
                 )}
               >
                 {tab.label}
@@ -109,7 +105,7 @@ export default function TicketsPage() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm tên vé hoặc mô tả..."
+              placeholder="Tìm tên vé hoặc mô tả…"
               className="pl-9"
             />
           </div>
@@ -144,10 +140,10 @@ export default function TicketsPage() {
               <Link
                 key={ticket.id}
                 href={`/tickets/${ticket.id}`}
-                className="group flex flex-col rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-[var(--shadow-card-hover)]"
+                className="group flex flex-col rounded-xl border border-border bg-surface p-5 shadow-[var(--shadow-card)] transition-colors duration-200 hover:border-border-strong"
               >
                 <div className="mb-2.5 flex items-start justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-md bg-primary-light px-2.5 py-1 text-xs font-bold text-primary">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
                     <Ticket className="h-3.5 w-3.5" />
                     Mã #{ticket.id}
                   </span>
@@ -159,7 +155,7 @@ export default function TicketsPage() {
                   </div>
                 </div>
 
-                <h2 className="text-base font-bold text-foreground group-hover:text-primary">
+                <h2 className="text-base font-semibold text-foreground">
                   {ticket.name}
                 </h2>
                 <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
@@ -183,8 +179,8 @@ export default function TicketsPage() {
                   <div className="h-2 w-full overflow-hidden rounded-full bg-surface-hover">
                     <div
                       className={cn(
-                        "h-full rounded-full transition-all",
-                        soldOut ? "bg-muted-foreground/40" : isFlash ? "bg-accent" : "bg-primary",
+                        "h-full rounded-full transition-colors",
+                        soldOut ? "bg-muted-foreground/40" : isFlash ? "bg-foreground/70" : "bg-foreground/40",
                       )}
                       style={{ width: `${stockRatio * 100}%` }}
                     />
@@ -195,15 +191,15 @@ export default function TicketsPage() {
                       <Tag className="mb-1 h-4 w-4 text-muted-foreground" />
                       {isFlash ? (
                         <div className="flex flex-col">
-                          <span className="text-xs text-muted-foreground line-through">
+                          <span className="text-xs text-muted-foreground line-through tabular-nums">
                             {formatVnd(ticket.priceOriginal)}
                           </span>
-                          <span className="font-mono text-xl font-bold tabular-nums text-danger">
+                          <span className="text-xl font-medium tabular-nums text-foreground">
                             {formatVnd(ticket.priceFlash)}
                           </span>
                         </div>
                       ) : (
-                        <span className="font-mono text-xl font-bold tabular-nums text-accent-hover">
+                        <span className="text-xl font-medium tabular-nums text-foreground">
                           {formatVnd(ticket.priceOriginal)}
                         </span>
                       )}
@@ -211,7 +207,7 @@ export default function TicketsPage() {
 
                     <span
                       className={cn(
-                        "inline-flex items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors",
+                        "inline-flex items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors",
                         soldOut
                           ? "bg-surface-muted text-muted-foreground"
                           : "bg-accent text-white group-hover:bg-accent-hover",
@@ -224,7 +220,7 @@ export default function TicketsPage() {
                 </div>
 
                 {(ticket.saleStartTime || ticket.saleEndTime) && (
-                  <p className="mt-3 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Clock className="h-3.5 w-3.5 shrink-0" />
                     {formatDate(ticket.saleStartTime)} &rarr; {formatDate(ticket.saleEndTime)}
                   </p>

@@ -4,18 +4,19 @@ import "./globals.css";
 import { AuthProvider } from "@/context/auth-context";
 import { NavBar } from "@/components/NavBar";
 import { SiteFooter } from "@/components/SiteFooter";
+import { RoleGate } from "@/components/RoleGate";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
 const beVietnamPro = Be_Vietnam_Pro({
   variable: "--font-be-vietnam",
   subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600"],
 });
 
 const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="vi"
+      suppressHydrationWarning
       className={`${beVietnamPro.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <head>
@@ -36,9 +38,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="flex min-h-full flex-col bg-background text-foreground">
         <AuthProvider>
-          <NavBar />
-          <main className="flex-1">{children}</main>
-          <SiteFooter />
+          <RoleGate>
+            <NavBar />
+            <main className="flex-1">{children}</main>
+            <SiteFooter />
+          </RoleGate>
         </AuthProvider>
       </body>
     </html>

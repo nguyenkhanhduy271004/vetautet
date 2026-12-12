@@ -1,16 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f4f6f9;
+  --background: #f5f6f8;
   --surface: #ffffff;
-  --surface-hover: #f0f4f8;
-  --surface-muted: #f8fafc;
-  --foreground: #0f172a;
-  --muted-foreground: #5b677d;
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
+  --surface-hover: #eef0f3;
+  --surface-muted: #f9fafb;
+  --foreground: #14181f;
+  --muted-foreground: #5c6573;
+  --border: rgba(20, 24, 31, 0.09);
+  --border-strong: rgba(20, 24, 31, 0.18);
 
-  /* ivivu-inspired trustworthy Vietnamese OTA palette */
+  /* Navy = brand / chrome. Accent = deep vermilion, reserved for the primary action and prices. */
   --color-navy: #003c71;
   --color-navy-dark: #00294d;
   --color-primary: #003c71;
@@ -18,10 +18,10 @@
   --color-primary-foreground: #ffffff;
   --color-primary-light: #e6f0fa;
 
-  --color-accent: #f79321;
-  --color-accent-hover: #e07b0c;
+  --color-accent: #c2410c;
+  --color-accent-hover: #9a3412;
   --color-accent-foreground: #ffffff;
-  --color-accent-light: #fff3e3;
+  --color-accent-light: #fbeee6;
 
   --color-teal: #008489;
   --color-teal-light: #e6f6f6;
@@ -43,9 +43,9 @@
   --color-info-foreground: #ffffff;
   --color-info-light: #e0f2fe;
 
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05), 0 2px 8px rgba(0, 60, 113, 0.04);
-  --shadow-card-hover: 0 8px 24px -4px rgba(0, 60, 113, 0.12), 0 2px 6px -1px rgba(15, 23, 42, 0.06);
-  --shadow-search: 0 12px 32px -4px rgba(0, 41, 77, 0.18), 0 4px 12px -2px rgba(15, 23, 42, 0.08);
+  --shadow-card: 0 1px 2px rgba(20, 24, 31, 0.04);
+  --shadow-card-hover: 0 2px 8px rgba(20, 24, 31, 0.06);
+  --shadow-search: 0 1px 2px rgba(20, 24, 31, 0.04), 0 8px 24px -8px rgba(20, 24, 31, 0.12);
 }
 
 @theme inline {
@@ -99,21 +99,21 @@
 }
 
 :root[data-theme="dark"] {
-  --background: #0b1120;
-  --surface: #131c31;
-  --surface-hover: #1b2742;
-  --surface-muted: #0f172a;
-  --foreground: #f1f5f9;
-  --muted-foreground: #94a3b8;
-  --border: #23304c;
-  --border-strong: #334155;
+  --background: #111316;
+  --surface: #181b1f;
+  --surface-hover: #21252a;
+  --surface-muted: #14171a;
+  --foreground: #eceef1;
+  --muted-foreground: #969ca6;
+  --border: rgba(236, 238, 241, 0.08);
+  --border-strong: rgba(236, 238, 241, 0.16);
 
-  --color-navy: #0c1f3d;
-  --color-navy-dark: #071429;
-  --color-primary: #38bdf8;
-  --color-primary-hover: #7dd3fc;
-  --color-primary-foreground: #081221;
-  --color-primary-light: #132c4e;
+  --color-navy: #16202e;
+  --color-navy-dark: #0f1722;
+  --color-primary: #8db8e8;
+  --color-primary-hover: #b3d0f0;
+  --color-primary-foreground: #0d1622;
+  --color-primary-light: #1b2838;
 
   --color-accent: #fb923c;
   --color-accent-hover: #fdba74;

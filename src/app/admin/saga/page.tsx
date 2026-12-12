@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Boxes, GitBranch, Layers, Search } from "lucide-react";
+import { GitBranch } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { apiGet, apiPost, getErrorMessage } from "@/lib/api-client";
 import type { SagaLookupResponse, SagaStockResponse, SimpleMessageResponse } from "@/types/api";
@@ -75,7 +75,7 @@ export default function AdminSagaPage() {
     }
   };
 
-  if (authLoading) return <Spinner label="Đang tải quyền quản trị..." />;
+  if (authLoading) return <Spinner label="Đang tải quyền quản trị…" />;
   if (role !== "ADMIN") {
     return (
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
@@ -94,10 +94,8 @@ export default function AdminSagaPage() {
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>
-          <CardHeader className="bg-surface-muted/70">
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <Search className="h-4 w-4 text-primary" />
-              Tra cứu Saga theo mã đơn hàng
+          <CardHeader>
+            <CardTitle className="text-sm">Tra cứu Saga theo mã đơn hàng
             </CardTitle>
           </CardHeader>
           <form onSubmit={lookupSaga}>
@@ -112,7 +110,7 @@ export default function AdminSagaPage() {
                   className="flex-1 font-mono"
                 />
                 <Button type="submit" loading={sagaLoading}>
-                  {sagaLoading ? "Đang tra cứu..." : "Tra cứu"}
+                  {sagaLoading ? "Đang tra cứu…" : "Tra cứu"}
                 </Button>
               </div>
               {sagaResult && (
@@ -148,10 +146,8 @@ export default function AdminSagaPage() {
         </Card>
 
         <Card>
-          <CardHeader className="bg-surface-muted/70">
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <Boxes className="h-4 w-4 text-primary" />
-              Kiểm tra tồn kho Redis theo Ticket Item ID
+          <CardHeader>
+            <CardTitle className="text-sm">Kiểm tra tồn kho Redis theo Ticket Item ID
             </CardTitle>
           </CardHeader>
           <form onSubmit={lookupStock}>
@@ -166,7 +162,7 @@ export default function AdminSagaPage() {
                   className="flex-1 font-mono"
                 />
                 <Button type="submit" loading={stockLoading}>
-                  {stockLoading ? "Đang kiểm tra..." : "Kiểm tra"}
+                  {stockLoading ? "Đang kiểm tra…" : "Kiểm tra"}
                 </Button>
               </div>
               {stockResult && (
@@ -194,10 +190,8 @@ export default function AdminSagaPage() {
         </Card>
 
         <Card className="lg:col-span-2">
-          <CardHeader className="bg-surface-muted/70">
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <Layers className="h-4 w-4 text-primary" />
-              Đảm bảo Kafka partitions
+          <CardHeader>
+            <CardTitle className="text-sm">Đảm bảo Kafka partitions
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 p-5">
@@ -208,7 +202,7 @@ export default function AdminSagaPage() {
                 Kiểm tra và khởi tạo đầy đủ Kafka topic partitions phục vụ luồng đặt vé Saga.
               </p>
               <Button onClick={ensurePartitions} loading={ensureLoading} variant="primary">
-                {ensureLoading ? "Đang thực thi..." : "Ensure partitions"}
+                {ensureLoading ? "Đang thực thi…" : "Ensure partitions"}
               </Button>
             </div>
           </CardContent>

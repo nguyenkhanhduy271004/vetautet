@@ -3,20 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  Moon,
-  Search,
-  SlidersHorizontal,
-  Sun,
-  Sunrise,
-  Sunset,
-  TrainFront,
-  Wallet,
-  X,
-} from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Moon, Search, SlidersHorizontal, Sun, Sunrise, Sunset, TrainFront, X } from "lucide-react";
 import { apiGet, getErrorMessage } from "@/lib/api-client";
 import type {
   PriceCalendarEntry,
@@ -290,7 +277,7 @@ function TripsPageInner() {
           action={
             <Link
               href="/"
-              className="mt-2 inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-5 text-sm font-bold text-white hover:bg-accent-hover"
+              className="mt-2 inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-5 text-sm font-medium text-white hover:bg-accent-hover"
             >
               Quay lại trang tìm kiếm
             </Link>
@@ -303,9 +290,9 @@ function TripsPageInner() {
   return (
     <div className="flex flex-col">
       {/* Top Navy Search Header Strip */}
-      <section className="border-b border-border bg-navy py-5 text-white">
+      <section className="border-b border-border bg-surface py-4">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="rounded-xl bg-surface p-4 text-foreground shadow-md">
+          <div>
             <TripSearchForm
               stations={stations}
               origin={originDraft}
@@ -330,9 +317,7 @@ function TripsPageInner() {
         {calendar && calendar.length > 0 && (
           <div className="rounded-xl border border-border bg-surface p-4 shadow-[var(--shadow-card)]">
             <div className="mb-2.5 flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-primary">
-                <Wallet className="h-4 w-4 text-accent" />
-                Lịch giá vé thấp nhất theo ngày
+              <h2 className="flex items-center gap-1.5 text-xs font-semibold text-primary">Lịch giá vé thấp nhất theo ngày
               </h2>
               <span className="text-xs text-muted-foreground">
                 Chọn ngày khác để đổi lịch tìm kiếm
@@ -353,33 +338,33 @@ function TripsPageInner() {
                     disabled={noTrips}
                     onClick={() => setSearchDate(entry.date)}
                     className={cn(
-                      "flex min-w-[92px] shrink-0 cursor-pointer flex-col items-center gap-0.5 rounded-lg border px-3 py-2 text-xs transition-all",
+                      "flex min-w-[92px] shrink-0 cursor-pointer flex-col items-center gap-0.5 rounded-lg border px-3 py-2 text-xs transition-colors",
                       isSelected
-                        ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                        ? "border-foreground bg-foreground text-background"
                         : isCheapest
-                          ? "border-success/40 bg-success-light/60 text-foreground hover:border-success"
-                          : "border-border bg-surface-muted text-foreground hover:border-primary/40 hover:bg-surface-hover",
+                          ? "border-border bg-surface text-foreground hover:border-border-strong hover:bg-surface-hover"
+                          : "border-border bg-surface-muted text-foreground hover:border-border-strong hover:bg-surface-hover",
                       noTrips && "cursor-not-allowed opacity-40",
                     )}
                   >
                     <span
                       className={cn(
-                        "text-[11px]",
-                        isSelected ? "text-primary-foreground/80" : "text-muted-foreground",
+                        "text-xs",
+                        isSelected ? "text-background/70" : "text-muted-foreground",
                       )}
                     >
                       {formatWeekdayShort(entry.date)} · {formatDayMonth(entry.date)}
                     </span>
                     <span
                       className={cn(
-                        "font-mono text-xs font-bold tabular-nums",
+                        "text-sm font-medium tabular-nums",
                         isSelected
-                          ? "text-white"
+                          ? "text-background"
                           : isCheapest
                             ? "text-success"
                             : noTrips
                               ? "text-muted-foreground"
-                              : "text-accent-hover",
+                              : "text-foreground",
                       )}
                     >
                       {noTrips ? "Hết vé" : formatVnd(entry.lowestPrice)}
@@ -400,10 +385,10 @@ function TripsPageInner() {
               className="flex cursor-pointer items-center justify-between rounded-xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-foreground shadow-[var(--shadow-card)] lg:hidden"
             >
               <span className="flex items-center gap-2">
-                <SlidersHorizontal className="h-4 w-4 text-primary" />
+                <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
                 Bộ lọc tìm kiếm
                 {activeFilterCount > 0 && (
-                  <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-white">
+                  <span className="rounded-md bg-surface-hover px-2 py-0.5 text-xs font-medium text-foreground">
                     {activeFilterCount}
                   </span>
                 )}
@@ -417,9 +402,7 @@ function TripsPageInner() {
               <Card className="lg:sticky lg:top-24">
                 <CardContent className="flex flex-col gap-5 p-5">
                   <div className="flex items-center justify-between border-b border-border pb-3">
-                    <h3 className="flex items-center gap-1.5 text-sm font-bold text-foreground">
-                      <SlidersHorizontal className="h-4 w-4 text-primary" />
-                      Bộ lọc chuyến tàu
+                    <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">Bộ lọc chuyến tàu
                     </h3>
                     {hasActiveFilters && (
                       <button
@@ -463,15 +446,15 @@ function TripsPageInner() {
                               applyFilter({ timeOfDay: active ? "" : opt.value })
                             }
                             className={cn(
-                              "flex cursor-pointer flex-col items-center gap-1 rounded-lg border px-2 py-2.5 text-xs transition-all",
+                              "flex cursor-pointer flex-col items-center gap-1 rounded-lg border px-2 py-2.5 text-xs transition-colors",
                               active
-                                ? "border-primary bg-primary-light text-primary ring-1 ring-primary/30"
+                                ? "border-foreground/50 bg-surface-hover text-foreground"
                                 : "border-border bg-surface-muted text-muted-foreground hover:border-border-strong hover:text-foreground",
                             )}
                           >
                             <Icon className={cn("h-4 w-4", active && "text-accent-hover")} />
                             <span className="font-semibold">{opt.label}</span>
-                            <span className="text-[10px] opacity-80">{opt.hint}</span>
+                            <span className="text-xs opacity-80">{opt.hint}</span>
                           </button>
                         );
                       })}
@@ -501,9 +484,9 @@ function TripsPageInner() {
                               })
                             }
                             className={cn(
-                              "cursor-pointer rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                              "cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
                               isPresetActive
-                                ? "border-primary bg-primary-light text-primary"
+                                ? "border-foreground/50 bg-surface-hover text-foreground"
                                 : "border-border bg-surface-muted text-muted-foreground hover:text-foreground",
                             )}
                           >
@@ -544,9 +527,9 @@ function TripsPageInner() {
           <section className="flex flex-col gap-4">
             <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h1 className="flex flex-wrap items-center gap-2 text-lg font-bold text-foreground">
+                <h1 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">
                   <span>{originLabel}</span>
-                  <ArrowRight className="h-4 w-4 text-accent" />
+                  <ArrowRight className="h-4 w-4 text-muted-foreground" />
                   <span>{destinationLabel}</span>
                 </h1>
                 <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
@@ -574,10 +557,10 @@ function TripsPageInner() {
                       type="button"
                       onClick={() => applyFilter({ sort: opt.value })}
                       className={cn(
-                        "cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors",
+                        "cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors",
                         active
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-surface-muted text-muted-foreground hover:bg-surface-hover hover:text-foreground",
+                          ? "bg-surface-hover text-foreground"
+                          : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
                       )}
                     >
                       {opt.label}

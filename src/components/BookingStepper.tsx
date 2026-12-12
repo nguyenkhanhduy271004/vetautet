@@ -3,7 +3,7 @@ import { cn } from "@/components/ui/cn";
 
 export const BOOKING_STEPS = [
   { step: 1, label: "Tìm chuyến" },
-  { step: 2, label: "Chọn chỗ & Hành khách" },
+  { step: 2, label: "Chọn chỗ và hành khách" },
   { step: 3, label: "Thanh toán" },
   { step: 4, label: "Xác nhận vé" },
 ] as const;
@@ -17,7 +17,7 @@ export function BookingStepper({
 }) {
   return (
     <nav aria-label="Tiến trình đặt vé" className="w-full">
-      <ol className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-4 py-3 shadow-[var(--shadow-card)] sm:px-6">
+      <ol className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-4 py-3 sm:px-6">
         {BOOKING_STEPS.map((item, idx) => {
           const isCompleted = item.step < currentStep || (currentStep === 4 && item.step === 4 && !failed);
           const isCurrent = item.step === currentStep && !isCompleted;
@@ -29,14 +29,14 @@ export function BookingStepper({
               <div className="flex items-center gap-2">
                 <span
                   className={cn(
-                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors",
+                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs transition-colors",
                     isFailed
                       ? "bg-danger text-danger-foreground"
                       : isCompleted
-                        ? "bg-success text-success-foreground"
+                        ? "bg-surface-hover text-foreground"
                         : isCurrent
-                          ? "bg-accent text-white ring-4 ring-accent/20"
-                          : "bg-surface-hover text-muted-foreground border border-border-strong",
+                          ? "bg-foreground text-background"
+                          : "border border-border-strong text-muted-foreground",
                   )}
                 >
                   {isFailed ? (
@@ -49,7 +49,7 @@ export function BookingStepper({
                 </span>
                 <span
                   className={cn(
-                    "hidden text-xs font-semibold sm:inline",
+                    "hidden text-sm font-medium sm:inline",
                     isFailed
                       ? "text-danger"
                       : isCurrent || isCompleted
@@ -63,8 +63,8 @@ export function BookingStepper({
               {!isLast && (
                 <div
                   className={cn(
-                    "mx-2 h-0.5 flex-1 rounded-full sm:mx-3",
-                    item.step < currentStep ? "bg-success" : "bg-border",
+                    "mx-2 h-px flex-1 sm:mx-4",
+                    item.step < currentStep ? "bg-foreground/40" : "bg-border",
                   )}
                 />
               )}

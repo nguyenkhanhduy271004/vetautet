@@ -11,12 +11,12 @@ export type BadgeVariant =
   | "neutral";
 
 const variants: Record<BadgeVariant, string> = {
-  primary: "bg-primary-light text-primary",
+  primary: "bg-surface-hover text-foreground",
   accent: "bg-accent-light text-accent-hover",
   success: "bg-success-light text-success",
   warning: "bg-warning-light text-warning",
   danger: "bg-danger-light text-danger",
-  info: "bg-info-light text-info",
+  info: "bg-surface-hover text-muted-foreground",
   neutral: "bg-surface-hover text-muted-foreground",
 };
 
@@ -28,7 +28,7 @@ export function Badge({ variant = "neutral", className, ...props }: BadgeProps) 
   return (
     <span
       className={cn(
-        "inline-flex w-fit shrink-0 items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-semibold",
+        "inline-flex w-fit shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium",
         variants[variant],
         className,
       )}

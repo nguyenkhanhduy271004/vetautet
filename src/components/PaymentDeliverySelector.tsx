@@ -81,16 +81,16 @@ export function PaymentMethodSelector({
             type="button"
             onClick={() => onChange(opt.value)}
             className={cn(
-              "flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition-all",
+              "flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition-colors",
               selected
-                ? "border-primary bg-primary-light/70 ring-2 ring-primary/20"
+                ? "border-foreground/50 bg-surface-muted"
                 : "border-border bg-surface hover:border-border-strong hover:bg-surface-hover",
             )}
           >
             <span
               className={cn(
                 "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
-                selected ? "bg-primary text-primary-foreground" : "bg-surface-muted text-muted-foreground",
+                selected ? "bg-surface-hover text-foreground" : "bg-surface-muted text-muted-foreground",
               )}
             >
               <Icon className="h-4 w-4" />
@@ -98,7 +98,7 @@ export function PaymentMethodSelector({
             <span className="min-w-0 flex-1">
               <span className="flex items-center justify-between gap-1 text-sm font-semibold text-foreground">
                 {opt.label}
-                {selected && <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />}
+                {selected && <CheckCircle2 className="h-4 w-4 shrink-0 text-muted-foreground" />}
               </span>
               <span className="mt-0.5 block text-xs text-muted-foreground">{opt.description}</span>
             </span>
@@ -127,16 +127,16 @@ export function DeliveryMethodSelector({
             type="button"
             onClick={() => onChange(opt.value)}
             className={cn(
-              "flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition-all",
+              "flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition-colors",
               selected
-                ? "border-primary bg-primary-light/70 ring-2 ring-primary/20"
+                ? "border-foreground/50 bg-surface-muted"
                 : "border-border bg-surface hover:border-border-strong hover:bg-surface-hover",
             )}
           >
             <span
               className={cn(
                 "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
-                selected ? "bg-primary text-primary-foreground" : "bg-surface-muted text-muted-foreground",
+                selected ? "bg-surface-hover text-foreground" : "bg-surface-muted text-muted-foreground",
               )}
             >
               <Icon className="h-4 w-4" />
@@ -144,7 +144,7 @@ export function DeliveryMethodSelector({
             <span className="min-w-0 flex-1">
               <span className="flex items-center justify-between gap-1 text-sm font-semibold text-foreground">
                 {opt.label}
-                {selected && <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />}
+                {selected && <CheckCircle2 className="h-4 w-4 shrink-0 text-muted-foreground" />}
               </span>
               <span className="mt-0.5 block text-xs text-muted-foreground">{opt.description}</span>
             </span>

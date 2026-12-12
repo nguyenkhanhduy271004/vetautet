@@ -194,7 +194,7 @@ export function useSeatSelection(
   }, [loading, effectiveAutoAssign, hasSeatMap, selectedSeats.length, quantity]);
 
   const seatValidationMessage = useMemo(() => {
-    if (loading) return "Đang tải sơ đồ ghế...";
+    if (loading) return "Đang tải sơ đồ ghế…";
     if (effectiveAutoAssign) return null;
     if (error) {
       return "Chưa tải được sơ đồ ghế. Vui lòng thử lại hoặc bật chế độ để hệ thống tự chọn chỗ.";
@@ -375,8 +375,8 @@ export function SeatMap({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-foreground">
-              <Armchair className="h-4 w-4 text-primary" />
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
+              <Armchair className="h-4 w-4 text-muted-foreground" />
               Chọn vị trí ghế
             </span>
             {seatClassName && <Badge variant="primary">{seatClassName}</Badge>}
@@ -403,9 +403,9 @@ export function SeatMap({
                   onAutoAssignChange(false);
                 }}
                 className={cn(
-                  "cursor-pointer whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors",
+                  "cursor-pointer whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors",
                   !effectiveAuto
-                    ? "bg-primary text-primary-foreground shadow-xs"
+                    ? "bg-surface-hover text-foreground"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -418,9 +418,9 @@ export function SeatMap({
                   onAutoAssignChange(true);
                 }}
                 className={cn(
-                  "inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors",
+                  "inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors",
                   effectiveAuto
-                    ? "bg-primary text-primary-foreground shadow-xs"
+                    ? "bg-surface-hover text-foreground"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -447,7 +447,7 @@ export function SeatMap({
 
       {/* Race-condition / taken seat warning */}
       {takenNotice && (
-        <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning-light px-3.5 py-2.5 text-xs font-medium text-warning">
+        <div className="flex items-start gap-2 rounded-lg border border-border bg-surface-muted px-4 py-3 text-sm text-foreground">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{takenNotice}</span>
         </div>
@@ -502,7 +502,7 @@ export function SeatMap({
       {/* Empty seat map fallback */}
       {!loading && !error && seats && seats.length === 0 && (
         <div className="flex items-center gap-2.5 rounded-lg border border-border bg-surface px-4 py-3 text-xs text-muted-foreground">
-          <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+          <Sparkles className="h-4 w-4 shrink-0 text-muted-foreground" />
           <span>
             Hạng vé này chưa có sơ đồ ghế chi tiết. Hệ thống sẽ tự động xếp{" "}
             <strong className="text-foreground">{quantity}</strong> chỗ ngồi còn trống cho bạn.
@@ -512,9 +512,9 @@ export function SeatMap({
 
       {/* Auto-assign banner when user opted in */}
       {hasSeats && effectiveAuto && (
-        <div className="flex flex-col gap-2 rounded-xl border border-primary/25 bg-primary-light/60 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface-muted px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2.5 text-foreground">
-            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <div>
               <p className="font-semibold">Đang bật chế độ để hệ thống tự chọn chỗ</p>
               <p className="mt-0.5 text-muted-foreground">
@@ -580,17 +580,17 @@ export function SeatMap({
           {/* Carriage Container */}
           <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
             {/* Carriage Front Header */}
-            <div className="flex items-center justify-between border-b border-border bg-navy px-4 py-2 text-[11px] font-semibold text-white">
+            <div className="flex items-center justify-between border-b border-border bg-surface-muted px-4 py-2 text-xs font-medium text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
-                <TrainFront className="h-3.5 w-3.5 text-accent" />
+                <TrainFront className="h-3.5 w-3.5 text-muted-foreground" />
                 Đầu toa {seatClassName ? `· ${seatClassName}` : ""}
               </span>
-              <span className="text-white/75">Chọn đúng {quantity} ghế để đặt vé</span>
+              <span>Chọn đúng {quantity} ghế để đặt vé</span>
             </div>
 
             <div className="p-3 sm:p-5">
               {/* Column Guide: Window | Aisle | Window */}
-              <div className="mx-auto mb-2 grid max-w-md grid-cols-[1fr_1fr_32px_1fr_1fr] items-center gap-1.5 text-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:grid-cols-[1fr_1fr_44px_1fr_1fr] sm:gap-2">
+              <div className="mx-auto mb-2 grid max-w-md grid-cols-[1fr_1fr_32px_1fr_1fr] items-center gap-1.5 text-center text-xs font-semibold text-muted-foreground sm:grid-cols-[1fr_1fr_44px_1fr_1fr] sm:gap-2">
                 <span>Cửa sổ</span>
                 <span>Lối đi</span>
                 <span />
@@ -631,7 +631,7 @@ export function SeatMap({
                       {/* Central Aisle */}
                       <div
                         aria-hidden="true"
-                        className="flex h-full items-center justify-center border-x border-dashed border-border/70 font-mono text-[10px] font-semibold text-muted-foreground/70"
+                        className="flex h-full items-center justify-center border-x border-dashed border-border/70 font-mono text-xs font-semibold text-muted-foreground/70"
                       >
                         {String(rowIdx + 1).padStart(2, "0")}
                       </div>
@@ -683,7 +683,7 @@ export function SeatMap({
                         onToggleSeat(sn);
                       }}
                       title={`Nhấn để bỏ chọn ghế ${sn}`}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-accent/40 bg-accent-light px-2 py-0.5 font-mono text-xs font-bold text-accent-hover transition-colors hover:border-danger/30 hover:bg-danger-light hover:text-danger"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-accent/40 bg-accent-light px-2 py-0.5 font-mono text-xs font-semibold text-accent-hover transition-colors hover:border-danger/30 hover:bg-danger-light hover:text-danger"
                     >
                       {quantity > 1 && <span className="opacity-75">HK{idx + 1}:</span>}
                       {sn}
@@ -747,12 +747,12 @@ function SeatButton({
       aria-label={`Ghế ${seat.seatNumber} - ${stateLabel}`}
       title={`Ghế ${seat.seatNumber} (${stateLabel})`}
       className={cn(
-        "group relative flex h-11 w-full flex-col items-center justify-center rounded-lg border font-mono text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
+        "group relative flex h-11 w-full flex-col items-center justify-center rounded-lg border font-mono text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
         !available &&
           "cursor-not-allowed border-border bg-surface-hover text-muted-foreground/45",
         available &&
           !isSelected &&
-          "cursor-pointer border-border-strong bg-surface text-foreground shadow-2xs hover:-translate-y-0.5 hover:border-primary hover:bg-primary-light/70 hover:text-primary",
+          "cursor-pointer border-border-strong bg-surface text-foreground shadow-2xs hover:border-foreground/50 hover:bg-surface-hover",
         isSelected &&
           "cursor-pointer border-accent bg-accent text-accent-foreground shadow-sm ring-2 ring-accent/30 hover:bg-accent-hover",
       )}
@@ -774,7 +774,7 @@ function SeatButton({
       {isSelected && (
         <span
           aria-hidden="true"
-          className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-navy px-1 font-sans text-[10px] font-bold text-white shadow-xs"
+          className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-foreground px-1 font-sans text-xs font-medium text-background"
         >
           {showOrderBadge ? selectedIndex + 1 : <Check className="h-2.5 w-2.5 stroke-[3]" />}
         </span>
@@ -843,7 +843,7 @@ export function SeatValidationAlert({
 }) {
   if (seatSelection.isSeatsReady || !seatSelection.seatValidationMessage) return null;
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-warning/30 bg-warning-light px-3.5 py-2.5 text-xs text-warning">
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface-muted px-4 py-3 text-sm text-foreground">
       <span>{seatSelection.seatValidationMessage}</span>
       {seatSelection.hasSeatMap && !seatSelection.loading && (
         <button

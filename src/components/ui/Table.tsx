@@ -21,7 +21,7 @@ export function TableHead({ className, ...props }: HTMLAttributes<HTMLTableSecti
   return (
     <thead
       className={cn(
-        "border-b border-border bg-surface-muted text-xs font-semibold uppercase tracking-wide text-muted-foreground",
+        "border-b border-border bg-surface-muted text-xs font-semibold text-muted-foreground",
         className,
       )}
       {...props}

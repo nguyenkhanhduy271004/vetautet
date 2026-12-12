@@ -2,21 +2,7 @@
 
 import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  AlertCircle,
-  Banknote,
-  Check,
-  CheckCircle2,
-  Clock,
-  CreditCard,
-  Package,
-  PartyPopper,
-  RefreshCw,
-  ShieldCheck,
-  TicketCheck,
-  Truck,
-  X,
-} from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, Clock, CreditCard, Package, PartyPopper, RefreshCw, ShieldCheck, TicketCheck, Truck, X } from "lucide-react";
 import { apiGet, apiPost, getErrorMessage } from "@/lib/api-client";
 import type { OrderDetail, PaymentMethod, PlaceOrderResponse } from "@/types/api";
 import { formatDate, formatVnd, isTerminalOrderStatus } from "@/lib/format";
@@ -193,8 +179,8 @@ export default function CheckoutPage({
           <div className="flex items-start gap-3">
             <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0" />
             <div>
-              <h1 className="text-lg font-bold">Đặt vé &amp; thanh toán thành công!</h1>
-              <p className="mt-0.5 text-sm opacity-90">
+              <h1 className="text-lg font-semibold">Đặt vé &amp; thanh toán thành công!</h1>
+              <p className="mt-1 text-sm text-muted-foreground">
                 Đơn hàng <strong className="font-mono">{order.orderNumber}</strong> đã hoàn tất
                 xử lý. Chúc bạn có chuyến đi an toàn!
               </p>
@@ -202,7 +188,7 @@ export default function CheckoutPage({
           </div>
           <Link
             href="/orders"
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-success px-4 text-xs font-bold text-white shadow-sm hover:opacity-90"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-navy px-4 text-sm font-medium text-white hover:bg-navy-dark"
           >
             <TicketCheck className="h-4 w-4" />
             Xem đơn hàng của tôi
@@ -212,40 +198,40 @@ export default function CheckoutPage({
         <div className="flex items-start gap-3 rounded-xl border border-danger/30 bg-danger-light p-5 text-danger">
           <AlertCircle className="mt-0.5 h-6 w-6 shrink-0" />
           <div>
-            <h1 className="text-lg font-bold">Đơn hàng không thành công ({order.status})</h1>
-            <p className="mt-0.5 text-sm opacity-90">
+            <h1 className="text-lg font-semibold">Đơn hàng không thành công ({order.status})</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
               Đơn hàng <strong className="font-mono">{order.orderNumber}</strong> đã ở trạng thái{" "}
               {order.status}. Vui lòng kiểm tra lại hoặc đặt chuyến mới.
             </p>
           </div>
         </div>
       ) : canPay ? (
-        <div className="flex items-start justify-between gap-3 rounded-xl border border-warning/30 bg-warning-light p-5 text-warning">
+        <div className="flex items-start justify-between gap-3 rounded-xl border border-border bg-surface p-5 text-foreground">
           <div className="flex items-start gap-3">
-            <Clock className="mt-0.5 h-6 w-6 shrink-0" />
+            <Clock className="mt-1 h-5 w-5 shrink-0 text-muted-foreground" strokeWidth={1.5} />
             <div>
-              <h1 className="text-lg font-bold">Chờ thanh toán đơn hàng</h1>
-              <p className="mt-0.5 text-sm opacity-90">
+              <h1 className="text-lg font-semibold">Chờ thanh toán đơn hàng</h1>
+              <p className="mt-1 text-sm text-muted-foreground">
                 Vui lòng chọn phương thức và hoàn tất thanh toán để hệ thống giữ chỗ và phát hành vé
                 cho đơn <strong className="font-mono">{order.orderNumber}</strong>.
               </p>
             </div>
           </div>
           {countdownLabel && (
-            <div className="shrink-0 rounded-lg bg-warning/10 px-3 py-2 text-center">
-              <p className="text-[10px] font-semibold uppercase tracking-wide opacity-80">
+            <div className="shrink-0 rounded-lg bg-surface-hover px-4 py-2 text-center">
+              <p className="text-xs text-muted-foreground">
                 Giữ chỗ còn
               </p>
-              <p className="font-mono text-xl font-bold">{countdownLabel}</p>
+              <p className="font-mono text-xl font-medium tabular-nums">{countdownLabel}</p>
             </div>
           )}
         </div>
       ) : (
-        <div className="flex items-start gap-3 rounded-xl border border-info/30 bg-info-light p-5 text-info">
-          <RefreshCw className="mt-0.5 h-5 w-5 shrink-0 animate-spin" />
+        <div className="flex items-start gap-3 rounded-xl border border-border bg-surface p-5 text-foreground">
+          <RefreshCw className="mt-1 h-5 w-5 shrink-0 animate-spin text-muted-foreground" strokeWidth={1.5} />
           <div>
-            <h1 className="text-lg font-bold">Hệ thống đang xử lý đơn hàng...</h1>
-            <p className="mt-0.5 text-sm opacity-90">
+            <h1 className="text-lg font-semibold">Hệ thống đang xử lý đơn hàng…</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
               Tự động cập nhật trạng thái mỗi {POLL_INTERVAL_MS / 1000} giây cho đến khi hoàn tất.
             </p>
           </div>
@@ -286,7 +272,7 @@ export default function CheckoutPage({
                             isFailurePoint
                               ? "border-danger bg-danger-light text-danger"
                               : reached
-                                ? "border-primary bg-primary text-primary-foreground"
+                                ? "border-foreground bg-foreground text-background"
                                 : "border-border bg-surface text-muted-foreground",
                           )}
                         >
@@ -298,7 +284,7 @@ export default function CheckoutPage({
                         </div>
                         <span
                           className={cn(
-                            "hidden text-[11px] font-semibold sm:block",
+                            "hidden text-xs font-semibold sm:block",
                             reached ? "text-foreground" : "text-muted-foreground",
                           )}
                         >
@@ -320,7 +306,7 @@ export default function CheckoutPage({
 
               {!isTerminal && (
                 <div className="flex items-center gap-2 rounded-lg bg-surface-muted px-3 py-2 text-xs text-muted-foreground">
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin text-primary" />
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
                   <span>
                     Đang tự động kiểm tra trạng thái mỗi {POLL_INTERVAL_MS / 1000}s...
                   </span>
@@ -359,7 +345,7 @@ export default function CheckoutPage({
                         <Td className="text-xs text-muted-foreground">
                           {formatDate(p.departureTime)}
                         </Td>
-                        <Td className="whitespace-nowrap font-mono font-semibold">
+                        <Td className="whitespace-nowrap font-medium">
                           {formatVnd(p.ticketPrice)}
                         </Td>
                       </TableRow>
@@ -424,15 +410,15 @@ export default function CheckoutPage({
 
         {/* Right column: Payment Action / Summary */}
         <div className="lg:col-span-5">
-          <Card className="lg:sticky lg:top-24 border-primary/20">
-            <CardHeader className="rounded-t-xl bg-navy text-white">
-              <CardTitle className="text-white">Thanh toán đơn hàng</CardTitle>
-              <p className="font-mono text-xs text-white/75">{order.orderNumber}</p>
+          <Card className="lg:sticky lg:top-24">
+            <CardHeader>
+              <CardTitle>Thanh toán đơn hàng</CardTitle>
+              <p className="font-mono text-xs text-muted-foreground">{order.orderNumber}</p>
             </CardHeader>
             <CardContent className="flex flex-col gap-5 p-5">
               <div className="flex items-baseline justify-between rounded-xl bg-surface-muted p-4">
                 <span className="text-sm font-semibold text-muted-foreground">Tổng thanh toán</span>
-                <span className="font-mono text-2xl font-bold tabular-nums text-accent-hover">
+                <span className="text-2xl font-medium tabular-nums text-foreground">
                   {formatVnd(order.totalAmount)}
                 </span>
               </div>
@@ -458,8 +444,7 @@ export default function CheckoutPage({
                     loading={paying}
                     className="w-full"
                   >
-                    <Banknote className="h-4 w-4" />
-                    {paying ? "Đang xử lý thanh toán..." : "Thanh toán ngay"}
+                    {paying ? "Đang xử lý thanh toán…" : "Thanh toán ngay"}
                   </Button>
                 </form>
               ) : (
@@ -477,7 +462,7 @@ export default function CheckoutPage({
                   {order.trackingCode && (
                     <div className="rounded-lg border border-border bg-surface-muted p-3 text-xs">
                       <span className="text-muted-foreground">Mã vận đơn / Tracking:</span>
-                      <p className="mt-1 font-mono text-sm font-bold text-foreground">
+                      <p className="mt-1 font-mono text-sm font-semibold text-foreground">
                         {order.trackingCode}
                       </p>
                     </div>
@@ -492,7 +477,7 @@ export default function CheckoutPage({
               )}
 
               <div className="flex items-center justify-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
-                <ShieldCheck className="h-4 w-4 text-success" />
+                <ShieldCheck className="h-4 w-4 text-muted-foreground" />
                 <span>Giao dịch được bảo vệ &amp; đồng bộ trực tiếp</span>
               </div>
             </CardContent>

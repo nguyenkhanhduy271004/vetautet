@@ -3,19 +3,7 @@
 import Link from "next/link";
 import { use, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  Clock,
-  Minus,
-  Package,
-  Plus,
-  Receipt,
-  Send,
-  ShieldCheck,
-  Ticket as TicketIcon,
-  Users,
-  Zap,
-} from "lucide-react";
+import { ArrowLeft, Clock, Minus, Package, Plus, ShieldCheck, Zap } from "lucide-react";
 import { apiGet, apiPost, getErrorMessage } from "@/lib/api-client";
 import type {
   DeliveryMethod,
@@ -203,7 +191,7 @@ export default function TicketDetailPage({
   };
 
   if (authLoading || (!isAuthenticated && !authLoading)) {
-    return <Spinner label="Đang kiểm tra phiên đăng nhập..." />;
+    return <Spinner label="Đang kiểm tra phiên đăng nhập…" />;
   }
 
   if (loadError) {
@@ -253,7 +241,7 @@ export default function TicketDetailPage({
         {/* Main form column */}
         <div className="flex flex-col gap-5 lg:col-span-7">
           <Card>
-            <CardHeader className="bg-surface-muted/70">
+            <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <CardTitle className="text-xl">{ticket.name}</CardTitle>
@@ -274,11 +262,11 @@ export default function TicketDetailPage({
                     </Badge>
                   )}
                   <div className="flex items-baseline gap-2.5">
-                    <span className="font-mono text-2xl font-bold tabular-nums text-accent-hover">
+                    <span className="text-2xl font-medium tabular-nums text-foreground">
                       {formatVnd(effectivePrice)}
                     </span>
                     {isFlash && (
-                      <span className="text-sm text-muted-foreground line-through">
+                      <span className="text-sm text-muted-foreground line-through tabular-nums">
                         {formatVnd(ticket.priceOriginal)}
                       </span>
                     )}
@@ -295,7 +283,7 @@ export default function TicketDetailPage({
                   >
                     <Minus className="h-4 w-4" />
                   </button>
-                  <span className="min-w-8 text-center font-mono text-sm font-bold text-foreground">
+                  <span className="min-w-8 text-center font-mono text-sm font-semibold text-foreground">
                     {quantity}
                   </span>
                   <button
@@ -321,14 +309,14 @@ export default function TicketDetailPage({
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-surface-hover">
                   <div
-                    className="h-full rounded-full bg-accent transition-all"
+                    className="h-full rounded-full bg-foreground/70 transition-colors"
                     style={{ width: `${stockRatio * 100}%` }}
                   />
                 </div>
               </div>
 
               <div className="flex items-center gap-2 rounded-lg bg-surface-muted px-3 py-2 text-xs text-muted-foreground">
-                <Clock className="h-3.5 w-3.5 shrink-0 text-primary" />
+                <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 <span>
                   Thời gian mở bán: {formatDate(ticket.saleStartTime)} &rarr;{" "}
                   {formatDate(ticket.saleEndTime)}
@@ -362,9 +350,7 @@ export default function TicketDetailPage({
 
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Receipt className="h-4 w-4 text-primary" />
-                Thông tin người nhận &amp; ghi chú
+              <CardTitle>Thông tin người nhận &amp; ghi chú
               </CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -414,9 +400,7 @@ export default function TicketDetailPage({
 
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Users className="h-4 w-4 text-primary" />
-                Thông tin hành khách ({passengers.length})
+              <CardTitle>Thông tin hành khách ({passengers.length})
               </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
@@ -425,7 +409,7 @@ export default function TicketDetailPage({
                   key={idx}
                   className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface-muted p-4 sm:grid-cols-3"
                 >
-                  <div className="col-span-1 text-xs font-bold uppercase tracking-wide text-primary sm:col-span-3">
+                  <div className="col-span-1 text-xs font-semibold text-primary sm:col-span-3">
                     Hành khách {idx + 1}
                   </div>
                   <Input
@@ -503,11 +487,9 @@ export default function TicketDetailPage({
 
         {/* Sticky Order Summary Sidebar */}
         <div className="lg:col-span-5">
-          <Card className="lg:sticky lg:top-24 border-primary/20">
-            <CardHeader className="rounded-t-xl bg-navy text-white">
-              <CardTitle className="flex items-center gap-2 text-white">
-                <TicketIcon className="h-4 w-4 text-accent" />
-                Tóm tắt đơn vé
+          <Card className="lg:sticky lg:top-24">
+            <CardHeader>
+              <CardTitle>Tóm tắt đơn vé
               </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4 p-5">
@@ -520,7 +502,7 @@ export default function TicketDetailPage({
                 </div>
                 <div className="flex items-center justify-between">
                   <dt className="text-muted-foreground">Đơn giá</dt>
-                  <dd className="font-mono font-semibold text-foreground">
+                  <dd className="font-medium text-foreground tabular-nums">
                     {formatVnd(effectivePrice)}
                   </dd>
                 </div>
@@ -535,14 +517,14 @@ export default function TicketDetailPage({
                 {flashSavings > 0 && (
                   <div className="flex items-center justify-between text-success">
                     <dt>Tiết kiệm Flash Sale</dt>
-                    <dd className="font-mono font-semibold">-{formatVnd(flashSavings)}</dd>
+                    <dd className="font-medium tabular-nums">-{formatVnd(flashSavings)}</dd>
                   </div>
                 )}
               </dl>
 
               <div className="flex items-baseline justify-between border-t border-border pt-4">
-                <span className="text-sm font-bold text-foreground">Tổng thanh toán</span>
-                <span className="font-mono text-2xl font-bold tabular-nums text-accent-hover">
+                <span className="text-sm font-semibold text-foreground">Tổng thanh toán</span>
+                <span className="text-2xl font-medium tabular-nums text-foreground">
                   {formatVnd(effectivePrice * quantity)}
                 </span>
               </div>
@@ -559,16 +541,15 @@ export default function TicketDetailPage({
                 size="lg"
                 className="w-full"
               >
-                {!submitting && <Send className="h-4 w-4" />}
                 {ticket.stockAvailable <= 0
                   ? "Đã hết vé"
                   : submitting
-                    ? "Đang đặt vé..."
-                    : "Đặt vé & Tiếp tục thanh toán"}
+                    ? "Đang đặt vé…"
+                    : "Đặt vé và thanh toán"}
               </Button>
 
               <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-                <ShieldCheck className="h-4 w-4 text-success" />
+                <ShieldCheck className="h-4 w-4 text-muted-foreground" />
                 <span>Chuyển hướng tự động tới trang thanh toán an toàn</span>
               </div>
             </CardContent>

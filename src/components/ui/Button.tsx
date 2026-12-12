@@ -6,13 +6,13 @@ export type ButtonVariant = "primary" | "accent" | "secondary" | "outline" | "da
 export type ButtonSize = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg font-medium transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50";
 
 const variants: Record<ButtonVariant, string> = {
   primary:
     "bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover",
   accent:
-    "bg-accent text-accent-foreground shadow-sm hover:bg-accent-hover",
+    "bg-accent text-accent-foreground hover:bg-accent-hover",
   secondary:
     "bg-surface-hover text-foreground border border-border hover:bg-border/60",
   outline:

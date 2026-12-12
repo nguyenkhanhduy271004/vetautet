@@ -79,7 +79,7 @@ export default function AdminUsersPage() {
     }
   };
 
-  if (authLoading) return <Spinner label="Đang tải quyền quản trị..." />;
+  if (authLoading) return <Spinner label="Đang tải quyền quản trị…" />;
   if (role !== "ADMIN") {
     return (
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
@@ -92,7 +92,7 @@ export default function AdminUsersPage() {
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
       <AdminHeader
         title="Quản lý người dùng"
-        description="Thay đổi quyền hạn (USER / ADMIN) và bật/tắt trạng thái hoạt động của tài khoản."
+        description="Đổi quyền USER hoặc ADMIN, khóa hoặc mở tài khoản"
         icon={UsersIcon}
       />
 
@@ -102,7 +102,7 @@ export default function AdminUsersPage() {
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm theo username hoặc email..."
+            placeholder="Tìm theo username hoặc email…"
             className="pl-9"
           />
         </div>

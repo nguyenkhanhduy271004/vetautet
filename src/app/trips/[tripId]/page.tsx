@@ -3,20 +3,7 @@
 import Link from "next/link";
 import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Clock,
-  Minus,
-  Plus,
-  Receipt,
-  Send,
-  ShieldCheck,
-  TrainFront,
-  Users,
-  Zap,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Clock, Minus, Plus, ShieldCheck, TrainFront, Zap } from "lucide-react";
 import { apiGet, apiPost, getErrorMessage } from "@/lib/api-client";
 import type {
   DeliveryMethod,
@@ -74,7 +61,7 @@ export default function TripDetailPage({
   params: Promise<{ tripId: string }>;
 }) {
   return (
-    <Suspense fallback={<Spinner label="Đang tải thông tin chuyến tàu..." />}>
+    <Suspense fallback={<Spinner label="Đang tải thông tin chuyến tàu…" />}>
       <TripDetailPageInner params={params} />
     </Suspense>
   );
@@ -269,7 +256,7 @@ function TripDetailPageInner({
       : "/";
 
   if (authLoading || (!isAuthenticated && !authLoading)) {
-    return <Spinner label="Đang kiểm tra phiên đăng nhập..." />;
+    return <Spinner label="Đang kiểm tra phiên đăng nhập…" />;
   }
 
   if (notFound) {
@@ -335,10 +322,9 @@ function TripDetailPageInner({
         <div className="flex flex-col gap-5 lg:col-span-7">
           {/* Trip Summary Banner Card */}
           <Card>
-            <CardHeader className="flex-row items-center justify-between bg-surface-muted/70">
+            <CardHeader className="flex-row items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-navy px-2.5 py-1 font-mono text-xs font-bold text-white">
-                  <TrainFront className="h-3.5 w-3.5 text-accent" />
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-border-strong px-2 py-0.5 font-mono text-xs font-medium text-foreground">
                   {trip.trainName}
                 </span>
                 <CardTitle>Thông tin hành trình</CardTitle>
@@ -348,7 +334,7 @@ function TripDetailPageInner({
             <CardContent className="p-5">
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
                 <div>
-                  <p className="font-mono text-2xl font-bold tabular-nums text-foreground">
+                  <p className="font-mono text-2xl font-semibold tabular-nums text-foreground">
                     {formatTime(trip.departureTime)}
                   </p>
                   <p className="mt-0.5 text-sm font-semibold text-foreground">
@@ -357,11 +343,11 @@ function TripDetailPageInner({
                   <p className="text-xs text-muted-foreground">{formatDate(trip.departureTime)}</p>
                 </div>
                 <div className="flex flex-col items-center text-muted-foreground">
-                  <Clock className="h-4 w-4 text-primary" />
-                  <ArrowRight className="mt-1 h-4 w-4 text-accent" />
+                  <Clock className="h-4 w-4 text-muted-foreground" />
+                  <ArrowRight className="mt-1 h-4 w-4 text-muted-foreground" />
                 </div>
                 <div className="text-right">
-                  <p className="font-mono text-2xl font-bold tabular-nums text-foreground">
+                  <p className="font-mono text-2xl font-semibold tabular-nums text-foreground">
                     {formatTime(trip.arrivalTime)}
                   </p>
                   <p className="mt-0.5 text-sm font-semibold text-foreground">
@@ -392,16 +378,16 @@ function TripDetailPageInner({
                       disabled={soldOut}
                       onClick={() => selectSeatClass(sc)}
                       className={cn(
-                        "flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-all",
+                        "flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-colors",
                         selected
-                          ? "border-primary bg-primary-light/70 ring-2 ring-primary/20"
+                          ? "border-foreground/50 bg-surface-muted"
                           : "border-border bg-surface hover:border-border-strong hover:bg-surface-hover",
                         soldOut && "cursor-not-allowed opacity-50",
                       )}
                     >
                       <div className="flex flex-col gap-1">
-                        <span className="flex items-center gap-1.5 text-sm font-bold text-foreground">
-                          {selected && <Check className="h-4 w-4 text-primary" />}
+                        <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                          {selected && <Check className="h-4 w-4 text-muted-foreground" />}
                           {sc.seatClass}
                         </span>
                         <div className="flex items-center gap-1.5">
@@ -426,11 +412,11 @@ function TripDetailPageInner({
                         </div>
                       </div>
                       <div className="text-right">
-                        <p className="font-mono text-base font-bold tabular-nums text-accent-hover">
+                        <p className="text-base font-medium tabular-nums text-foreground">
                           {formatVnd(price)}
                         </p>
                         {isFlash && (
-                          <p className="text-xs text-muted-foreground line-through">
+                          <p className="text-xs text-muted-foreground line-through tabular-nums">
                             {formatVnd(sc.priceOriginal)}
                           </p>
                         )}
@@ -459,7 +445,7 @@ function TripDetailPageInner({
                       >
                         <Minus className="h-4 w-4" />
                       </button>
-                      <span className="min-w-8 text-center font-mono text-sm font-bold text-foreground">
+                      <span className="min-w-8 text-center font-mono text-sm font-semibold text-foreground">
                         {quantity}
                       </span>
                       <button
@@ -498,9 +484,7 @@ function TripDetailPageInner({
               {/* Step B: Contact / Recipient */}
               <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Receipt className="h-4 w-4 text-primary" />
-                    2. Thông tin người nhận vé
+                  <CardTitle>2. Thông tin người nhận vé
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -530,9 +514,7 @@ function TripDetailPageInner({
               {/* Step C: Passengers */}
               <Card>
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Users className="h-4 w-4 text-primary" />
-                    3. Danh sách hành khách ({passengers.length})
+                  <CardTitle>3. Danh sách hành khách ({passengers.length})
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3">
@@ -541,7 +523,7 @@ function TripDetailPageInner({
                       key={idx}
                       className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface-muted p-4 sm:grid-cols-2"
                     >
-                      <div className="col-span-1 flex flex-wrap items-center justify-between gap-2 text-xs font-bold uppercase tracking-wide text-primary sm:col-span-2">
+                      <div className="col-span-1 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-primary sm:col-span-2">
                         <span>Hành khách {idx + 1}</span>
                         <div className="flex items-center gap-2 font-normal normal-case">
                           <span className="text-muted-foreground">
@@ -598,10 +580,10 @@ function TripDetailPageInner({
 
         {/* Sticky Fare Summary Sidebar */}
         <div className="lg:col-span-5">
-          <Card className="lg:sticky lg:top-24 border-primary/20">
-            <CardHeader className="bg-navy text-white rounded-t-xl">
-              <CardTitle className="text-white">Tóm tắt đặt vé</CardTitle>
-              <p className="text-xs text-white/75">
+          <Card className="lg:sticky lg:top-24">
+            <CardHeader>
+              <CardTitle>Tóm tắt đặt vé</CardTitle>
+              <p className="text-xs text-muted-foreground">
                 Kiểm tra kỹ thông tin trước khi tạo đơn giữ chỗ
               </p>
             </CardHeader>
@@ -609,9 +591,9 @@ function TripDetailPageInner({
               <ErrorBanner message={submitError} />
 
               <div className="rounded-xl bg-surface-muted p-3.5 text-sm">
-                <div className="flex items-center justify-between font-bold text-foreground">
+                <div className="flex items-center justify-between font-semibold text-foreground">
                   <span>{trip.originName}</span>
-                  <ArrowRight className="h-4 w-4 text-accent" />
+                  <ArrowRight className="h-4 w-4 text-muted-foreground" />
                   <span>{trip.destinationName}</span>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -631,7 +613,7 @@ function TripDetailPageInner({
                     </div>
                     <div className="flex items-center justify-between">
                       <dt className="text-muted-foreground">Đơn giá</dt>
-                      <dd className="font-mono font-semibold text-foreground">
+                      <dd className="font-medium text-foreground tabular-nums">
                         {formatVnd(effectivePrice)}
                       </dd>
                     </div>
@@ -646,14 +628,14 @@ function TripDetailPageInner({
                     {flashSavings > 0 && (
                       <div className="flex items-center justify-between text-success">
                         <dt>Tiết kiệm Flash Sale</dt>
-                        <dd className="font-mono font-semibold">-{formatVnd(flashSavings)}</dd>
+                        <dd className="font-medium tabular-nums">-{formatVnd(flashSavings)}</dd>
                       </div>
                     )}
                   </dl>
 
                   <div className="flex items-baseline justify-between border-t border-border pt-4">
-                    <span className="text-sm font-bold text-foreground">Tổng thanh toán</span>
-                    <span className="font-mono text-2xl font-bold tabular-nums text-accent-hover">
+                    <span className="text-sm font-semibold text-foreground">Tổng thanh toán</span>
+                    <span className="text-2xl font-medium tabular-nums text-foreground">
                       {formatVnd(effectivePrice * quantity)}
                     </span>
                   </div>
@@ -668,12 +650,11 @@ function TripDetailPageInner({
                     size="lg"
                     className="w-full"
                   >
-                    {!submitting && <Send className="h-4 w-4" />}
-                    {submitting ? "Đang tạo đơn giữ chỗ..." : "Xác nhận & Tiếp tục thanh toán"}
+                    {submitting ? "Đang tạo đơn giữ chỗ…" : "Tiếp tục thanh toán"}
                   </Button>
 
                   <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-                    <ShieldCheck className="h-4 w-4 text-success" />
+                    <ShieldCheck className="h-4 w-4 text-muted-foreground" />
                     <span>Giữ chỗ tự động bằng khóa idempotency an toàn</span>
                   </div>
                 </>
