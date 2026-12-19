@@ -1,0 +1,35 @@
+import type vi from "../vi/common";
+
+const common: typeof vi = {
+  appName: "vetautet.vn",
+  loading: "Loading…",
+  save: "Save",
+  saving: "Saving…",
+  cancel: "Cancel",
+  close: "Close",
+  confirm: "Confirm",
+  search: "Search",
+  retry: "Try again",
+  back: "Back",
+  next: "Continue",
+  loadMore: "Load more",
+  viewAll: "View all",
+  yes: "Yes",
+  no: "No",
+  none: "None",
+  login: "Sign in",
+  logout: "Sign out",
+  register: "Sign up",
+  somethingWentWrong: "Something went wrong",
+  requestFailed: "Request failed",
+  sessionExpired: "Session expired",
+  notAuthenticated: "Not authenticated",
+  adminOnly: "This area is only available to administrators",
+  loadingAdmin: "Loading admin permissions…",
+  language: "Language",
+  languages: { vi: "Tiếng Việt", en: "English" },
+  theme: { light: "Light theme", dark: "Dark theme", toggle: "Toggle theme" },
+  time: { justNow: "just now" },
+};
+
+export default common;

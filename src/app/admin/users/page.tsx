@@ -8,6 +8,7 @@ import type { User, UserRole } from "@/types/api";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Spinner } from "@/components/Spinner";
 import { AdminHeader } from "@/components/AdminHeader";
+import { useI18n } from "@/i18n/i18n-provider";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -24,6 +25,7 @@ import {
 
 export default function AdminUsersPage() {
   const { role, isLoading: authLoading } = useAuth();
+  const { t } = useI18n();
   const [users, setUsers] = useState<User[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [rowError, setRowError] = useState<Record<string, string>>({});
@@ -79,11 +81,11 @@ export default function AdminUsersPage() {
     }
   };
 
-  if (authLoading) return <Spinner label="Đang tải quyền quản trị…" />;
+  if (authLoading) return <Spinner label={t("common.loadingAdmin")} />;
   if (role !== "ADMIN") {
     return (
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-        <ErrorBanner message="Forbidden: this area is only available to administrators." />
+        <ErrorBanner message={t("common.adminOnly")} />
       </div>
     );
   }
@@ -91,8 +93,8 @@ export default function AdminUsersPage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
       <AdminHeader
-        title="Quản lý người dùng"
-        description="Đổi quyền USER hoặc ADMIN, khóa hoặc mở tài khoản"
+        title={t("admin.users.title")}
+        description={t("admin.users.description")}
         icon={UsersIcon}
       />
 
@@ -102,14 +104,15 @@ export default function AdminUsersPage() {
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm theo username hoặc email…"
+            placeholder={t("admin.users.searchPlaceholder")}
             className="pl-9"
           />
         </div>
         <div className="flex items-center gap-3">
           {users && (
             <span className="text-xs font-medium text-muted-foreground">
-              Tổng <strong className="text-foreground">{users.length}</strong> tài khoản
+              {t("admin.users.totalPrefix")} <strong className="text-foreground">{users.length}</strong>{" "}
+              {t("admin.users.totalSuffix")}
             </span>
           )}
           <div className="w-40">
@@ -117,7 +120,7 @@ export default function AdminUsersPage() {
               value={roleFilter}
               onChange={(e) => setRoleFilter(e.target.value as "" | UserRole)}
             >
-              <option value="">Tất cả vai trò</option>
+              <option value="">{t("admin.users.allRoles")}</option>
               <option value="USER">USER</option>
               <option value="ADMIN">ADMIN</option>
             </Select>
@@ -132,10 +135,10 @@ export default function AdminUsersPage() {
           <Table>
             <TableHead>
               <tr>
-                <Th>Username</Th>
-                <Th>Email</Th>
-                <Th>Role</Th>
-                <Th>Active</Th>
+                <Th>{t("admin.users.columns.username")}</Th>
+                <Th>{t("admin.users.columns.email")}</Th>
+                <Th>{t("admin.users.columns.role")}</Th>
+                <Th>{t("admin.users.columns.active")}</Th>
                 <Th></Th>
               </tr>
             </TableHead>
@@ -153,10 +156,10 @@ export default function AdminUsersPage() {
           <Table>
             <TableHead>
               <tr>
-                <Th>Username</Th>
-                <Th>Email</Th>
-                <Th>Role</Th>
-                <Th>Active</Th>
+                <Th>{t("admin.users.columns.username")}</Th>
+                <Th>{t("admin.users.columns.email")}</Th>
+                <Th>{t("admin.users.columns.role")}</Th>
+                <Th>{t("admin.users.columns.active")}</Th>
                 <Th></Th>
               </tr>
             </TableHead>
@@ -189,7 +192,7 @@ export default function AdminUsersPage() {
                       className="cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Badge variant={u.isActive ? "success" : "danger"}>
-                        {u.isActive ? "Active" : "Inactive"}
+                        {u.isActive ? t("admin.users.active") : t("admin.users.inactive")}
                       </Badge>
                     </button>
                   </Td>

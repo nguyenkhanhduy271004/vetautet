@@ -8,14 +8,26 @@ import type { SagaLookupResponse, SagaStockResponse, SimpleMessageResponse } fro
 import { ErrorBanner, SuccessBanner } from "@/components/ErrorBanner";
 import { Spinner } from "@/components/Spinner";
 import { AdminHeader } from "@/components/AdminHeader";
-import { formatDate } from "@/lib/format";
+import { useFormat } from "@/i18n/use-format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Badge, statusBadgeVariant } from "@/components/ui/Badge";
+import { useI18n } from "@/i18n/i18n-provider";
+import type { MessageKey } from "@/i18n/translate";
+
+const sagaStatusKeys: Record<string, MessageKey> = {
+  RUNNING: "admin.saga.status.RUNNING",
+  COMPLETED: "admin.saga.status.COMPLETED",
+  COMPENSATING: "admin.saga.status.COMPENSATING",
+  COMPENSATED: "admin.saga.status.COMPENSATED",
+  FAILED: "admin.saga.status.FAILED",
+};
 
 export default function AdminSagaPage() {
   const { role, isLoading: authLoading } = useAuth();
+  const { t } = useI18n();
+  const { formatDate } = useFormat();
 
   const [orderNumber, setOrderNumber] = useState("");
   const [sagaResult, setSagaResult] = useState<SagaLookupResponse | null>(null);
@@ -75,11 +87,11 @@ export default function AdminSagaPage() {
     }
   };
 
-  if (authLoading) return <Spinner label="Đang tải quyền quản trị…" />;
+  if (authLoading) return <Spinner label={t("common.loadingAdmin")} />;
   if (role !== "ADMIN") {
     return (
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-        <ErrorBanner message="Forbidden: this area is only available to administrators." />
+        <ErrorBanner message={t("common.adminOnly")} />
       </div>
     );
   }
@@ -87,16 +99,15 @@ export default function AdminSagaPage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
       <AdminHeader
-        title="Công cụ Saga & Tồn kho Redis"
-        description="Tra cứu saga xử lý đơn hàng, kiểm tra tồn kho Redis và đảm bảo phân vùng Kafka."
+        title={t("admin.saga.title")}
+        description={t("admin.saga.description")}
         icon={GitBranch}
       />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Tra cứu Saga theo mã đơn hàng
-            </CardTitle>
+            <CardTitle className="text-sm">{t("admin.saga.lookupTitle")}</CardTitle>
           </CardHeader>
           <form onSubmit={lookupSaga}>
             <CardContent className="flex flex-col gap-3 p-5">
@@ -105,39 +116,39 @@ export default function AdminSagaPage() {
                 <Input
                   value={orderNumber}
                   onChange={(e) => setOrderNumber(e.target.value)}
-                  placeholder="Nhập mã đơn hàng (Order number)"
+                  placeholder={t("admin.saga.orderPlaceholder")}
                   required
                   className="flex-1 font-mono"
                 />
                 <Button type="submit" loading={sagaLoading}>
-                  {sagaLoading ? "Đang tra cứu…" : "Tra cứu"}
+                  {sagaLoading ? t("admin.saga.lookingUp") : t("admin.saga.lookup")}
                 </Button>
               </div>
               {sagaResult && (
                 <div className="rounded-xl border border-border bg-surface-muted p-4 text-sm">
                   {sagaResult.found ? (
                     <dl className="grid grid-cols-2 gap-y-2">
-                      <dt className="text-muted-foreground">Saga ID</dt>
+                      <dt className="text-muted-foreground">{t("admin.saga.fields.sagaId")}</dt>
                       <dd className="font-mono text-xs font-semibold">{sagaResult.sagaId}</dd>
-                      <dt className="text-muted-foreground">Order number</dt>
+                      <dt className="text-muted-foreground">{t("admin.saga.fields.orderNumber")}</dt>
                       <dd className="font-mono text-xs font-semibold">{sagaResult.orderNumber}</dd>
-                      <dt className="text-muted-foreground">Step</dt>
+                      <dt className="text-muted-foreground">{t("admin.saga.fields.step")}</dt>
                       <dd className="font-mono text-xs">{sagaResult.step}</dd>
-                      <dt className="text-muted-foreground">Status</dt>
+                      <dt className="text-muted-foreground">{t("admin.saga.fields.status")}</dt>
                       <dd>
                         <Badge variant={statusBadgeVariant(sagaResult.status)}>
-                          {sagaResult.status}
+                          {sagaStatusKeys[sagaResult.status] ? t(sagaStatusKeys[sagaResult.status]) : sagaResult.status}
                         </Badge>
                       </dd>
-                      <dt className="text-muted-foreground">Version</dt>
+                      <dt className="text-muted-foreground">{t("admin.saga.fields.version")}</dt>
                       <dd className="font-mono text-xs">{sagaResult.version}</dd>
-                      <dt className="text-muted-foreground">Last error</dt>
+                      <dt className="text-muted-foreground">{t("admin.saga.fields.lastError")}</dt>
                       <dd className="text-xs">{sagaResult.lastError || "-"}</dd>
-                      <dt className="text-muted-foreground">Updated at</dt>
+                      <dt className="text-muted-foreground">{t("admin.saga.fields.updatedAt")}</dt>
                       <dd className="text-xs">{formatDate(sagaResult.updatedAt)}</dd>
                     </dl>
                   ) : (
-                    <p className="text-muted-foreground">Không tìm thấy saga cho đơn hàng này.</p>
+                    <p className="text-muted-foreground">{t("admin.saga.notFound")}</p>
                   )}
                 </div>
               )}
@@ -147,8 +158,7 @@ export default function AdminSagaPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Kiểm tra tồn kho Redis theo Ticket Item ID
-            </CardTitle>
+            <CardTitle className="text-sm">{t("admin.saga.stockTitle")}</CardTitle>
           </CardHeader>
           <form onSubmit={lookupStock}>
             <CardContent className="flex flex-col gap-3 p-5">
@@ -157,29 +167,29 @@ export default function AdminSagaPage() {
                 <Input
                   value={ticketItemId}
                   onChange={(e) => setTicketItemId(e.target.value)}
-                  placeholder="Nhập Ticket item ID"
+                  placeholder={t("admin.saga.ticketPlaceholder")}
                   required
                   className="flex-1 font-mono"
                 />
                 <Button type="submit" loading={stockLoading}>
-                  {stockLoading ? "Đang kiểm tra…" : "Kiểm tra"}
+                  {stockLoading ? t("admin.saga.checking") : t("admin.saga.check")}
                 </Button>
               </div>
               {stockResult && (
                 <div className="rounded-xl border border-border bg-surface-muted p-4 text-sm">
                   <dl className="grid grid-cols-2 gap-y-2">
-                    <dt className="text-muted-foreground">Ticket item ID</dt>
+                    <dt className="text-muted-foreground">{t("admin.saga.fields.ticketItemId")}</dt>
                     <dd className="font-mono font-semibold">{stockResult.ticketItemId}</dd>
-                    <dt className="text-muted-foreground">Redis stock</dt>
+                    <dt className="text-muted-foreground">{t("admin.saga.fields.redisStock")}</dt>
                     <dd className="font-mono font-semibold">
                       {stockResult.redisStock === -1
-                        ? "Chưa warm vào Redis (-1)"
+                        ? t("admin.saga.notWarmed")
                         : stockResult.redisStock}
                     </dd>
-                    <dt className="text-muted-foreground">Warmed</dt>
+                    <dt className="text-muted-foreground">{t("admin.saga.fields.warmed")}</dt>
                     <dd>
                       <Badge variant={stockResult.warmed ? "success" : "neutral"}>
-                        {stockResult.warmed ? "Yes" : "No"}
+                        {stockResult.warmed ? t("common.yes") : t("common.no")}
                       </Badge>
                     </dd>
                   </dl>
@@ -191,18 +201,17 @@ export default function AdminSagaPage() {
 
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle className="text-sm">Đảm bảo Kafka partitions
-            </CardTitle>
+            <CardTitle className="text-sm">{t("admin.saga.partitionsTitle")}</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 p-5">
             <ErrorBanner message={ensureError} />
             <SuccessBanner message={ensureMessage} />
             <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
               <p className="text-sm text-muted-foreground">
-                Kiểm tra và khởi tạo đầy đủ Kafka topic partitions phục vụ luồng đặt vé Saga.
+                {t("admin.saga.partitionsDescription")}
               </p>
               <Button onClick={ensurePartitions} loading={ensureLoading} variant="primary">
-                {ensureLoading ? "Đang thực thi…" : "Ensure partitions"}
+                {ensureLoading ? t("admin.saga.running") : t("admin.saga.ensure")}
               </Button>
             </div>
           </CardContent>

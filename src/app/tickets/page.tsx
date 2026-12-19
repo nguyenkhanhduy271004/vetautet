@@ -5,17 +5,20 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Clock, PackageSearch, Search, Tag, Ticket, Zap } from "lucide-react";
 import { apiGet, getErrorMessage } from "@/lib/api-client";
 import type { TicketDetail, TicketsResponse } from "@/types/api";
-import { formatDate, formatVnd } from "@/lib/format";
+import { useFormat } from "@/i18n/use-format";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { SkeletonTicketGrid } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { cn } from "@/components/ui/cn";
+import { useI18n } from "@/i18n/i18n-provider";
 
 type FilterTab = "ALL" | "FLASH" | "AVAILABLE";
 
 export default function TicketsPage() {
+  const { t } = useI18n();
+  const { formatDate, formatVnd } = useFormat();
   const [tickets, setTickets] = useState<TicketDetail[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -57,17 +60,17 @@ export default function TicketsPage() {
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div>
             <h1 className="text-2xl font-semibold sm:text-3xl">
-              Vé lẻ và đợt mở bán Flash Sale
+              {t("tickets.list.title")}
             </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Chọn vé đang mở bán theo từng hạng chỗ hoặc đợt ưu đãi
+              {t("tickets.list.subtitle")}
             </p>
           </div>
           <Link
             href="/"
             className="inline-flex h-10 shrink-0 items-center gap-1.5 self-start rounded-lg border border-border-strong px-4 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover sm:self-center"
           >
-            Tìm theo ga đi / ga đến
+            {t("tickets.list.searchByStation")}
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
@@ -79,9 +82,9 @@ export default function TicketsPage() {
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
-                { key: "ALL", label: "Tất cả vé" },
-                { key: "FLASH", label: "Đang Flash Sale" },
-                { key: "AVAILABLE", label: "Còn vé mở bán" },
+                { key: "ALL", label: t("tickets.list.tabs.all") },
+                { key: "FLASH", label: t("tickets.list.tabs.flash") },
+                { key: "AVAILABLE", label: t("tickets.list.tabs.available") },
               ] as const
             ).map((tab) => (
               <button
@@ -105,7 +108,7 @@ export default function TicketsPage() {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm tên vé hoặc mô tả…"
+              placeholder={t("tickets.list.searchPlaceholder")}
               className="pl-9"
             />
           </div>
@@ -117,8 +120,8 @@ export default function TicketsPage() {
         {filteredTickets && filteredTickets.length === 0 && (
           <EmptyState
             icon={PackageSearch}
-            title="Chưa có vé phù hợp"
-            description="Hãy thử đổi bộ lọc hoặc quay lại tìm chuyến theo tuyến ga."
+            title={t("tickets.list.emptyTitle")}
+            description={t("tickets.list.emptyDescription")}
           />
         )}
 
@@ -145,12 +148,12 @@ export default function TicketsPage() {
                 <div className="mb-2.5 flex items-start justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
                     <Ticket className="h-3.5 w-3.5" />
-                    Mã #{ticket.id}
+                    {t("tickets.list.code", { id: ticket.id })}
                   </span>
                   <div className="flex items-center gap-1.5">
                     {discountPct > 0 && <Badge variant="accent">-{discountPct}%</Badge>}
                     <Badge variant={ticket.status !== 0 ? "success" : "neutral"}>
-                      {ticket.status !== 0 ? "Đang mở bán" : "Tạm ngưng"}
+                      {ticket.status !== 0 ? t("tickets.status.onSale") : t("tickets.status.paused")}
                     </Badge>
                   </div>
                 </div>
@@ -165,15 +168,18 @@ export default function TicketsPage() {
                 {isFlash && (
                   <Badge variant="warning" className="mt-3 w-fit">
                     <Zap className="h-3 w-3" />
-                    Giá Flash Sale có hạn
+                    {t("tickets.list.flashLimited")}
                   </Badge>
                 )}
 
                 <div className="mt-auto pt-4">
                   <div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
-                    <span>Tồn kho mở bán</span>
+                    <span>{t("tickets.list.stockLabel")}</span>
                     <span className="font-semibold text-foreground">
-                      Còn {ticket.stockAvailable} / {ticket.stockInitial}
+                      {t("tickets.list.stockRemaining", {
+                        available: ticket.stockAvailable,
+                        initial: ticket.stockInitial,
+                      })}
                     </span>
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-surface-hover">
@@ -213,7 +219,7 @@ export default function TicketsPage() {
                           : "bg-accent text-white group-hover:bg-accent-hover",
                       )}
                     >
-                      {soldOut ? "Xem chi tiết" : "Đặt vé ngay"}
+                      {soldOut ? t("tickets.list.viewDetail") : t("tickets.list.bookNow")}
                       <ArrowRight className="h-3.5 w-3.5" />
                     </span>
                   </div>

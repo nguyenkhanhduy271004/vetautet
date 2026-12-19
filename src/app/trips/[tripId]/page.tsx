@@ -1,21 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, use, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, use, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, Clock, Minus, Plus, ShieldCheck, TrainFront, Zap } from "lucide-react";
-import { apiGet, apiPost, getErrorMessage } from "@/lib/api-client";
-import type {
-  DeliveryMethod,
-  PassengerInput,
-  PlaceOrderRequest,
-  PlaceOrderResponse,
-  PaymentMethod,
-  SeatClassOption,
-  TripSearchResponse,
-  TripSearchResult,
-} from "@/types/api";
-import { formatDate, formatDuration, formatTime, formatVnd } from "@/lib/format";
+import { ApiError, apiGet, getErrorMessage } from "@/lib/api-client";
+import type { PassengerInput, SeatClassOption, TripSearchResult } from "@/types/api";
+import { useFormat } from "@/i18n/use-format";
+import { usePlaceOrder } from "@/hooks/use-place-order";
+import { useRequireAuth } from "@/hooks/use-require-auth";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Spinner } from "@/components/Spinner";
 import { BookingStepper } from "@/components/BookingStepper";
@@ -24,7 +17,6 @@ import {
   SeatMap,
   SeatSummaryRow,
   SeatValidationAlert,
-  useSeatSelection,
 } from "@/components/SeatMap";
 import {
   DeliveryMethodSelector,
@@ -32,27 +24,18 @@ import {
 } from "@/components/PaymentDeliverySelector";
 import { SkeletonCard } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { useAuth } from "@/context/auth-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { cn } from "@/components/ui/cn";
+import { seatClassLabel } from "@/components/SeatMap";
+import { useI18n } from "@/i18n/i18n-provider";
 
+// Trip-linked tickets: the backend fills stations/time/seat class from the trip itself.
 function emptyPassenger(): PassengerInput {
   return { passengerName: "", passengerId: "" };
-}
-
-function generateUuid(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
-  }
-  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === "x" ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
 }
 
 export default function TripDetailPage({
@@ -60,8 +43,9 @@ export default function TripDetailPage({
 }: {
   params: Promise<{ tripId: string }>;
 }) {
+  const { t } = useI18n();
   return (
-    <Suspense fallback={<Spinner label="Đang tải thông tin chuyến tàu…" />}>
+    <Suspense fallback={<Spinner label={t("booking.detail.loadingTrip")} />}>
       <TripDetailPageInner params={params} />
     </Suspense>
   );
@@ -73,9 +57,9 @@ function TripDetailPageInner({
   params: Promise<{ tripId: string }>;
 }) {
   const { tripId } = use(params);
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { t } = useI18n();
+  const { formatDate, formatDuration, formatTime, formatVnd } = useFormat();
 
   const origin = searchParams.get("origin") ?? "";
   const destination = searchParams.get("destination") ?? "";
@@ -89,41 +73,14 @@ function TripDetailPageInner({
   const [selectedTicketItemId, setSelectedTicketItemId] = useState<string | null>(
     initialTicketItemId,
   );
-  const [quantity, setQuantity] = useState(1);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("VNPAY");
-  const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>("E_TICKET");
-  const [recipientName, setRecipientName] = useState("");
-  const [recipientContact, setRecipientContact] = useState("");
-  const [passengers, setPassengers] = useState<PassengerInput[]>([emptyPassenger()]);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
 
-  const idempotencyKeyRef = useRef<string>(generateUuid());
-  const returnTo = `/trips/${tripId}?${searchParams.toString()}`;
+  const checkingSession = useRequireAuth(`/trips/${tripId}?${searchParams.toString()}`);
 
   useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
-      router.replace(`/login?returnTo=${encodeURIComponent(returnTo)}`);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, isAuthenticated, returnTo]);
-
-  useEffect(() => {
-    if (!origin || !destination || !date) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- surface a missing-query error once on mount
-      setLoadError("Thiếu thông tin ga đi / ga đến / ngày đi.");
-      return;
-    }
     let cancelled = false;
-    const qs = new URLSearchParams({ origin, destination, date, page: "1", limit: "100" });
-    apiGet<TripSearchResponse>(`/trips/search?${qs.toString()}`)
-      .then((data) => {
+    apiGet<TripSearchResult>(`/trips/${encodeURIComponent(tripId)}`)
+      .then((match) => {
         if (cancelled) return;
-        const match = (data.trips ?? []).find((t) => String(t.tripId) === String(tripId));
-        if (!match) {
-          setNotFound(true);
-          return;
-        }
         setTrip(match);
         setSelectedTicketItemId((prev) => {
           if (prev && match.seatClasses.some((sc) => String(sc.ticketItemId) === prev && sc.stockAvailable > 0)) {
@@ -134,12 +91,14 @@ function TripDetailPageInner({
         });
       })
       .catch((err) => {
-        if (!cancelled) setLoadError(getErrorMessage(err));
+        if (cancelled) return;
+        if (err instanceof ApiError && (err.statusCode === 404 || err.statusCode === 400)) setNotFound(true);
+        else setLoadError(getErrorMessage(err));
       });
     return () => {
       cancelled = true;
     };
-  }, [origin, destination, date, tripId]);
+  }, [tripId]);
 
   const selectedSeatClass = useMemo<SeatClassOption | null>(() => {
     if (!trip || !selectedTicketItemId) return null;
@@ -148,7 +107,34 @@ function TripDetailPageInner({
 
   const maxQuantity = selectedSeatClass ? Math.max(1, selectedSeatClass.stockAvailable) : 1;
 
-  const seatSelection = useSeatSelection(selectedSeatClass?.ticketItemId ?? null, quantity);
+  const order = usePlaceOrder({
+    ticketItemId: selectedSeatClass ? Number(selectedSeatClass.ticketItemId) : null,
+    maxQuantity,
+    emptyPassenger,
+    messages: {
+      missingItem: t("booking.detail.selectSeatClassError"),
+      seatsNotReady: t("booking.detail.seatsNotReady"),
+      notAccepted: t("booking.detail.orderNotAccepted"),
+    },
+  });
+  const {
+    quantity,
+    adjustQuantity,
+    passengers,
+    updatePassenger,
+    paymentMethod,
+    setPaymentMethod,
+    deliveryMethod,
+    setDeliveryMethod,
+    recipientName,
+    setRecipientName,
+    recipientContact,
+    setRecipientContact,
+    seatSelection,
+    submitting,
+    submitError,
+    setSubmitError,
+  } = order;
 
   const effectivePrice = useMemo(() => {
     if (!selectedSeatClass) return 0;
@@ -168,86 +154,14 @@ function TripDetailPageInner({
     return 0;
   }, [selectedSeatClass, quantity]);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- resize passenger list to match quantity
-    setPassengers((prev) => {
-      const next = [...prev];
-      if (quantity > next.length) {
-        while (next.length < quantity) next.push(emptyPassenger());
-      } else if (quantity < next.length) {
-        next.length = quantity;
-      }
-      return next;
-    });
-  }, [quantity]);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- clamp quantity when seat class (and its stock) changes
-    setQuantity((q) => Math.min(Math.max(1, q), maxQuantity));
-  }, [maxQuantity]);
-
-  const updatePassenger = (index: number, field: keyof PassengerInput, value: string) => {
-    setPassengers((prev) => prev.map((p, i) => (i === index ? { ...p, [field]: value } : p)));
-  };
-
   const selectSeatClass = (sc: SeatClassOption) => {
     setSelectedTicketItemId(String(sc.ticketItemId));
     setSubmitError(null);
   };
 
-  const adjustQuantity = (delta: number) => {
-    const nextQuantity = Math.min(maxQuantity, Math.max(1, quantity + delta));
-    seatSelection.clampToQuantity(nextQuantity);
-    setQuantity(nextQuantity);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedSeatClass) {
-      setSubmitError("Vui lòng chọn hạng ghế.");
-      return;
-    }
-    if (!seatSelection.isSeatsReady) {
-      setSubmitError(
-        seatSelection.seatValidationMessage ||
-          "Vui lòng chọn đủ số ghế hoặc bật chế độ để hệ thống tự chọn chỗ.",
-      );
-      return;
-    }
-    setSubmitError(null);
-    setSubmitting(true);
-    try {
-      const body: PlaceOrderRequest = {
-        ticketItemId: selectedSeatClass.ticketItemId,
-        quantity,
-        idempotencyKey: idempotencyKeyRef.current,
-        paymentMethod,
-        deliveryMethod,
-        recipientName,
-        recipientContact,
-        passengers: passengers.map((p, idx) => ({
-          passengerName: p.passengerName,
-          passengerId: p.passengerId,
-          ...(seatSelection.effectiveAutoAssign
-            ? {}
-            : { seatNumber: seatSelection.selectedSeats[idx] }),
-        })),
-      };
-      const res = await apiPost<PlaceOrderResponse>("/orders", body);
-      if (!res.accepted) {
-        idempotencyKeyRef.current = generateUuid();
-        seatSelection.refreshSeats();
-        setSubmitError(res.message || res.failureCode || "Đơn đặt vé chưa được chấp nhận");
-        return;
-      }
-      router.push(`/checkout/${res.orderNumber}`);
-    } catch (err) {
-      idempotencyKeyRef.current = generateUuid();
-      seatSelection.refreshSeats();
-      setSubmitError(getErrorMessage(err));
-    } finally {
-      setSubmitting(false);
-    }
+    void order.submit();
   };
 
   const backToResultsHref =
@@ -255,8 +169,8 @@ function TripDetailPageInner({
       ? `/trips?${new URLSearchParams({ origin, destination, date, page: "1" }).toString()}`
       : "/";
 
-  if (authLoading || (!isAuthenticated && !authLoading)) {
-    return <Spinner label="Đang kiểm tra phiên đăng nhập…" />;
+  if (checkingSession) {
+    return <Spinner label={t("booking.detail.checkingSession")} />;
   }
 
   if (notFound) {
@@ -264,14 +178,14 @@ function TripDetailPageInner({
       <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
         <EmptyState
           icon={TrainFront}
-          title="Không tìm thấy chuyến tàu"
-          description="Chuyến tàu này có thể đã hết chỗ hoặc đường dẫn không hợp lệ. Vui lòng tìm kiếm lại."
+          title={t("booking.detail.notFoundTitle")}
+          description={t("booking.detail.notFoundDescription")}
           action={
             <Link
               href={backToResultsHref}
               className="mt-2 inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground"
             >
-              Quay lại kết quả tìm kiếm
+              {t("booking.detail.backToResults")}
             </Link>
           }
         />
@@ -308,7 +222,7 @@ function TripDetailPageInner({
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
         >
           <ArrowLeft className="h-4 w-4" />
-          Quay lại danh sách chuyến tàu
+          {t("booking.detail.backToList")}
         </Link>
         <span className="text-xs text-muted-foreground">
           {trip.originName} &rarr; {trip.destinationName}
@@ -327,7 +241,7 @@ function TripDetailPageInner({
                 <span className="inline-flex items-center gap-1.5 rounded-md border border-border-strong px-2 py-0.5 font-mono text-xs font-medium text-foreground">
                   {trip.trainName}
                 </span>
-                <CardTitle>Thông tin hành trình</CardTitle>
+                <CardTitle>{t("booking.detail.journeyInfo")}</CardTitle>
               </div>
               <Badge variant="info">{formatDuration(trip.departureTime, trip.arrivalTime)}</Badge>
             </CardHeader>
@@ -362,7 +276,7 @@ function TripDetailPageInner({
           {/* Step A: Seat class & seat map selection */}
           <Card>
             <CardHeader>
-              <CardTitle>1. Chọn hạng ghế &amp; chỗ ngồi</CardTitle>
+              <CardTitle>{t("booking.detail.stepSeat")}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -388,13 +302,13 @@ function TripDetailPageInner({
                       <div className="flex flex-col gap-1">
                         <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                           {selected && <Check className="h-4 w-4 text-muted-foreground" />}
-                          {sc.seatClass}
+                          {seatClassLabel(t, sc.seatClass)}
                         </span>
                         <div className="flex items-center gap-1.5">
                           {isFlash && (
                             <Badge variant="accent">
                               <Zap className="h-3 w-3" />
-                              Flash sale
+                              {t("booking.detail.flashSale")}
                             </Badge>
                           )}
                           <span
@@ -407,7 +321,7 @@ function TripDetailPageInner({
                                   : "text-muted-foreground",
                             )}
                           >
-                            {soldOut ? "Hết chỗ" : `Còn ${sc.stockAvailable} chỗ`}
+                            {soldOut ? t("booking.detail.soldOut") : t("booking.detail.seatsLeft", { count: sc.stockAvailable })}
                           </span>
                         </div>
                       </div>
@@ -430,9 +344,12 @@ function TripDetailPageInner({
                 <>
                   <div className="flex items-center justify-between rounded-xl border border-border bg-surface-muted px-4 py-3">
                     <div>
-                      <p className="text-sm font-semibold text-foreground">Số lượng hành khách</p>
+                      <p className="text-sm font-semibold text-foreground">{t("booking.detail.passengerCount")}</p>
                       <p className="text-xs text-muted-foreground">
-                        Tối đa {maxQuantity} vé cho hạng {selectedSeatClass.seatClass}
+                        {t("booking.detail.maxTickets", {
+                          max: maxQuantity,
+                          seatClass: seatClassLabel(t, selectedSeatClass.seatClass),
+                        })}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 rounded-lg border border-border-strong bg-surface p-1">
@@ -440,7 +357,7 @@ function TripDetailPageInner({
                         type="button"
                         onClick={() => adjustQuantity(-1)}
                         disabled={quantity <= 1}
-                        aria-label="Giảm số lượng"
+                        aria-label={t("booking.detail.decrease")}
                         className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Minus className="h-4 w-4" />
@@ -452,7 +369,7 @@ function TripDetailPageInner({
                         type="button"
                         onClick={() => adjustQuantity(1)}
                         disabled={quantity >= maxQuantity}
-                        aria-label="Tăng số lượng"
+                        aria-label={t("booking.detail.increase")}
                         className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Plus className="h-4 w-4" />
@@ -484,28 +401,27 @@ function TripDetailPageInner({
               {/* Step B: Contact / Recipient */}
               <Card>
                 <CardHeader>
-                  <CardTitle>2. Thông tin người nhận vé
-                  </CardTitle>
+                  <CardTitle>{t("booking.detail.stepRecipient")}</CardTitle>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <Label htmlFor="recipientName">Họ và tên người nhận</Label>
+                    <Label htmlFor="recipientName">{t("booking.detail.recipientName")}</Label>
                     <Input
                       id="recipientName"
                       required
-                      placeholder="VD: Nguyễn Văn An"
+                      placeholder={t("booking.detail.recipientNamePlaceholder")}
                       value={recipientName}
                       onChange={(e) => setRecipientName(e.target.value)}
                     />
                   </div>
                   <div>
-                    <Label htmlFor="recipientContact">Số điện thoại hoặc Email</Label>
+                    <Label htmlFor="recipientContact">{t("booking.detail.recipientContact")}</Label>
                     <Input
                       id="recipientContact"
                       required
                       value={recipientContact}
                       onChange={(e) => setRecipientContact(e.target.value)}
-                      placeholder="VD: 0901234567 hoặc email"
+                      placeholder={t("booking.detail.recipientContactPlaceholder")}
                     />
                   </div>
                 </CardContent>
@@ -514,8 +430,7 @@ function TripDetailPageInner({
               {/* Step C: Passengers */}
               <Card>
                 <CardHeader>
-                  <CardTitle>3. Danh sách hành khách ({passengers.length})
-                  </CardTitle>
+                  <CardTitle>{t("booking.detail.stepPassengers", { count: passengers.length })}</CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3">
                   {passengers.map((p, idx) => (
@@ -524,10 +439,10 @@ function TripDetailPageInner({
                       className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface-muted p-4 sm:grid-cols-2"
                     >
                       <div className="col-span-1 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-primary sm:col-span-2">
-                        <span>Hành khách {idx + 1}</span>
+                        <span>{t("booking.detail.passengerN", { n: idx + 1 })}</span>
                         <div className="flex items-center gap-2 font-normal normal-case">
                           <span className="text-muted-foreground">
-                            {selectedSeatClass.seatClass}
+                            {seatClassLabel(t, selectedSeatClass.seatClass)}
                           </span>
                           <AssignedSeatBadge
                             seatNumber={seatSelection.selectedSeats[idx]}
@@ -536,19 +451,19 @@ function TripDetailPageInner({
                         </div>
                       </div>
                       <div>
-                        <Label className="text-xs">Họ và tên trên vé</Label>
+                        <Label className="text-xs">{t("booking.detail.passengerName")}</Label>
                         <Input
                           required
-                          placeholder="Nhập đúng theo CCCD/CMND"
+                          placeholder={t("booking.detail.passengerNamePlaceholder")}
                           value={p.passengerName}
                           onChange={(e) => updatePassenger(idx, "passengerName", e.target.value)}
                         />
                       </div>
                       <div>
-                        <Label className="text-xs">Số CMND / CCCD / Hộ chiếu</Label>
+                        <Label className="text-xs">{t("booking.detail.passengerId")}</Label>
                         <Input
                           required
-                          placeholder="VD: 079099001234"
+                          placeholder={t("booking.detail.passengerIdPlaceholder")}
                           value={p.passengerId}
                           onChange={(e) => updatePassenger(idx, "passengerId", e.target.value)}
                         />
@@ -561,15 +476,15 @@ function TripDetailPageInner({
               {/* Step D: Payment & Delivery */}
               <Card>
                 <CardHeader>
-                  <CardTitle>4. Thanh toán &amp; hình thức nhận vé</CardTitle>
+                  <CardTitle>{t("booking.detail.stepPayment")}</CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-5">
                   <div>
-                    <Label className="mb-2">Phương thức thanh toán</Label>
+                    <Label className="mb-2">{t("booking.detail.paymentMethod")}</Label>
                     <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} />
                   </div>
                   <div>
-                    <Label className="mb-2">Hình thức nhận vé</Label>
+                    <Label className="mb-2">{t("booking.detail.deliveryMethod")}</Label>
                     <DeliveryMethodSelector value={deliveryMethod} onChange={setDeliveryMethod} />
                   </div>
                 </CardContent>
@@ -582,9 +497,9 @@ function TripDetailPageInner({
         <div className="lg:col-span-5">
           <Card className="lg:sticky lg:top-24">
             <CardHeader>
-              <CardTitle>Tóm tắt đặt vé</CardTitle>
+              <CardTitle>{t("booking.detail.summaryTitle")}</CardTitle>
               <p className="text-xs text-muted-foreground">
-                Kiểm tra kỹ thông tin trước khi tạo đơn giữ chỗ
+                {t("booking.detail.summaryHint")}
               </p>
             </CardHeader>
             <CardContent className="flex flex-col gap-4 p-5">
@@ -597,8 +512,8 @@ function TripDetailPageInner({
                   <span>{trip.destinationName}</span>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Tàu <strong className="text-foreground">{trip.trainName}</strong> &middot; Khởi
-                  hành {formatDate(trip.departureTime)}
+                  {t("booking.detail.train")} <strong className="text-foreground">{trip.trainName}</strong> &middot;{" "}
+                  {t("booking.detail.departsOn", { date: formatDate(trip.departureTime) })}
                 </p>
               </div>
 
@@ -606,20 +521,20 @@ function TripDetailPageInner({
                 <>
                   <dl className="flex flex-col gap-2.5 text-sm">
                     <div className="flex items-center justify-between">
-                      <dt className="text-muted-foreground">Hạng ghế</dt>
+                      <dt className="text-muted-foreground">{t("booking.detail.seatClass")}</dt>
                       <dd className="font-semibold text-foreground">
-                        {selectedSeatClass.seatClass}
+                        {seatClassLabel(t, selectedSeatClass.seatClass)}
                       </dd>
                     </div>
                     <div className="flex items-center justify-between">
-                      <dt className="text-muted-foreground">Đơn giá</dt>
+                      <dt className="text-muted-foreground">{t("booking.detail.unitPrice")}</dt>
                       <dd className="font-medium text-foreground tabular-nums">
                         {formatVnd(effectivePrice)}
                       </dd>
                     </div>
                     <div className="flex items-center justify-between">
-                      <dt className="text-muted-foreground">Số lượng</dt>
-                      <dd className="font-semibold text-foreground">&times; {quantity} vé</dd>
+                      <dt className="text-muted-foreground">{t("booking.detail.quantity")}</dt>
+                      <dd className="font-semibold text-foreground">{t("booking.detail.quantityValue", { count: quantity })}</dd>
                     </div>
                     <SeatSummaryRow
                       effectiveAutoAssign={seatSelection.effectiveAutoAssign}
@@ -627,14 +542,14 @@ function TripDetailPageInner({
                     />
                     {flashSavings > 0 && (
                       <div className="flex items-center justify-between text-success">
-                        <dt>Tiết kiệm Flash Sale</dt>
+                        <dt>{t("booking.detail.flashSavings")}</dt>
                         <dd className="font-medium tabular-nums">-{formatVnd(flashSavings)}</dd>
                       </div>
                     )}
                   </dl>
 
                   <div className="flex items-baseline justify-between border-t border-border pt-4">
-                    <span className="text-sm font-semibold text-foreground">Tổng thanh toán</span>
+                    <span className="text-sm font-semibold text-foreground">{t("booking.detail.total")}</span>
                     <span className="text-2xl font-medium tabular-nums text-foreground">
                       {formatVnd(effectivePrice * quantity)}
                     </span>
@@ -650,18 +565,17 @@ function TripDetailPageInner({
                     size="lg"
                     className="w-full"
                   >
-                    {submitting ? "Đang tạo đơn giữ chỗ…" : "Tiếp tục thanh toán"}
+                    {submitting ? t("booking.detail.submitting") : t("booking.detail.submit")}
                   </Button>
 
                   <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
                     <ShieldCheck className="h-4 w-4 text-muted-foreground" />
-                    <span>Giữ chỗ tự động bằng khóa idempotency an toàn</span>
+                    <span>{t("booking.detail.idempotencyNote")}</span>
                   </div>
                 </>
               ) : (
                 <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
-                  Vui lòng chọn một hạng ghế ở cột bên trái để xem tổng chi phí và điền thông tin
-                  hành khách.
+                  {t("booking.detail.selectSeatClassHint")}
                 </p>
               )}
             </CardContent>

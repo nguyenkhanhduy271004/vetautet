@@ -5,11 +5,13 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, CalendarDays, PackageOpen, Receipt, TrainFront } from "lucide-react";
 import { apiGet, getErrorMessage } from "@/lib/api-client";
 import type { OrderDetail, OrdersResponse } from "@/types/api";
-import { formatDate, formatVnd } from "@/lib/format";
+import { useFormat } from "@/i18n/use-format";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Badge, statusBadgeVariant } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { cn } from "@/components/ui/cn";
+import { paymentMethodLabel, statusLabel } from "@/components/PaymentDeliverySelector";
+import { useI18n } from "@/i18n/i18n-provider";
 
 type OrderTab = "ALL" | "PENDING" | "COMPLETED" | "FAILED";
 
@@ -29,6 +31,8 @@ function SkeletonOrderRow() {
 }
 
 export default function OrdersPage() {
+  const { t } = useI18n();
+  const { formatDate, formatVnd } = useFormat();
   const [orders, setOrders] = useState<OrderDetail[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<OrderTab>("ALL");
@@ -62,9 +66,9 @@ export default function OrdersPage() {
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">Đơn đặt vé của tôi</h1>
+          <h1 className="text-2xl font-semibold text-foreground">{t("orders.title")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Theo dõi trạng thái thanh toán, giữ chỗ và lịch sử đặt vé trong 3 tháng gần đây.
+            {t("orders.subtitle")}
           </p>
         </div>
         <Link
@@ -72,7 +76,7 @@ export default function OrdersPage() {
           className="inline-flex h-10 shrink-0 items-center gap-1.5 self-start rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover sm:self-auto"
         >
           <TrainFront className="h-4 w-4" />
-          Đặt vé chuyến mới
+          {t("orders.bookNew")}
         </Link>
       </div>
 
@@ -80,10 +84,10 @@ export default function OrdersPage() {
       <div className="mb-5 flex flex-wrap gap-1.5 rounded-xl border border-border bg-surface p-2 shadow-[var(--shadow-card)]">
         {(
           [
-            { key: "ALL", label: "Tất cả đơn" },
-            { key: "PENDING", label: "Chờ thanh toán / Đang xử lý" },
-            { key: "COMPLETED", label: "Đã hoàn tất" },
-            { key: "FAILED", label: "Đã hủy / Hết hạn" },
+            { key: "ALL", label: t("orders.tabs.all") },
+            { key: "PENDING", label: t("orders.tabs.pending") },
+            { key: "COMPLETED", label: t("orders.tabs.completed") },
+            { key: "FAILED", label: t("orders.tabs.failed") },
           ] as const
         ).map((tab) => (
           <button
@@ -115,14 +119,14 @@ export default function OrdersPage() {
       {filteredOrders && filteredOrders.length === 0 && (
         <EmptyState
           icon={PackageOpen}
-          title="Chưa có đơn hàng nào trong mục này"
-          description="Các vé tàu bạn đặt sẽ hiển thị tại đây để bạn theo dõi và thanh toán."
+          title={t("orders.emptyTitle")}
+          description={t("orders.emptyDescription")}
           action={
             <Link
               href="/"
               className="mt-2 inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary-hover"
             >
-              Tìm chuyến tàu ngay
+              {t("orders.findTrains")}
             </Link>
           }
         />
@@ -152,7 +156,9 @@ export default function OrdersPage() {
                     <span className="font-mono text-base font-semibold text-foreground">
                       {order.orderNumber}
                     </span>
-                    <Badge variant={statusBadgeVariant(order.status)}>{order.status}</Badge>
+                    <Badge variant={statusBadgeVariant(order.status)}>
+                      {statusLabel(t, order.status)}
+                    </Badge>
                   </div>
                   {routeLabel && (
                     <p className="mt-1 text-sm font-semibold text-foreground">{routeLabel}</p>
@@ -163,11 +169,11 @@ export default function OrdersPage() {
                       {formatDate(order.orderDate)}
                     </span>
                     <span>&middot;</span>
-                    <span>{order.quantity} vé</span>
+                    <span>{t("orders.ticketCount", { count: order.quantity })}</span>
                     {order.paymentMethod && (
                       <>
                         <span>&middot;</span>
-                        <span>{order.paymentMethod}</span>
+                        <span>{paymentMethodLabel(t, order.paymentMethod)}</span>
                       </>
                     )}
                   </p>
@@ -176,7 +182,7 @@ export default function OrdersPage() {
 
               <div className="flex items-center justify-between gap-4 border-t border-border pt-3 sm:border-t-0 sm:pt-0">
                 <div className="sm:text-right">
-                  <p className="text-xs text-muted-foreground">Tổng tiền</p>
+                  <p className="text-xs text-muted-foreground">{t("orders.total")}</p>
                   <p className="text-lg font-medium tabular-nums text-foreground">
                     {formatVnd(order.totalAmount)}
                   </p>
@@ -189,7 +195,7 @@ export default function OrdersPage() {
                       : "border border-border-strong bg-surface-muted text-foreground group-hover:border-primary",
                   )}
                 >
-                  {isCreated ? "Thanh toán" : "Chi tiết"}
+                  {isCreated ? t("orders.pay") : t("orders.details")}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </span>
               </div>

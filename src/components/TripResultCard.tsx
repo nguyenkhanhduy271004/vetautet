@@ -1,10 +1,14 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowRight, Clock, TrainFront, Zap } from "lucide-react";
 import type { TripSearchResult } from "@/types/api";
-import { formatDayMonth, formatDuration, formatTime, formatVnd } from "@/lib/format";
+import { useFormat } from "@/i18n/use-format";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { cn } from "@/components/ui/cn";
+import { useI18n } from "@/i18n/i18n-provider";
+import { seatClassLabel } from "@/components/SeatMap";
 
 export function TripResultCard({
   trip,
@@ -17,6 +21,8 @@ export function TripResultCard({
   destination: string;
   date: string;
 }) {
+  const { t } = useI18n();
+  const { formatDayMonth, formatDuration, formatTime, formatVnd } = useFormat();
   const baseParams = new URLSearchParams({ origin, destination, date });
   const depDay = formatDayMonth(trip.departureTime);
   const arrDay = formatDayMonth(trip.arrivalTime);
@@ -44,15 +50,15 @@ export function TripResultCard({
               {hasFlashDeal && (
                 <Badge variant="accent">
                   <Zap className="h-3 w-3" />
-                  Giá Flash Sale
+                  {t("trips.card.flashSale")}
                 </Badge>
               )}
               {totalSeatsLeft > 0 && totalSeatsLeft <= 10 && (
-                <Badge variant="danger">Chỉ còn {totalSeatsLeft} chỗ</Badge>
+                <Badge variant="danger">{t("trips.card.onlyLeft", { count: totalSeatsLeft })}</Badge>
               )}
             </div>
             <span className="text-xs font-medium text-muted-foreground">
-              {trip.seatClasses?.length ?? 0} hạng chỗ mở bán
+              {t("trips.card.seatClassesOnSale", { count: trip.seatClasses?.length ?? 0 })}
             </span>
           </div>
 
@@ -66,7 +72,7 @@ export function TripResultCard({
                 <span className="text-xs font-medium text-muted-foreground">{depDay}</span>
               </div>
               <p className="mt-0.5 text-sm font-semibold text-foreground">{trip.originName}</p>
-              <span className="font-mono text-xs text-muted-foreground">Ga {trip.originCode}</span>
+              <span className="font-mono text-xs text-muted-foreground">{t("trips.card.station", { code: trip.originCode })}</span>
             </div>
 
             <div className="flex flex-col items-center px-2 text-center">
@@ -81,7 +87,7 @@ export function TripResultCard({
                 <span className="h-0.5 flex-1 bg-border-strong" />
                 <span className="h-2 w-2 rounded-full bg-accent" />
               </div>
-              <span className="text-xs text-muted-foreground">Chạy thẳng</span>
+              <span className="text-xs text-muted-foreground">{t("trips.card.direct")}</span>
             </div>
 
             <div className="text-right">
@@ -93,14 +99,14 @@ export function TripResultCard({
                   {arrDay}
                   {overnight && (
                     <span className="ml-1 text-xs text-muted-foreground">
-                      +1 ngày
+                      {t("trips.card.nextDay")}
                     </span>
                   )}
                 </span>
               </div>
               <p className="mt-0.5 text-sm font-semibold text-foreground">{trip.destinationName}</p>
               <span className="font-mono text-xs text-muted-foreground">
-                Ga {trip.destinationCode}
+                {t("trips.card.station", { code: trip.destinationCode })}
               </span>
             </div>
           </div>
@@ -127,7 +133,7 @@ export function TripResultCard({
                         : "border-border bg-surface hover:border-border-strong hover:bg-surface-hover",
                     )}
                   >
-                    <span className="font-semibold text-foreground">{sc.seatClass}</span>
+                    <span className="font-semibold text-foreground">{seatClassLabel(t, sc.seatClass)}</span>
                     <div className="mt-0.5 flex items-center gap-2">
                       <span className="font-medium tabular-nums text-foreground">
                         {formatVnd(price)}
@@ -142,7 +148,7 @@ export function TripResultCard({
                               : "text-muted-foreground",
                         )}
                       >
-                        {soldOut ? "Hết chỗ" : `Còn ${sc.stockAvailable}`}
+                        {soldOut ? t("trips.card.soldOut") : t("trips.card.left", { count: sc.stockAvailable })}
                       </span>
                     </div>
                   </Link>
@@ -155,17 +161,17 @@ export function TripResultCard({
         {/* Right Price & CTA column */}
         <div className="flex flex-row items-center justify-between gap-4 border-t border-border bg-surface-muted/70 px-4 py-4 lg:w-52 lg:flex-col lg:items-end lg:justify-center lg:border-l lg:border-t-0 lg:px-5">
           <div className="lg:text-right">
-            <p className="text-xs font-medium text-muted-foreground">Giá vé chỉ từ</p>
+            <p className="text-xs font-medium text-muted-foreground">{t("trips.card.priceFrom")}</p>
             <p className="mt-0.5 text-2xl font-medium tabular-nums text-foreground">
               {formatVnd(trip.lowestPrice)}
             </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">/ hành khách</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{t("trips.card.perPassenger")}</p>
           </div>
           <Link
             href={`/trips/${trip.tripId}?${baseParams.toString()}`}
             className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-accent px-5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-accent-hover lg:w-full"
           >
-            Chọn chuyến
+            {t("trips.card.select")}
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>

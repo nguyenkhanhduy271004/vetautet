@@ -3,9 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { TrainFront } from "lucide-react";
+import { useI18n } from "@/i18n/i18n-provider";
+import type { MessageKey } from "@/i18n/translate";
+
+const FOOTER_LINKS: [string, MessageKey][] = [
+  ["/", "nav.footer.findTrips"],
+  ["/tickets", "nav.footer.flashSale"],
+  ["/orders", "nav.footer.myOrders"],
+  ["/profile", "nav.footer.account"],
+];
 
 export function SiteFooter() {
   const pathname = usePathname();
+  const { t } = useI18n();
   if (pathname === "/login" || pathname === "/register" || pathname.startsWith("/admin")) {
     return null;
   }
@@ -24,23 +34,17 @@ export function SiteFooter() {
               </span>
             </Link>
             <p className="mt-4 max-w-md leading-relaxed">
-              Đặt vé tàu hỏa trực tuyến cho mùa Tết và hành trình xuyên Việt. Tìm chuyến theo ga,
-              giữ chỗ ngay khi đặt và theo dõi trạng thái đơn hàng.
+              {t("nav.footer.tagline")}
             </p>
           </div>
 
           <div>
-            <h3 className="mb-4 font-medium text-foreground">Đặt vé</h3>
+            <h3 className="mb-4 font-medium text-foreground">{t("nav.footer.booking")}</h3>
             <ul className="flex flex-col gap-2">
-              {[
-                ["/", "Tìm chuyến tàu"],
-                ["/tickets", "Vé Flash Sale"],
-                ["/orders", "Đơn hàng của tôi"],
-                ["/profile", "Tài khoản"],
-              ].map(([href, label]) => (
+              {FOOTER_LINKS.map(([href, label]) => (
                 <li key={href}>
                   <Link href={href} className="transition-colors hover:text-foreground">
-                    {label}
+                    {t(label)}
                   </Link>
                 </li>
               ))}
@@ -48,8 +52,8 @@ export function SiteFooter() {
           </div>
 
           <div>
-            <h3 className="mb-4 font-medium text-foreground">Thanh toán</h3>
-            <p className="leading-relaxed">VNPay, MoMo, thẻ tín dụng, tiền mặt</p>
+            <h3 className="mb-4 font-medium text-foreground">{t("nav.footer.payment")}</h3>
+            <p className="leading-relaxed">{t("nav.footer.paymentMethods")}</p>
           </div>
         </div>
 

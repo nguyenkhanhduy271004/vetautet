@@ -3,58 +3,101 @@
 import { Banknote, CheckCircle2, CreditCard, Mail, QrCode, Smartphone, Truck } from "lucide-react";
 import type { DeliveryMethod, PaymentMethod } from "@/types/api";
 import { cn } from "@/components/ui/cn";
+import { useI18n } from "@/i18n/i18n-provider";
+import type { MessageKey } from "@/i18n/translate";
 
 export const PAYMENT_OPTIONS: Array<{
   value: PaymentMethod;
-  label: string;
-  description: string;
+  label: MessageKey;
+  description: MessageKey;
   icon: typeof Banknote;
 }> = [
   {
     value: "VNPAY",
-    label: "VNPay QR / ATM",
-    description: "Quét mã QR hoặc thẻ nội địa",
+    label: "checkout.payment.methods.VNPAY.label",
+    description: "checkout.payment.methods.VNPAY.description",
     icon: QrCode,
   },
   {
     value: "MOMO",
-    label: "Ví MoMo",
-    description: "Thanh toán nhanh qua ví điện tử",
+    label: "checkout.payment.methods.MOMO.label",
+    description: "checkout.payment.methods.MOMO.description",
     icon: Smartphone,
   },
   {
     value: "CREDIT_CARD",
-    label: "Thẻ tín dụng / Ghi nợ",
-    description: "Visa, Mastercard, JCB",
+    label: "checkout.payment.methods.CREDIT_CARD.label",
+    description: "checkout.payment.methods.CREDIT_CARD.description",
     icon: CreditCard,
   },
   {
     value: "CASH",
-    label: "Tiền mặt",
-    description: "Thanh toán tại quầy / khi nhận vé",
+    label: "checkout.payment.methods.CASH.label",
+    description: "checkout.payment.methods.CASH.description",
     icon: Banknote,
   },
 ];
 
 export const DELIVERY_OPTIONS: Array<{
   value: DeliveryMethod;
-  label: string;
-  description: string;
+  label: MessageKey;
+  description: MessageKey;
   icon: typeof Mail;
 }> = [
   {
     value: "E_TICKET",
-    label: "Vé điện tử (E-Ticket)",
-    description: "Nhận mã vé trực tuyến ngay sau khi hoàn tất",
+    label: "checkout.payment.delivery.E_TICKET.label",
+    description: "checkout.payment.delivery.E_TICKET.description",
     icon: Mail,
   },
   {
     value: "POSTAL",
-    label: "Chuyển phát vé giấy",
-    description: "Giao vé tận nơi qua đơn vị vận chuyển",
+    label: "checkout.payment.delivery.POSTAL.label",
+    description: "checkout.payment.delivery.POSTAL.description",
     icon: Truck,
   },
 ];
+
+/** Human label for a payment method code; unknown codes are shown as-is. */
+export function paymentMethodLabel(
+  t: (key: MessageKey) => string,
+  method: string | null | undefined,
+): string {
+  if (!method) return "-";
+  const opt = PAYMENT_OPTIONS.find((o) => o.value === method.toUpperCase());
+  return opt ? t(opt.label) : method;
+}
+
+const STATUS_KEYS: Record<string, MessageKey> = {
+  CREATED: "orders.status.CREATED",
+  PAYMENT_PROCESSING: "orders.status.PAYMENT_PROCESSING",
+  PAID: "orders.status.PAID",
+  INVENTORY_CONFIRMED: "orders.status.INVENTORY_CONFIRMED",
+  SHIPPING_ARRANGED: "orders.status.SHIPPING_ARRANGED",
+  COMPLETED: "orders.status.COMPLETED",
+  CANCELLED: "orders.status.CANCELLED",
+  CANCELED: "orders.status.CANCELED",
+  FAILED: "orders.status.FAILED",
+  EXPIRED: "orders.status.EXPIRED",
+  PENDING: "orders.status.PENDING",
+  PROCESSING: "orders.status.PROCESSING",
+  CAPTURED: "orders.status.CAPTURED",
+  REFUNDED: "orders.status.REFUNDED",
+  ARRANGED: "orders.status.ARRANGED",
+  SHIPPED: "orders.status.SHIPPED",
+  DELIVERED: "orders.status.DELIVERED",
+  SUCCESS: "orders.status.SUCCESS",
+};
+
+/** Human label for an order / payment / shipping status code; unknown codes are shown as-is. */
+export function statusLabel(
+  t: (key: MessageKey) => string,
+  status: string | null | undefined,
+): string {
+  if (!status) return "-";
+  const key = STATUS_KEYS[status.toUpperCase()];
+  return key ? t(key) : status;
+}
 
 export function PaymentMethodSelector({
   value,
@@ -65,6 +108,7 @@ export function PaymentMethodSelector({
   onChange: (next: PaymentMethod) => void;
   columns?: 2 | 4;
 }) {
+  const { t } = useI18n();
   return (
     <div
       className={cn(
@@ -97,10 +141,10 @@ export function PaymentMethodSelector({
             </span>
             <span className="min-w-0 flex-1">
               <span className="flex items-center justify-between gap-1 text-sm font-semibold text-foreground">
-                {opt.label}
+                {t(opt.label)}
                 {selected && <CheckCircle2 className="h-4 w-4 shrink-0 text-muted-foreground" />}
               </span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">{opt.description}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{t(opt.description)}</span>
             </span>
           </button>
         );
@@ -116,6 +160,7 @@ export function DeliveryMethodSelector({
   value: DeliveryMethod;
   onChange: (next: DeliveryMethod) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
       {DELIVERY_OPTIONS.map((opt) => {
@@ -143,10 +188,10 @@ export function DeliveryMethodSelector({
             </span>
             <span className="min-w-0 flex-1">
               <span className="flex items-center justify-between gap-1 text-sm font-semibold text-foreground">
-                {opt.label}
+                {t(opt.label)}
                 {selected && <CheckCircle2 className="h-4 w-4 shrink-0 text-muted-foreground" />}
               </span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">{opt.description}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{t(opt.description)}</span>
             </span>
           </button>
         );

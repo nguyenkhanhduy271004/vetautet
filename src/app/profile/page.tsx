@@ -8,15 +8,24 @@ import { apiPatch, apiPostForm, getErrorMessage, resolveApiUrl } from "@/lib/api
 import type { User } from "@/types/api";
 import { ErrorBanner, SuccessBanner } from "@/components/ErrorBanner";
 import { Spinner } from "@/components/Spinner";
-import { formatDate } from "@/lib/format";
+import { useFormat } from "@/i18n/use-format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
+import { useI18n } from "@/i18n/i18n-provider";
+import type { MessageKey } from "@/i18n/translate";
+
+const ROLE_LABELS: Record<string, MessageKey> = {
+  ADMIN: "profile.roles.ADMIN",
+  USER: "profile.roles.USER",
+};
 
 export default function ProfilePage() {
   const { user, isLoading, setUser } = useAuth();
+  const { t } = useI18n();
+  const { formatDate } = useFormat();
   const [email, setEmail] = useState("");
   const [savingEmail, setSavingEmail] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
@@ -40,7 +49,7 @@ export default function ProfilePage() {
     try {
       const updated = await apiPatch<User>("/users/me", { email: email || undefined });
       setUser(updated);
-      setEmailSuccess("Đã cập nhật thông tin tài khoản.");
+      setEmailSuccess(t("profile.email.saved"));
     } catch (err) {
       setEmailError(getErrorMessage(err));
     } finally {
@@ -78,11 +87,11 @@ export default function ProfilePage() {
     await uploadAvatar(file);
   };
 
-  if (isLoading) return <Spinner label="Đang tải thông tin tài khoản…" />;
+  if (isLoading) return <Spinner label={t("profile.loading")} />;
   if (!user) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6">
-        <ErrorBanner message="Bạn cần đăng nhập để xem thông tin tài khoản." />
+        <ErrorBanner message={t("profile.loginRequired")} />
       </div>
     );
   }
@@ -92,9 +101,9 @@ export default function ProfilePage() {
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-foreground">Tài khoản của tôi</h1>
+        <h1 className="text-2xl font-semibold text-foreground">{t("profile.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Quản lý ảnh đại diện, email liên hệ và trạng thái tài khoản đặt vé.
+          {t("profile.subtitle")}
         </p>
       </div>
 
@@ -103,7 +112,7 @@ export default function ProfilePage() {
         <div className="flex flex-col gap-5 lg:col-span-5">
           <Card>
             <CardHeader>
-              <CardTitle>Ảnh đại diện</CardTitle>
+              <CardTitle>{t("profile.avatar.title")}</CardTitle>
             </CardHeader>
             <CardContent className="p-5">
               <ErrorBanner message={avatarError} />
@@ -128,7 +137,7 @@ export default function ProfilePage() {
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={avatarUrl}
-                      alt="Avatar"
+                      alt={t("profile.avatar.alt")}
                       className="h-20 w-20 rounded-full object-cover ring-2 ring-border"
                     />
                   ) : (
@@ -143,10 +152,10 @@ export default function ProfilePage() {
                 <span>
                   <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                     <UploadCloud className="h-4 w-4 text-muted-foreground" />
-                    {uploading ? "Đang tải lên…" : "Nhấn hoặc kéo ảnh vào đây"}
+                    {uploading ? t("profile.avatar.uploading") : t("profile.avatar.dropHint")}
                   </span>
                   <span className="mt-1 block text-xs text-muted-foreground">
-                    Hỗ trợ định dạng PNG hoặc JPG.
+                    {t("profile.avatar.formats")}
                   </span>
                 </span>
               </button>
@@ -164,7 +173,7 @@ export default function ProfilePage() {
           <Card>
             <CardContent className="flex flex-col gap-2.5 p-5">
               <p className="text-xs font-semibold text-muted-foreground">
-                Lối tắt nhanh
+                {t("profile.shortcuts.title")}
               </p>
               <Link
                 href="/orders"
@@ -172,7 +181,7 @@ export default function ProfilePage() {
               >
                 <span className="flex items-center gap-2">
                   <TicketCheck className="h-4 w-4 text-muted-foreground" />
-                  Đơn đặt vé của tôi
+                  {t("profile.shortcuts.orders")}
                 </span>
               </Link>
               <Link
@@ -181,7 +190,7 @@ export default function ProfilePage() {
               >
                 <span className="flex items-center gap-2">
                   <TrainFront className="h-4 w-4 text-muted-foreground" />
-                  Tìm chuyến tàu mới
+                  {t("profile.shortcuts.newTrip")}
                 </span>
               </Link>
             </CardContent>
@@ -192,27 +201,26 @@ export default function ProfilePage() {
         <div className="flex flex-col gap-5 lg:col-span-7">
           <Card>
             <CardHeader>
-              <CardTitle>Thông tin tài khoản
-              </CardTitle>
+              <CardTitle>{t("profile.info.title")}</CardTitle>
             </CardHeader>
             <CardContent>
               <dl className="grid grid-cols-2 gap-y-3.5 text-sm text-foreground">
-                <dt className="text-muted-foreground">Tên đăng nhập</dt>
+                <dt className="text-muted-foreground">{t("profile.info.username")}</dt>
                 <dd className="font-semibold">{user.username}</dd>
-                <dt className="text-muted-foreground">Vai trò</dt>
+                <dt className="text-muted-foreground">{t("profile.info.role")}</dt>
                 <dd>
                   <Badge variant={user.role === "ADMIN" ? "primary" : "neutral"}>
                     {user.role === "ADMIN" && <ShieldCheck className="h-3 w-3" />}
-                    {user.role}
+                    {ROLE_LABELS[user.role] ? t(ROLE_LABELS[user.role]) : user.role}
                   </Badge>
                 </dd>
-                <dt className="text-muted-foreground">Trạng thái</dt>
+                <dt className="text-muted-foreground">{t("profile.info.status")}</dt>
                 <dd>
                   <Badge variant={user.isActive ? "success" : "danger"}>
-                    {user.isActive ? "Đang hoạt động" : "Tạm khóa"}
+                    {user.isActive ? t("profile.info.active") : t("profile.info.locked")}
                   </Badge>
                 </dd>
-                <dt className="text-muted-foreground">Ngày tham gia</dt>
+                <dt className="text-muted-foreground">{t("profile.info.joined")}</dt>
                 <dd>{formatDate(user.createdAt)}</dd>
               </dl>
             </CardContent>
@@ -220,14 +228,14 @@ export default function ProfilePage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Cập nhật email nhận thông báo vé</CardTitle>
+              <CardTitle>{t("profile.email.title")}</CardTitle>
             </CardHeader>
             <form onSubmit={handleEmailSave}>
               <CardContent className="flex flex-col gap-4">
                 <ErrorBanner message={emailError} />
                 <SuccessBanner message={emailSuccess} />
                 <div>
-                  <Label htmlFor="email">Địa chỉ email</Label>
+                  <Label htmlFor="email">{t("profile.email.label")}</Label>
                   <Input
                     id="email"
                     type="email"
@@ -238,7 +246,7 @@ export default function ProfilePage() {
                 </div>
                 <Button type="submit" variant="primary" loading={savingEmail} className="w-fit">
                   <Save className="h-4 w-4" />
-                  {savingEmail ? "Đang lưu…" : "Lưu thay đổi"}
+                  {savingEmail ? t("common.saving") : t("profile.email.submit")}
                 </Button>
               </CardContent>
             </form>

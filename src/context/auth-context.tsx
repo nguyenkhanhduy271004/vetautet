@@ -17,6 +17,7 @@ import {
   getAccessToken,
   getRefreshToken,
   setTokens,
+  syncSessionHint,
 } from "@/lib/api-client";
 import { decodeJwt } from "@/lib/jwt";
 
@@ -51,6 +52,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const token = getAccessToken();
+    // Sessions created before the proxy existed have tokens but no cookie hint yet.
+    syncSessionHint();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- hydrate auth state from localStorage on mount
     setAccessToken(token);
     if (token) {

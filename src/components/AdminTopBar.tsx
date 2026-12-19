@@ -6,18 +6,25 @@ import { LogOut, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { resolveApiUrl } from "@/lib/api-client";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { NotificationBell } from "@/components/admin/NotificationBell";
 import { cn } from "@/components/ui/cn";
+import { useI18n } from "@/i18n/i18n-provider";
+import type { MessageKey } from "@/i18n/translate";
 
-const adminTabs = [
-  { href: "/admin", label: "Tổng quan", exact: true },
-  { href: "/admin/users", label: "Người dùng", exact: false },
-  { href: "/admin/saga", label: "Saga và tồn kho", exact: false },
+const adminTabs: { href: string; label: MessageKey; exact: boolean }[] = [
+  { href: "/admin", label: "admin.tabs.overview", exact: true },
+  { href: "/admin/users", label: "admin.tabs.users", exact: false },
+  { href: "/admin/saga", label: "admin.tabs.saga", exact: false },
+  { href: "/admin/notifications", label: "admin.tabs.notifications", exact: false },
+  { href: "/admin/i18n", label: "admin.tabs.i18n", exact: false },
 ];
 
 export function AdminTopBar() {
   const router = useRouter();
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const { t } = useI18n();
   const avatarUrl = resolveApiUrl(user?.avatarPath);
 
   const handleLogout = async () => {
@@ -36,7 +43,7 @@ export function AdminTopBar() {
             vetautet<span className="text-muted-foreground">.vn</span>
           </span>
           <span className="hidden rounded-md border border-border px-2 py-0.5 text-xs text-muted-foreground md:inline">
-            Quản trị
+            {t("admin.brand")}
           </span>
         </Link>
 
@@ -57,20 +64,22 @@ export function AdminTopBar() {
                     : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
                 )}
               >
-                {tab.label}
+                {t(tab.label)}
               </Link>
             );
           })}
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
+          <NotificationBell />
+          <LanguageSwitcher />
           <ThemeToggle />
           <div className="flex h-9 items-center gap-2 px-2">
             {avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={avatarUrl}
-                alt={user?.username ?? "Avatar"}
+                alt={user?.username ?? t("admin.avatarAlt")}
                 className="h-7 w-7 rounded-full object-cover"
               />
             ) : (
@@ -84,11 +93,11 @@ export function AdminTopBar() {
           </div>
           <button
             onClick={handleLogout}
-            title="Đăng xuất"
+            title={t("common.logout")}
             className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
           >
             <LogOut className="h-4 w-4" strokeWidth={1.5} />
-            <span className="hidden sm:inline">Đăng xuất</span>
+            <span className="hidden sm:inline">{t("common.logout")}</span>
           </button>
         </div>
       </div>

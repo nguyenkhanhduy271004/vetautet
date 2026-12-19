@@ -129,6 +129,35 @@ export interface SagaStockResponse {
   warmed: boolean;
 }
 
+// --- Admin notifications (SSE) ---
+
+export type AdminNotificationType = "ORDER_PLACED" | "ORDER_PAYMENT_SUBMITTED";
+
+export interface AdminNotification {
+  id: number;
+  type: AdminNotificationType;
+  title: string;
+  message: string;
+  data: {
+    orderNumber?: string;
+    userId?: number;
+    username?: string;
+    quantity?: number;
+    totalAmount?: number;
+    paymentMethod?: string;
+    orderStatus?: string;
+    occurredAt?: string;
+  };
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminNotificationListResponse {
+  items: AdminNotification[];
+  unreadCount: number;
+  hasMore: boolean;
+}
+
 export interface SimpleMessageResponse {
   message: string;
 }
@@ -201,3 +230,25 @@ export type TripSortOption =
   | "PRICE_DESC"
   | "DEPARTURE_ASC"
   | "DURATION_ASC";
+
+// --- Admin i18n message editor ---
+
+export interface I18nMessageItem {
+  key: string;
+  vi: string | null;
+  en: string | null;
+  updatedAt: string | null;
+}
+
+export interface I18nMessageListResponse {
+  items: I18nMessageItem[];
+}
+
+export interface I18nMessageUpdateRequest {
+  vi?: string;
+  en?: string;
+}
+
+export interface I18nReloadResponse {
+  count: number;
+}

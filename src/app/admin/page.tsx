@@ -1,36 +1,50 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, GitBranch, LayoutDashboard, Users } from "lucide-react";
+import { ArrowRight, Bell, GitBranch, Languages, LayoutDashboard, Users } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { Spinner } from "@/components/Spinner";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { AdminHeader } from "@/components/AdminHeader";
+import { useI18n } from "@/i18n/i18n-provider";
+import type { MessageKey } from "@/i18n/translate";
 
-const sections = [
+const sections: { href: string; title: MessageKey; description: MessageKey; icon: typeof Users }[] = [
   {
     href: "/admin/users",
-    title: "Quản lý người dùng",
-    description: "Danh sách tài khoản, phân quyền và khóa hoặc mở tài khoản",
+    title: "admin.home.sections.users.title",
+    description: "admin.home.sections.users.description",
     icon: Users,
   },
   {
     href: "/admin/saga",
-    title: "Saga và tồn kho",
-    description:
-      "Trạng thái saga theo mã đơn, tồn kho Redis theo mã vé, đồng bộ Kafka partitions",
+    title: "admin.home.sections.saga.title",
+    description: "admin.home.sections.saga.description",
     icon: GitBranch,
+  },
+  {
+    href: "/admin/notifications",
+    title: "admin.home.sections.notifications.title",
+    description: "admin.home.sections.notifications.description",
+    icon: Bell,
+  },
+  {
+    href: "/admin/i18n",
+    title: "admin.home.sections.i18n.title",
+    description: "admin.home.sections.i18n.description",
+    icon: Languages,
   },
 ];
 
 export default function AdminHomePage() {
   const { role, isLoading } = useAuth();
+  const { t } = useI18n();
 
-  if (isLoading) return <Spinner label="Đang tải quyền quản trị…" />;
+  if (isLoading) return <Spinner label={t("common.loadingAdmin")} />;
   if (role !== "ADMIN") {
     return (
       <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-        <ErrorBanner message="Khu vực này chỉ dành cho quản trị viên" />
+        <ErrorBanner message={t("common.adminOnly")} />
       </div>
     );
   }
@@ -38,8 +52,8 @@ export default function AdminHomePage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
       <AdminHeader
-        title="Tổng quan"
-        description="Người dùng và hạ tầng xử lý đơn"
+        title={t("admin.home.title")}
+        description={t("admin.home.description")}
         icon={LayoutDashboard}
       />
 
@@ -54,8 +68,8 @@ export default function AdminHomePage() {
             >
               <Icon className="h-[18px] w-[18px] shrink-0 text-muted-foreground" strokeWidth={1.5} />
               <div className="min-w-0 flex-1">
-                <h2 className="text-sm font-medium text-foreground">{section.title}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{section.description}</p>
+                <h2 className="text-sm font-medium text-foreground">{t(section.title)}</h2>
+                <p className="mt-1 text-sm text-muted-foreground">{t(section.description)}</p>
               </div>
               <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" strokeWidth={1.5} />
             </Link>

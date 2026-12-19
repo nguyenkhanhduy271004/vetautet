@@ -1,4 +1,14 @@
 import type { ApiErrorBody, AuthResponse } from "@/types/api";
+import { getActiveLocale } from "@/i18n/active-locale";
+import { MESSAGES } from "@/i18n/messages";
+import { translate, type MessageKey } from "@/i18n/translate";
+import { decodeJwt } from "@/lib/jwt";
+import { writeSessionHint } from "@/lib/session-hint";
+
+/** Translates a fallback message outside React using the active locale. */
+function tr(key: MessageKey): string {
+  return translate(MESSAGES[getActiveLocale()], key);
+}
 
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
@@ -13,7 +23,7 @@ export class ApiError extends Error {
 
   constructor(body: ApiErrorBody) {
     const msg = Array.isArray(body.message) ? body.message.join(", ") : body.message;
-    super(msg || "Request failed");
+    super(msg || tr("common.requestFailed"));
     this.name = "ApiError";
     this.statusCode = body.statusCode;
     this.error = body.error;
@@ -35,12 +45,20 @@ export function setTokens(accessToken: string, refreshToken: string) {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
   window.localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+  syncSessionHint();
 }
 
 export function clearTokens() {
   if (typeof window === "undefined") return;
   window.localStorage.removeItem(ACCESS_TOKEN_KEY);
   window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+  writeSessionHint(null);
+}
+
+/** Re-derives the proxy's session cookie from the stored tokens (also run once on app start). */
+export function syncSessionHint() {
+  const accessToken = getAccessToken();
+  writeSessionHint(accessToken && getRefreshToken() ? (decodeJwt(accessToken)?.role ?? null) : null);
 }
 
 /** Prefixes a relative path (e.g. avatarPath) returned by the API with the base URL. */
@@ -60,9 +78,9 @@ async function parseErrorBody(res: Response): Promise<ApiErrorBody> {
         error: data.error ?? "Error",
       };
     }
-    return { statusCode: res.status, message: res.statusText || "Request failed", error: "Error" };
+    return { statusCode: res.status, message: res.statusText || tr("common.requestFailed"), error: "Error" };
   } catch {
-    return { statusCode: res.status, message: res.statusText || "Request failed", error: "Error" };
+    return { statusCode: res.status, message: res.statusText || tr("common.requestFailed"), error: "Error" };
   }
 }
 
@@ -75,6 +93,8 @@ function buildHeaders(options: RequestInit, token: string | null): Headers {
   if (token) {
     headers.set("Authorization", `Bearer ${token}`);
   }
+  // The gateway translates error messages (and notification texts) into this language.
+  if (!headers.has("Accept-Language")) headers.set("Accept-Language", getActiveLocale());
   return headers;
 }
 
@@ -90,11 +110,11 @@ let refreshPromise: Promise<AuthResponse> | null = null;
 async function performRefresh(): Promise<AuthResponse> {
   const refreshToken = getRefreshToken();
   if (!refreshToken) {
-    throw new ApiError({ statusCode: 401, message: "Not authenticated", error: "Unauthorized" });
+    throw new ApiError({ statusCode: 401, message: tr("common.notAuthenticated"), error: "Unauthorized" });
   }
   const res = await fetch(`${API_BASE_URL}/auth/refresh`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "Accept-Language": getActiveLocale() },
     body: JSON.stringify({ refreshToken }),
   });
   if (!res.ok) {
@@ -104,6 +124,16 @@ async function performRefresh(): Promise<AuthResponse> {
   const data = (await res.json()) as AuthResponse;
   setTokens(data.accessToken, data.refreshToken);
   return data;
+}
+
+/** Refreshes the access token once (shared with concurrent apiFetch refreshes). Used by the SSE client. */
+export async function refreshAccessToken(): Promise<string> {
+  try {
+    refreshPromise = refreshPromise ?? performRefresh();
+    return (await refreshPromise).accessToken;
+  } finally {
+    refreshPromise = null;
+  }
 }
 
 function redirectToLogin() {
@@ -143,7 +173,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
       redirectToLogin();
       throw err instanceof ApiError
         ? err
-        : new ApiError({ statusCode: 401, message: "Session expired", error: "Unauthorized" });
+        : new ApiError({ statusCode: 401, message: tr("common.sessionExpired"), error: "Unauthorized" });
     } finally {
       refreshPromise = null;
     }
@@ -187,6 +217,10 @@ export function apiPatch<T>(path: string, body?: unknown, options: ApiFetchOptio
   });
 }
 
+export function apiPatchNoBody(path: string, options: ApiFetchOptions = {}): Promise<void> {
+  return apiFetch<void>(path, { ...options, method: "PATCH" });
+}
+
 export function apiPostForm<T>(path: string, form: FormData, options: ApiFetchOptions = {}): Promise<T> {
   return apiFetch<T>(path, { ...options, method: "POST", body: form });
 }
@@ -194,5 +228,5 @@ export function apiPostForm<T>(path: string, form: FormData, options: ApiFetchOp
 export function getErrorMessage(err: unknown): string {
   if (err instanceof ApiError) return err.message;
   if (err instanceof Error) return err.message;
-  return "Something went wrong";
+  return tr("common.somethingWentWrong");
 }

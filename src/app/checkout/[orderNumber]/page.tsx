@@ -5,10 +5,15 @@ import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, CheckCircle2, Clock, CreditCard, Package, PartyPopper, RefreshCw, ShieldCheck, TicketCheck, Truck, X } from "lucide-react";
 import { apiGet, apiPost, getErrorMessage } from "@/lib/api-client";
 import type { OrderDetail, PaymentMethod, PlaceOrderResponse } from "@/types/api";
-import { formatDate, formatVnd, isTerminalOrderStatus } from "@/lib/format";
+import { isTerminalOrderStatus } from "@/lib/format";
+import { useFormat } from "@/i18n/use-format";
 import { ErrorBanner, SuccessBanner } from "@/components/ErrorBanner";
 import { BookingStepper } from "@/components/BookingStepper";
-import { PaymentMethodSelector } from "@/components/PaymentDeliverySelector";
+import {
+  PaymentMethodSelector,
+  paymentMethodLabel,
+  statusLabel,
+} from "@/components/PaymentDeliverySelector";
 import { SkeletonCard } from "@/components/ui/Skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge, statusBadgeVariant } from "@/components/ui/Badge";
@@ -23,18 +28,20 @@ import {
   Th,
 } from "@/components/ui/Table";
 import { cn } from "@/components/ui/cn";
+import { useI18n } from "@/i18n/i18n-provider";
+import type { MessageKey } from "@/i18n/translate";
 
 const POLL_INTERVAL_MS = 3000;
 
 const FAILED_STATUSES = new Set(["CANCELLED", "EXPIRED", "FAILED"]);
 
-const STEPS = [
-  { key: "created", label: "Tạo đơn", icon: Check },
-  { key: "payment", label: "Thanh toán", icon: CreditCard },
-  { key: "inventory", label: "Giữ chỗ", icon: Package },
-  { key: "shipping", label: "Phát hành vé", icon: Truck },
-  { key: "completed", label: "Hoàn tất", icon: PartyPopper },
-] as const;
+const STEPS: ReadonlyArray<{ key: string; label: MessageKey; icon: typeof Check }> = [
+  { key: "created", label: "checkout.steps.created", icon: Check },
+  { key: "payment", label: "checkout.steps.payment", icon: CreditCard },
+  { key: "inventory", label: "checkout.steps.inventory", icon: Package },
+  { key: "shipping", label: "checkout.steps.shipping", icon: Truck },
+  { key: "completed", label: "checkout.steps.completed", icon: PartyPopper },
+];
 
 function computeStepIndex(order: OrderDetail): number {
   const status = order.status?.toUpperCase() ?? "";
@@ -65,6 +72,8 @@ export default function CheckoutPage({
   params: Promise<{ orderNumber: string }>;
 }) {
   const { orderNumber } = use(params);
+  const { t } = useI18n();
+  const { formatDate, formatVnd } = useFormat();
 
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -134,9 +143,9 @@ export default function CheckoutPage({
         paymentMethod,
       });
       if (!res.accepted) {
-        setPayError(res.message || res.failureCode || "Thanh toán chưa được chấp nhận");
+        setPayError(res.message || res.failureCode || t("checkout.payNotAccepted"));
       } else {
-        setPayMessage(res.message || "Đã gửi yêu cầu thanh toán");
+        setPayMessage(res.message || t("checkout.paySent"));
       }
       await loadOrder();
     } catch (err) {
@@ -179,10 +188,11 @@ export default function CheckoutPage({
           <div className="flex items-start gap-3">
             <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0" />
             <div>
-              <h1 className="text-lg font-semibold">Đặt vé &amp; thanh toán thành công!</h1>
+              <h1 className="text-lg font-semibold">{t("checkout.banner.successTitle")}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
-                Đơn hàng <strong className="font-mono">{order.orderNumber}</strong> đã hoàn tất
-                xử lý. Chúc bạn có chuyến đi an toàn!
+                {t("checkout.banner.successBodyPrefix")}{" "}
+                <strong className="font-mono">{order.orderNumber}</strong>{" "}
+                {t("checkout.banner.successBodySuffix")}
               </p>
             </div>
           </div>
@@ -191,17 +201,20 @@ export default function CheckoutPage({
             className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-navy px-4 text-sm font-medium text-white hover:bg-navy-dark"
           >
             <TicketCheck className="h-4 w-4" />
-            Xem đơn hàng của tôi
+            {t("checkout.banner.viewMyOrders")}
           </Link>
         </div>
       ) : failed ? (
         <div className="flex items-start gap-3 rounded-xl border border-danger/30 bg-danger-light p-5 text-danger">
           <AlertCircle className="mt-0.5 h-6 w-6 shrink-0" />
           <div>
-            <h1 className="text-lg font-semibold">Đơn hàng không thành công ({order.status})</h1>
+            <h1 className="text-lg font-semibold">
+              {t("checkout.banner.failedTitle", { status: statusLabel(t, order.status) })}
+            </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Đơn hàng <strong className="font-mono">{order.orderNumber}</strong> đã ở trạng thái{" "}
-              {order.status}. Vui lòng kiểm tra lại hoặc đặt chuyến mới.
+              {t("checkout.banner.failedBodyPrefix")}{" "}
+              <strong className="font-mono">{order.orderNumber}</strong>{" "}
+              {t("checkout.banner.failedBodySuffix", { status: statusLabel(t, order.status) })}
             </p>
           </div>
         </div>
@@ -210,17 +223,17 @@ export default function CheckoutPage({
           <div className="flex items-start gap-3">
             <Clock className="mt-1 h-5 w-5 shrink-0 text-muted-foreground" strokeWidth={1.5} />
             <div>
-              <h1 className="text-lg font-semibold">Chờ thanh toán đơn hàng</h1>
+              <h1 className="text-lg font-semibold">{t("checkout.banner.awaitingTitle")}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
-                Vui lòng chọn phương thức và hoàn tất thanh toán để hệ thống giữ chỗ và phát hành vé
-                cho đơn <strong className="font-mono">{order.orderNumber}</strong>.
+                {t("checkout.banner.awaitingBody")}{" "}
+                <strong className="font-mono">{order.orderNumber}</strong>.
               </p>
             </div>
           </div>
           {countdownLabel && (
             <div className="shrink-0 rounded-lg bg-surface-hover px-4 py-2 text-center">
               <p className="text-xs text-muted-foreground">
-                Giữ chỗ còn
+                {t("checkout.banner.holdRemaining")}
               </p>
               <p className="font-mono text-xl font-medium tabular-nums">{countdownLabel}</p>
             </div>
@@ -230,9 +243,9 @@ export default function CheckoutPage({
         <div className="flex items-start gap-3 rounded-xl border border-border bg-surface p-5 text-foreground">
           <RefreshCw className="mt-1 h-5 w-5 shrink-0 animate-spin text-muted-foreground" strokeWidth={1.5} />
           <div>
-            <h1 className="text-lg font-semibold">Hệ thống đang xử lý đơn hàng…</h1>
+            <h1 className="text-lg font-semibold">{t("checkout.banner.processingTitle")}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Tự động cập nhật trạng thái mỗi {POLL_INTERVAL_MS / 1000} giây cho đến khi hoàn tất.
+              {t("checkout.banner.processingBody", { seconds: POLL_INTERVAL_MS / 1000 })}
             </p>
           </div>
         </div>
@@ -248,13 +261,13 @@ export default function CheckoutPage({
             <CardHeader className="flex-row items-center justify-between">
               <div>
                 <CardTitle className="text-base">
-                  Đơn hàng <span className="font-mono">{order.orderNumber}</span>
+                  {t("checkout.progress.order")} <span className="font-mono">{order.orderNumber}</span>
                 </CardTitle>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  Tiến trình xử lý đơn hàng &amp; phát hành vé
+                  {t("checkout.progress.subtitle")}
                 </p>
               </div>
-              <Badge variant={statusBadgeVariant(order.status)}>{order.status}</Badge>
+              <Badge variant={statusBadgeVariant(order.status)}>{statusLabel(t, order.status)}</Badge>
             </CardHeader>
             <CardContent className="flex flex-col gap-5 p-5">
               <ol className="flex items-center">
@@ -288,7 +301,7 @@ export default function CheckoutPage({
                             reached ? "text-foreground" : "text-muted-foreground",
                           )}
                         >
-                          {step.label}
+                          {t(step.label)}
                         </span>
                       </div>
                       {!isLast && (
@@ -308,7 +321,7 @@ export default function CheckoutPage({
                 <div className="flex items-center gap-2 rounded-lg bg-surface-muted px-3 py-2 text-xs text-muted-foreground">
                   <RefreshCw className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
                   <span>
-                    Đang tự động kiểm tra trạng thái mỗi {POLL_INTERVAL_MS / 1000}s...
+                    {t("checkout.progress.polling", { seconds: POLL_INTERVAL_MS / 1000 })}
                   </span>
                 </div>
               )}
@@ -318,18 +331,20 @@ export default function CheckoutPage({
           {/* Passengers Itinerary Table */}
           <Card>
             <CardHeader>
-              <CardTitle>Chi tiết hành khách &amp; vé ({order.passengers.length})</CardTitle>
+              <CardTitle>
+                {t("checkout.passengers.title", { count: order.passengers.length })}
+              </CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               <TableContainer className="rounded-none border-0 shadow-none">
                 <Table>
                   <TableHead>
                     <tr>
-                      <Th>Hành khách</Th>
-                      <Th>Chỗ ngồi</Th>
-                      <Th>Tuyến ga</Th>
-                      <Th>Khởi hành</Th>
-                      <Th>Giá vé</Th>
+                      <Th>{t("checkout.passengers.passenger")}</Th>
+                      <Th>{t("checkout.passengers.seat")}</Th>
+                      <Th>{t("checkout.passengers.route")}</Th>
+                      <Th>{t("checkout.passengers.departure")}</Th>
+                      <Th>{t("checkout.passengers.price")}</Th>
                     </tr>
                   </TableHead>
                   <TableBody>
@@ -359,46 +374,50 @@ export default function CheckoutPage({
           {/* Technical / Order metadata */}
           <Card>
             <CardHeader>
-              <CardTitle>Thông tin giao dịch &amp; vận chuyển</CardTitle>
+              <CardTitle>{t("checkout.info.title")}</CardTitle>
             </CardHeader>
             <CardContent>
               <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                 <div>
-                  <dt className="text-xs text-muted-foreground">Ngày đặt đơn</dt>
+                  <dt className="text-xs text-muted-foreground">{t("checkout.info.orderDate")}</dt>
                   <dd className="font-medium text-foreground">{formatDate(order.orderDate)}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Số lượng vé</dt>
-                  <dd className="font-medium text-foreground">{order.quantity} vé</dd>
+                  <dt className="text-xs text-muted-foreground">{t("checkout.info.quantity")}</dt>
+                  <dd className="font-medium text-foreground">
+                    {t("checkout.info.ticketCount", { count: order.quantity })}
+                  </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Trạng thái thanh toán</dt>
+                  <dt className="text-xs text-muted-foreground">{t("checkout.info.paymentStatus")}</dt>
                   <dd className="mt-0.5">
                     <Badge variant={statusBadgeVariant(order.paymentStatus)}>
-                      {order.paymentStatus || "-"}
+                      {statusLabel(t, order.paymentStatus)}
                     </Badge>
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Phương thức thanh toán</dt>
-                  <dd className="font-medium text-foreground">{order.paymentMethod || "-"}</dd>
+                  <dt className="text-xs text-muted-foreground">{t("checkout.info.paymentMethod")}</dt>
+                  <dd className="font-medium text-foreground">
+                    {paymentMethodLabel(t, order.paymentMethod)}
+                  </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Trạng thái phát hành / giao</dt>
+                  <dt className="text-xs text-muted-foreground">{t("checkout.info.shippingStatus")}</dt>
                   <dd className="mt-0.5">
                     <Badge variant={statusBadgeVariant(order.shippingStatus)}>
-                      {order.shippingStatus || "-"}
+                      {statusLabel(t, order.shippingStatus)}
                     </Badge>
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-muted-foreground">Mã vận đơn / Tracking</dt>
+                  <dt className="text-xs text-muted-foreground">{t("checkout.info.trackingCode")}</dt>
                   <dd className="font-mono text-xs font-semibold text-foreground">
                     {order.trackingCode || "-"}
                   </dd>
                 </div>
                 <div className="sm:col-span-2">
-                  <dt className="text-xs text-muted-foreground">Saga step / status</dt>
+                  <dt className="text-xs text-muted-foreground">{t("checkout.info.saga")}</dt>
                   <dd className="font-mono text-xs text-foreground">
                     {order.sagaStep || "-"} / {order.sagaStatus || "-"}
                   </dd>
@@ -412,12 +431,12 @@ export default function CheckoutPage({
         <div className="lg:col-span-5">
           <Card className="lg:sticky lg:top-24">
             <CardHeader>
-              <CardTitle>Thanh toán đơn hàng</CardTitle>
+              <CardTitle>{t("checkout.pay.title")}</CardTitle>
               <p className="font-mono text-xs text-muted-foreground">{order.orderNumber}</p>
             </CardHeader>
             <CardContent className="flex flex-col gap-5 p-5">
               <div className="flex items-baseline justify-between rounded-xl bg-surface-muted p-4">
-                <span className="text-sm font-semibold text-muted-foreground">Tổng thanh toán</span>
+                <span className="text-sm font-semibold text-muted-foreground">{t("checkout.pay.total")}</span>
                 <span className="text-2xl font-medium tabular-nums text-foreground">
                   {formatVnd(order.totalAmount)}
                 </span>
@@ -429,7 +448,7 @@ export default function CheckoutPage({
                   <SuccessBanner message={payMessage} />
                   <div>
                     <p className="mb-2 text-sm font-semibold text-foreground">
-                      Chọn phương thức thanh toán
+                      {t("checkout.pay.chooseMethod")}
                     </p>
                     <PaymentMethodSelector
                       value={paymentMethod}
@@ -444,24 +463,24 @@ export default function CheckoutPage({
                     loading={paying}
                     className="w-full"
                   >
-                    {paying ? "Đang xử lý thanh toán…" : "Thanh toán ngay"}
+                    {paying ? t("checkout.pay.paying") : t("checkout.pay.payNow")}
                   </Button>
                 </form>
               ) : (
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Trạng thái đơn</span>
-                    <Badge variant={statusBadgeVariant(order.status)}>{order.status}</Badge>
+                    <span className="text-muted-foreground">{t("checkout.pay.orderStatus")}</span>
+                    <Badge variant={statusBadgeVariant(order.status)}>{statusLabel(t, order.status)}</Badge>
                   </div>
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Thanh toán</span>
+                    <span className="text-muted-foreground">{t("checkout.pay.payment")}</span>
                     <Badge variant={statusBadgeVariant(order.paymentStatus)}>
-                      {order.paymentStatus || "-"}
+                      {statusLabel(t, order.paymentStatus)}
                     </Badge>
                   </div>
                   {order.trackingCode && (
                     <div className="rounded-lg border border-border bg-surface-muted p-3 text-xs">
-                      <span className="text-muted-foreground">Mã vận đơn / Tracking:</span>
+                      <span className="text-muted-foreground">{t("checkout.info.trackingCodeColon")}</span>
                       <p className="mt-1 font-mono text-sm font-semibold text-foreground">
                         {order.trackingCode}
                       </p>
@@ -471,14 +490,14 @@ export default function CheckoutPage({
                     href="/orders"
                     className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-border-strong bg-surface text-sm font-semibold text-foreground hover:bg-surface-hover"
                   >
-                    Về danh sách đơn hàng
+                    {t("checkout.pay.backToOrders")}
                   </Link>
                 </div>
               )}
 
               <div className="flex items-center justify-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
                 <ShieldCheck className="h-4 w-4 text-muted-foreground" />
-                <span>Giao dịch được bảo vệ &amp; đồng bộ trực tiếp</span>
+                <span>{t("checkout.pay.secured")}</span>
               </div>
             </CardContent>
           </Card>

@@ -1,19 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { use, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { use, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Clock, Minus, Package, Plus, ShieldCheck, Zap } from "lucide-react";
-import { apiGet, apiPost, getErrorMessage } from "@/lib/api-client";
-import type {
-  DeliveryMethod,
-  PassengerInput,
-  PlaceOrderRequest,
-  PlaceOrderResponse,
-  PaymentMethod,
-  TicketDetail,
-} from "@/types/api";
-import { formatDate, formatVnd } from "@/lib/format";
+import { apiGet, getErrorMessage } from "@/lib/api-client";
+import type { PassengerInput, TicketDetail } from "@/types/api";
+import { useFormat } from "@/i18n/use-format";
+import { usePlaceOrder } from "@/hooks/use-place-order";
+import { useRequireAuth } from "@/hooks/use-require-auth";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Spinner } from "@/components/Spinner";
 import { BookingStepper } from "@/components/BookingStepper";
@@ -22,19 +16,18 @@ import {
   SeatMap,
   SeatSummaryRow,
   SeatValidationAlert,
-  useSeatSelection,
 } from "@/components/SeatMap";
 import {
   DeliveryMethodSelector,
   PaymentMethodSelector,
 } from "@/components/PaymentDeliverySelector";
 import { SkeletonCard } from "@/components/ui/Skeleton";
-import { useAuth } from "@/context/auth-context";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
+import { useI18n } from "@/i18n/i18n-provider";
 
 function emptyPassenger(): PassengerInput {
   return {
@@ -48,47 +41,20 @@ function emptyPassenger(): PassengerInput {
   };
 }
 
-function generateUuid(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
-  }
-  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === "x" ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
-}
-
 export default function TicketDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const router = useRouter();
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { t } = useI18n();
+  const { formatDate, formatVnd } = useFormat();
+  const checkingSession = useRequireAuth(`/tickets/${id}`);
 
   const [ticket, setTicket] = useState<TicketDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-
-  const [quantity, setQuantity] = useState(1);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("VNPAY");
-  const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>("E_TICKET");
-  const [recipientName, setRecipientName] = useState("");
-  const [recipientContact, setRecipientContact] = useState("");
   const [terminalId, setTerminalId] = useState("");
   const [orderNotes, setOrderNotes] = useState("");
-  const [passengers, setPassengers] = useState<PassengerInput[]>([emptyPassenger()]);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  const idempotencyKeyRef = useRef<string>(generateUuid());
-
-  useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
-      router.replace(`/login?returnTo=${encodeURIComponent(`/tickets/${id}`)}`);
-    }
-  }, [authLoading, isAuthenticated, id, router]);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,94 +70,48 @@ export default function TicketDetailPage({
     };
   }, [id]);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- resize passenger list to match quantity
-    setPassengers((prev) => {
-      const next = [...prev];
-      if (quantity > next.length) {
-        while (next.length < quantity) next.push(emptyPassenger());
-      } else if (quantity < next.length) {
-        next.length = quantity;
-      }
-      return next;
-    });
-  }, [quantity]);
-
-  const updatePassenger = (index: number, field: keyof PassengerInput, value: string) => {
-    setPassengers((prev) =>
-      prev.map((p, i) => (i === index ? { ...p, [field]: value } : p)),
-    );
-  };
-
   const maxQuantity = ticket ? Math.max(1, ticket.stockAvailable) : 1;
 
-  const seatSelection = useSeatSelection(ticket?.id ?? null, quantity);
+  const order = usePlaceOrder({
+    ticketItemId: ticket ? Number(ticket.id) : null,
+    maxQuantity,
+    emptyPassenger,
+    messages: {
+      missingItem: t("tickets.detail.orderNotAccepted"),
+      seatsNotReady: t("tickets.detail.seatsRequired"),
+      notAccepted: t("tickets.detail.orderNotAccepted"),
+    },
+  });
+  const {
+    quantity,
+    adjustQuantity,
+    passengers,
+    updatePassenger,
+    paymentMethod,
+    setPaymentMethod,
+    deliveryMethod,
+    setDeliveryMethod,
+    recipientName,
+    setRecipientName,
+    recipientContact,
+    setRecipientContact,
+    seatSelection,
+    submitting,
+    submitError,
+  } = order;
 
   const effectivePrice = useMemo(() => {
     if (!ticket) return 0;
     return ticket.priceFlash > 0 ? ticket.priceFlash : ticket.priceOriginal;
   }, [ticket]);
 
-  const adjustQuantity = (delta: number) => {
-    const nextQuantity = Math.min(maxQuantity, Math.max(1, quantity + delta));
-    seatSelection.clampToQuantity(nextQuantity);
-    setQuantity(nextQuantity);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!ticket) return;
-    if (!seatSelection.isSeatsReady) {
-      setSubmitError(
-        seatSelection.seatValidationMessage ||
-          "Vui lòng chọn đủ số ghế hoặc bật chế độ để hệ thống tự chọn chỗ.",
-      );
-      return;
-    }
-    setSubmitError(null);
-    setSubmitting(true);
-    try {
-      const body: PlaceOrderRequest = {
-        ticketItemId: ticket.id,
-        quantity,
-        idempotencyKey: idempotencyKeyRef.current,
-        paymentMethod,
-        deliveryMethod,
-        recipientName,
-        recipientContact,
-        terminalId: terminalId || undefined,
-        orderNotes: orderNotes || undefined,
-        passengers: passengers.map((p, idx) => ({
-          passengerName: p.passengerName,
-          passengerId: p.passengerId,
-          departureStation: p.departureStation,
-          arrivalStation: p.arrivalStation,
-          departureTime: p.departureTime,
-          seatClass: p.seatClass,
-          ...(seatSelection.effectiveAutoAssign
-            ? {}
-            : { seatNumber: seatSelection.selectedSeats[idx] }),
-        })),
-      };
-      const res = await apiPost<PlaceOrderResponse>("/orders", body);
-      if (!res.accepted) {
-        idempotencyKeyRef.current = generateUuid();
-        seatSelection.refreshSeats();
-        setSubmitError(res.message || res.failureCode || "Đơn đặt vé chưa được chấp nhận");
-        return;
-      }
-      router.push(`/checkout/${res.orderNumber}`);
-    } catch (err) {
-      idempotencyKeyRef.current = generateUuid();
-      seatSelection.refreshSeats();
-      setSubmitError(getErrorMessage(err));
-    } finally {
-      setSubmitting(false);
-    }
+    void order.submit({ terminalId, orderNotes });
   };
 
-  if (authLoading || (!isAuthenticated && !authLoading)) {
-    return <Spinner label="Đang kiểm tra phiên đăng nhập…" />;
+  if (checkingSession) {
+    return <Spinner label={t("tickets.detail.checkingSession")} />;
   }
 
   if (loadError) {
@@ -230,9 +150,9 @@ export default function TicketDetailPage({
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
         >
           <ArrowLeft className="h-4 w-4" />
-          Quay lại danh sách vé mở bán
+          {t("tickets.detail.backToList")}
         </Link>
-        <span className="font-mono text-xs text-muted-foreground">Mã vé #{ticket.id}</span>
+        <span className="font-mono text-xs text-muted-foreground">{t("tickets.detail.ticketCode", { id: ticket.id })}</span>
       </div>
 
       <BookingStepper currentStep={2} />
@@ -248,7 +168,7 @@ export default function TicketDetailPage({
                   <p className="mt-1 text-sm text-muted-foreground">{ticket.description}</p>
                 </div>
                 <Badge variant={ticket.status !== 0 ? "success" : "neutral"}>
-                  {ticket.status !== 0 ? "Đang mở bán" : "Tạm ngưng"}
+                  {ticket.status !== 0 ? t("tickets.status.onSale") : t("tickets.status.paused")}
                 </Badge>
               </div>
             </CardHeader>
@@ -258,7 +178,7 @@ export default function TicketDetailPage({
                   {isFlash && (
                     <Badge variant="accent" className="mb-1.5">
                       <Zap className="h-3 w-3" />
-                      Giá Flash Sale
+                      {t("tickets.detail.flashPrice")}
                     </Badge>
                   )}
                   <div className="flex items-baseline gap-2.5">
@@ -278,7 +198,7 @@ export default function TicketDetailPage({
                     type="button"
                     onClick={() => adjustQuantity(-1)}
                     disabled={quantity <= 1}
-                    aria-label="Giảm số lượng"
+                    aria-label={t("tickets.detail.decreaseQuantity")}
                     className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Minus className="h-4 w-4" />
@@ -290,7 +210,7 @@ export default function TicketDetailPage({
                     type="button"
                     onClick={() => adjustQuantity(1)}
                     disabled={quantity >= maxQuantity}
-                    aria-label="Tăng số lượng"
+                    aria-label={t("tickets.detail.increaseQuantity")}
                     className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-foreground transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Plus className="h-4 w-4" />
@@ -301,7 +221,7 @@ export default function TicketDetailPage({
               <div>
                 <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
                   <span className="flex items-center gap-1">
-                    <Package className="h-3.5 w-3.5" /> Tồn kho còn lại
+                    <Package className="h-3.5 w-3.5" /> {t("tickets.detail.stockRemaining")}
                   </span>
                   <span className="font-semibold text-foreground">
                     {ticket.stockAvailable} / {ticket.stockInitial}
@@ -318,8 +238,10 @@ export default function TicketDetailPage({
               <div className="flex items-center gap-2 rounded-lg bg-surface-muted px-3 py-2 text-xs text-muted-foreground">
                 <Clock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                 <span>
-                  Thời gian mở bán: {formatDate(ticket.saleStartTime)} &rarr;{" "}
-                  {formatDate(ticket.saleEndTime)}
+                  {t("tickets.detail.saleWindow", {
+                    start: formatDate(ticket.saleStartTime),
+                    end: formatDate(ticket.saleEndTime),
+                  })}
                 </span>
               </div>
             </CardContent>
@@ -328,7 +250,7 @@ export default function TicketDetailPage({
           {ticket.stockAvailable > 0 && (
             <Card>
               <CardHeader>
-                <CardTitle>Chọn chỗ ngồi</CardTitle>
+                <CardTitle>{t("tickets.detail.chooseSeats")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <SeatMap
@@ -350,33 +272,34 @@ export default function TicketDetailPage({
 
           <Card>
             <CardHeader>
-              <CardTitle>Thông tin người nhận &amp; ghi chú
+              <CardTitle>{t("tickets.detail.recipientSection")}
               </CardTitle>
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <Label htmlFor="recipientName">Tên người nhận</Label>
+                <Label htmlFor="recipientName">{t("tickets.detail.recipientName")}</Label>
                 <Input
                   id="recipientName"
                   required
                   value={recipientName}
                   onChange={(e) => setRecipientName(e.target.value)}
-                  placeholder="VD: Nguyễn Văn An"
+                  placeholder={t("tickets.detail.recipientNamePlaceholder")}
                 />
               </div>
               <div>
-                <Label htmlFor="recipientContact">Liên hệ</Label>
+                <Label htmlFor="recipientContact">{t("tickets.detail.contact")}</Label>
                 <Input
                   id="recipientContact"
                   required
                   value={recipientContact}
                   onChange={(e) => setRecipientContact(e.target.value)}
-                  placeholder="Số điện thoại hoặc email"
+                  placeholder={t("tickets.detail.contactPlaceholder")}
                 />
               </div>
               <div>
                 <Label htmlFor="terminalId">
-                  Terminal ID <span className="font-normal text-muted-foreground">(tùy chọn)</span>
+                  {t("tickets.detail.terminalId")}{" "}
+                  <span className="font-normal text-muted-foreground">{t("tickets.detail.optional")}</span>
                 </Label>
                 <Input
                   id="terminalId"
@@ -386,8 +309,8 @@ export default function TicketDetailPage({
               </div>
               <div>
                 <Label htmlFor="orderNotes">
-                  Ghi chú đơn hàng{" "}
-                  <span className="font-normal text-muted-foreground">(tùy chọn)</span>
+                  {t("tickets.detail.orderNotes")}{" "}
+                  <span className="font-normal text-muted-foreground">{t("tickets.detail.optional")}</span>
                 </Label>
                 <Input
                   id="orderNotes"
@@ -400,7 +323,7 @@ export default function TicketDetailPage({
 
           <Card>
             <CardHeader>
-              <CardTitle>Thông tin hành khách ({passengers.length})
+              <CardTitle>{t("tickets.detail.passengersSection", { count: passengers.length })}
               </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-3">
@@ -410,52 +333,52 @@ export default function TicketDetailPage({
                   className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-surface-muted p-4 sm:grid-cols-3"
                 >
                   <div className="col-span-1 text-xs font-semibold text-primary sm:col-span-3">
-                    Hành khách {idx + 1}
+                    {t("tickets.detail.passengerN", { n: idx + 1 })}
                   </div>
                   <Input
                     required
-                    placeholder="Họ và tên"
+                    placeholder={t("tickets.detail.fullName")}
                     value={p.passengerName}
                     onChange={(e) => updatePassenger(idx, "passengerName", e.target.value)}
                   />
                   <Input
                     required
-                    placeholder="Số CMND/CCCD"
+                    placeholder={t("tickets.detail.idNumber")}
                     value={p.passengerId}
                     onChange={(e) => updatePassenger(idx, "passengerId", e.target.value)}
                   />
                   <Input
                     required
-                    placeholder="Hạng ghế"
+                    placeholder={t("tickets.detail.seatClass")}
                     value={p.seatClass}
                     onChange={(e) => updatePassenger(idx, "seatClass", e.target.value)}
                   />
                   <Input
                     required
-                    placeholder="Ga đi"
+                    placeholder={t("tickets.detail.departureStation")}
                     value={p.departureStation}
                     onChange={(e) => updatePassenger(idx, "departureStation", e.target.value)}
                   />
                   <Input
                     required
-                    placeholder="Ga đến"
+                    placeholder={t("tickets.detail.arrivalStation")}
                     value={p.arrivalStation}
                     onChange={(e) => updatePassenger(idx, "arrivalStation", e.target.value)}
                   />
                   <div
-                    aria-label={`Số ghế hành khách ${idx + 1}`}
+                    aria-label={t("tickets.detail.seatNumberOf", { n: idx + 1 })}
                     className="flex h-10 items-center justify-between rounded-lg border border-border bg-surface px-3 text-xs"
                   >
-                    <span className="text-muted-foreground">Số ghế</span>
+                    <span className="text-muted-foreground">{t("tickets.detail.seatNumber")}</span>
                     <AssignedSeatBadge
                       seatNumber={seatSelection.selectedSeats[idx]}
                       autoAssign={seatSelection.effectiveAutoAssign}
-                      emptyLabel="Chưa chọn"
-                      autoLabel="Tự động"
+                      emptyLabel={t("tickets.detail.seatNotChosen")}
+                      autoLabel={t("tickets.detail.seatAuto")}
                     />
                   </div>
                   <div className="col-span-1 sm:col-span-3">
-                    <Label className="mb-1 text-xs text-muted-foreground">Giờ khởi hành</Label>
+                    <Label className="mb-1 text-xs text-muted-foreground">{t("tickets.detail.departureTime")}</Label>
                     <Input
                       required
                       type="datetime-local"
@@ -470,15 +393,15 @@ export default function TicketDetailPage({
 
           <Card>
             <CardHeader>
-              <CardTitle>Thanh toán &amp; nhận vé</CardTitle>
+              <CardTitle>{t("tickets.detail.paymentSection")}</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-5">
               <div>
-                <Label className="mb-2">Phương thức thanh toán</Label>
+                <Label className="mb-2">{t("tickets.detail.paymentMethod")}</Label>
                 <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} />
               </div>
               <div>
-                <Label className="mb-2">Hình thức nhận vé</Label>
+                <Label className="mb-2">{t("tickets.detail.deliveryMethod")}</Label>
                 <DeliveryMethodSelector value={deliveryMethod} onChange={setDeliveryMethod} />
               </div>
             </CardContent>
@@ -489,7 +412,7 @@ export default function TicketDetailPage({
         <div className="lg:col-span-5">
           <Card className="lg:sticky lg:top-24">
             <CardHeader>
-              <CardTitle>Tóm tắt đơn vé
+              <CardTitle>{t("tickets.detail.summary")}
               </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4 p-5">
@@ -497,17 +420,17 @@ export default function TicketDetailPage({
 
               <dl className="flex flex-col gap-2.5 text-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <dt className="text-muted-foreground">Sản phẩm</dt>
+                  <dt className="text-muted-foreground">{t("tickets.detail.product")}</dt>
                   <dd className="text-right font-semibold text-foreground">{ticket.name}</dd>
                 </div>
                 <div className="flex items-center justify-between">
-                  <dt className="text-muted-foreground">Đơn giá</dt>
+                  <dt className="text-muted-foreground">{t("tickets.detail.unitPrice")}</dt>
                   <dd className="font-medium text-foreground tabular-nums">
                     {formatVnd(effectivePrice)}
                   </dd>
                 </div>
                 <div className="flex items-center justify-between">
-                  <dt className="text-muted-foreground">Số lượng</dt>
+                  <dt className="text-muted-foreground">{t("tickets.detail.quantity")}</dt>
                   <dd className="font-semibold text-foreground">&times; {quantity}</dd>
                 </div>
                 <SeatSummaryRow
@@ -516,14 +439,14 @@ export default function TicketDetailPage({
                 />
                 {flashSavings > 0 && (
                   <div className="flex items-center justify-between text-success">
-                    <dt>Tiết kiệm Flash Sale</dt>
+                    <dt>{t("tickets.detail.flashSavings")}</dt>
                     <dd className="font-medium tabular-nums">-{formatVnd(flashSavings)}</dd>
                   </div>
                 )}
               </dl>
 
               <div className="flex items-baseline justify-between border-t border-border pt-4">
-                <span className="text-sm font-semibold text-foreground">Tổng thanh toán</span>
+                <span className="text-sm font-semibold text-foreground">{t("tickets.detail.total")}</span>
                 <span className="text-2xl font-medium tabular-nums text-foreground">
                   {formatVnd(effectivePrice * quantity)}
                 </span>
@@ -542,15 +465,15 @@ export default function TicketDetailPage({
                 className="w-full"
               >
                 {ticket.stockAvailable <= 0
-                  ? "Đã hết vé"
+                  ? t("tickets.detail.soldOut")
                   : submitting
-                    ? "Đang đặt vé…"
-                    : "Đặt vé và thanh toán"}
+                    ? t("tickets.detail.submitting")
+                    : t("tickets.detail.submit")}
               </Button>
 
               <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
                 <ShieldCheck className="h-4 w-4 text-muted-foreground" />
-                <span>Chuyển hướng tự động tới trang thanh toán an toàn</span>
+                <span>{t("tickets.detail.secureRedirect")}</span>
               </div>
             </CardContent>
           </Card>

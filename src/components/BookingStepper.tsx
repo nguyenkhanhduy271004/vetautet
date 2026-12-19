@@ -1,12 +1,16 @@
+"use client";
+
 import { Check, X } from "lucide-react";
 import { cn } from "@/components/ui/cn";
+import { useI18n } from "@/i18n/i18n-provider";
+import type { MessageKey } from "@/i18n/translate";
 
 export const BOOKING_STEPS = [
-  { step: 1, label: "Tìm chuyến" },
-  { step: 2, label: "Chọn chỗ và hành khách" },
-  { step: 3, label: "Thanh toán" },
-  { step: 4, label: "Xác nhận vé" },
-] as const;
+  { step: 1, labelKey: "booking.stepper.search" },
+  { step: 2, labelKey: "booking.stepper.seatsAndPassengers" },
+  { step: 3, labelKey: "booking.stepper.payment" },
+  { step: 4, labelKey: "booking.stepper.confirmation" },
+] as const satisfies readonly { step: number; labelKey: MessageKey }[];
 
 export function BookingStepper({
   currentStep,
@@ -15,8 +19,9 @@ export function BookingStepper({
   currentStep: 1 | 2 | 3 | 4;
   failed?: boolean;
 }) {
+  const { t } = useI18n();
   return (
-    <nav aria-label="Tiến trình đặt vé" className="w-full">
+    <nav aria-label={t("booking.stepper.aria")} className="w-full">
       <ol className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-4 py-3 sm:px-6">
         {BOOKING_STEPS.map((item, idx) => {
           const isCompleted = item.step < currentStep || (currentStep === 4 && item.step === 4 && !failed);
@@ -57,7 +62,7 @@ export function BookingStepper({
                         : "text-muted-foreground",
                   )}
                 >
-                  {item.label}
+                  {t(item.labelKey)}
                 </span>
               </div>
               {!isLast && (

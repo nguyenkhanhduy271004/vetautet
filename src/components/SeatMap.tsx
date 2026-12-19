@@ -16,6 +16,23 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/components/ui/cn";
+import { useI18n } from "@/i18n/i18n-provider";
+import type { MessageKey, MessageParams } from "@/i18n/translate";
+
+type TranslateFn = (key: MessageKey, params?: MessageParams) => string;
+
+/** Seat class labels come from the catalog as raw text; known ones get a translated label. */
+const SEAT_CLASS_KEYS: Record<string, MessageKey> = {
+  "Ghế ngồi mềm": "trips.seatClasses.softSeat",
+  "Giường nằm khoang 4": "trips.seatClasses.sleeper4",
+};
+
+/** Human label for a seat class code/label, falling back to the raw value for unknown classes. */
+export function seatClassLabel(t: TranslateFn, raw: string | null | undefined): string {
+  if (!raw) return "";
+  const key = SEAT_CLASS_KEYS[raw.trim()];
+  return key ? t(key) : raw;
+}
 
 export interface UseSeatMapResult {
   seats: SeatInfo[] | null;
@@ -126,6 +143,7 @@ export function useSeatSelection(
       ? ""
       : String(ticketItemId);
 
+  const { t } = useI18n();
   const [refreshKey, setRefreshKey] = useState(0);
   const [selectionState, setSelectionState] = useState<{
     ticketKey: string;
@@ -151,10 +169,10 @@ export function useSeatSelection(
       return {
         ...prev,
         seats: kept,
-        takenNotice: `Ghế ${removed.join(", ")} vừa được hành khách khác đặt. Vui lòng chọn lại ghế trống hoặc bật chế độ tự động chọn chỗ.`,
+        takenNotice: t("booking.seatMap.takenNotice", { seats: removed.join(", ") }),
       };
     });
-  }, []);
+  }, [t]);
 
   const { seats, loading, error, refresh } = useSeatMap(
     ticketItemId,
@@ -194,16 +212,16 @@ export function useSeatSelection(
   }, [loading, effectiveAutoAssign, hasSeatMap, selectedSeats.length, quantity]);
 
   const seatValidationMessage = useMemo(() => {
-    if (loading) return "Đang tải sơ đồ ghế…";
+    if (loading) return t("booking.seatMap.loading");
     if (effectiveAutoAssign) return null;
     if (error) {
-      return "Chưa tải được sơ đồ ghế. Vui lòng thử lại hoặc bật chế độ để hệ thống tự chọn chỗ.";
+      return t("booking.seatMap.loadFailedHint");
     }
     if (hasSeatMap && selectedSeats.length !== quantity) {
-      return `Vui lòng chọn đủ ${quantity} ghế trên sơ đồ (đã chọn ${selectedSeats.length}/${quantity}) hoặc bật chế độ để hệ thống tự chọn chỗ.`;
+      return t("booking.seatMap.selectAllHint", { quantity, selected: selectedSeats.length });
     }
     return null;
-  }, [loading, effectiveAutoAssign, error, hasSeatMap, selectedSeats.length, quantity]);
+  }, [loading, effectiveAutoAssign, error, hasSeatMap, selectedSeats.length, quantity, t]);
 
   const toggleSeat = useCallback(
     (seatNumber: string) => {
@@ -327,6 +345,8 @@ export function SeatMap({
   onAutoAssignChange: (auto: boolean) => void;
   onRefresh: () => void;
 }) {
+  const { t } = useI18n();
+  const seatClassText = seatClassLabel(t, seatClassName);
   const [capacityHint, setCapacityHint] = useState<string | null>(null);
 
   const seatRows = useMemo(() => {
@@ -360,7 +380,7 @@ export function SeatMap({
     const alreadySelected = selectedIndexMap.has(seat.seatNumber);
     if (!alreadySelected && quantity > 1 && selectedSeats.length >= quantity) {
       setCapacityHint(
-        `Đã chọn đủ ${quantity}/${quantity} ghế. Nhấn vào ghế đang chọn để bỏ chọn trước khi đổi.`,
+        t("booking.seatMap.capacityHint", { quantity }),
       );
       return;
     }
@@ -377,14 +397,14 @@ export function SeatMap({
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
               <Armchair className="h-4 w-4 text-muted-foreground" />
-              Chọn vị trí ghế
+              {t("booking.seatMap.title")}
             </span>
-            {seatClassName && <Badge variant="primary">{seatClassName}</Badge>}
+            {seatClassName && <Badge variant="primary">{seatClassText}</Badge>}
           </div>
           {seats && seats.length > 0 && (
             <span className="text-xs text-muted-foreground">
-              Còn <strong className="text-foreground">{availableCount}</strong>/{seats.length} ghế
-              trống
+              {t("booking.seatMap.availablePrefix")} <strong className="text-foreground">{availableCount}</strong>
+              {t("booking.seatMap.availableSuffix", { total: seats.length })}
             </span>
           )}
         </div>
@@ -393,7 +413,7 @@ export function SeatMap({
           {hasSeats && (
             <div
               role="group"
-              aria-label="Chế độ chọn chỗ"
+              aria-label={t("booking.seatMap.modeAria")}
               className="inline-flex rounded-lg border border-border bg-surface p-0.5"
             >
               <button
@@ -409,7 +429,7 @@ export function SeatMap({
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                Chọn trên sơ đồ
+                {t("booking.seatMap.pickOnMap")}
               </button>
               <button
                 type="button"
@@ -425,7 +445,7 @@ export function SeatMap({
                 )}
               >
                 <Sparkles className="h-3 w-3 shrink-0" />
-                Hệ thống tự chọn
+                {t("booking.seatMap.systemPicks")}
               </button>
             </div>
           )}
@@ -436,8 +456,8 @@ export function SeatMap({
             size="sm"
             onClick={onRefresh}
             disabled={loading}
-            title="Làm mới sơ đồ ghế"
-            aria-label="Làm mới sơ đồ ghế"
+            title={t("booking.seatMap.refresh")}
+            aria-label={t("booking.seatMap.refresh")}
             className="h-8 shrink-0 px-2.5"
           >
             <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
@@ -458,11 +478,11 @@ export function SeatMap({
         <div className="flex flex-col gap-2.5 rounded-lg border border-danger/30 bg-danger-light p-3.5 text-xs text-danger sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>Không tải được sơ đồ ghế: {error}</span>
+            <span>{t("booking.seatMap.loadFailed", { error })}</span>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
             <Button type="button" variant="outline" size="sm" onClick={onRefresh}>
-              Thử lại
+              {t("common.retry")}
             </Button>
             {!effectiveAuto && (
               <Button
@@ -471,7 +491,7 @@ export function SeatMap({
                 size="sm"
                 onClick={() => onAutoAssignChange(true)}
               >
-                Để hệ thống tự chọn chỗ
+                {t("booking.seatMap.letSystemPick")}
               </Button>
             )}
           </div>
@@ -504,8 +524,8 @@ export function SeatMap({
         <div className="flex items-center gap-2.5 rounded-lg border border-border bg-surface px-4 py-3 text-xs text-muted-foreground">
           <Sparkles className="h-4 w-4 shrink-0 text-muted-foreground" />
           <span>
-            Hạng vé này chưa có sơ đồ ghế chi tiết. Hệ thống sẽ tự động xếp{" "}
-            <strong className="text-foreground">{quantity}</strong> chỗ ngồi còn trống cho bạn.
+            {t("booking.seatMap.noMapBefore")}{" "}
+            <strong className="text-foreground">{quantity}</strong> {t("booking.seatMap.noMapAfter")}
           </span>
         </div>
       )}
@@ -516,10 +536,9 @@ export function SeatMap({
           <div className="flex items-start gap-2.5 text-foreground">
             <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <div>
-              <p className="font-semibold">Đang bật chế độ để hệ thống tự chọn chỗ</p>
+              <p className="font-semibold">{t("booking.seatMap.autoOnTitle")}</p>
               <p className="mt-0.5 text-muted-foreground">
-                Hệ thống sẽ tự động gán {quantity} ghế trống phù hợp nhất khi tạo đơn (không cần
-                chọn thủ công trên sơ đồ).
+                {t("booking.seatMap.autoOnDescription", { quantity })}
               </p>
             </div>
           </div>
@@ -530,7 +549,7 @@ export function SeatMap({
             onClick={() => onAutoAssignChange(false)}
             className="shrink-0 bg-surface"
           >
-            Chuyển sang tự chọn ghế
+            {t("booking.seatMap.switchToManual")}
           </Button>
         </div>
       )}
@@ -543,23 +562,23 @@ export function SeatMap({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
               <span className="inline-flex items-center gap-1.5 text-foreground">
                 <span className="h-4 w-4 rounded border border-border-strong bg-surface" />
-                Ghế trống
+                {t("booking.seatMap.legendAvailable")}
               </span>
               <span className="inline-flex items-center gap-1.5 text-foreground">
                 <span className="inline-flex h-4 w-4 items-center justify-center rounded border border-accent bg-accent text-accent-foreground">
                   <Check className="h-2.5 w-2.5 stroke-[3]" />
                 </span>
-                Đang chọn
+                {t("booking.seatMap.legendSelected")}
               </span>
               <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                 <span className="h-4 w-4 rounded border border-border bg-surface-hover opacity-70" />
-                Đã đặt
+                {t("booking.seatMap.legendBooked")}
               </span>
             </div>
 
             <div className="flex items-center gap-2">
               <Badge variant={isComplete ? "success" : "warning"}>
-                Đã chọn {selectedSeats.length}/{quantity} ghế
+                {t("booking.seatMap.selectedCount", { selected: selectedSeats.length, quantity })}
               </Badge>
               {selectedSeats.length > 0 && (
                 <button
@@ -571,7 +590,7 @@ export function SeatMap({
                   className="inline-flex cursor-pointer items-center gap-0.5 text-xs font-semibold text-muted-foreground hover:text-danger"
                 >
                   <X className="h-3.5 w-3.5" />
-                  Bỏ chọn
+                  {t("booking.seatMap.clear")}
                 </button>
               )}
             </div>
@@ -583,19 +602,19 @@ export function SeatMap({
             <div className="flex items-center justify-between border-b border-border bg-surface-muted px-4 py-2 text-xs font-medium text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <TrainFront className="h-3.5 w-3.5 text-muted-foreground" />
-                Đầu toa {seatClassName ? `· ${seatClassName}` : ""}
+                {t("booking.seatMap.carriageFront")} {seatClassName ? `· ${seatClassText}` : ""}
               </span>
-              <span>Chọn đúng {quantity} ghế để đặt vé</span>
+              <span>{t("booking.seatMap.pickExactly", { quantity })}</span>
             </div>
 
             <div className="p-3 sm:p-5">
               {/* Column Guide: Window | Aisle | Window */}
               <div className="mx-auto mb-2 grid max-w-md grid-cols-[1fr_1fr_32px_1fr_1fr] items-center gap-1.5 text-center text-xs font-semibold text-muted-foreground sm:grid-cols-[1fr_1fr_44px_1fr_1fr] sm:gap-2">
-                <span>Cửa sổ</span>
-                <span>Lối đi</span>
+                <span>{t("booking.seatMap.window")}</span>
+                <span>{t("booking.seatMap.aisle")}</span>
                 <span />
-                <span>Lối đi</span>
-                <span>Cửa sổ</span>
+                <span>{t("booking.seatMap.aisle")}</span>
+                <span>{t("booking.seatMap.window")}</span>
               </div>
 
               {/* Paired Seat Rows with Central Aisle Gap */}
@@ -664,16 +683,16 @@ export function SeatMap({
           {availableCount < quantity ? (
             <div className="flex flex-col gap-2 rounded-lg border border-danger/30 bg-danger-light px-3.5 py-2.5 text-xs text-danger sm:flex-row sm:items-center sm:justify-between">
               <span>
-                Chỉ còn <strong>{availableCount}</strong> ghế trống trên sơ đồ (bạn đang chọn{" "}
-                <strong>{quantity}</strong> hành khách). Vui lòng giảm số lượng hoặc dùng chế độ tự
-                động chọn chỗ.
+                {t("booking.seatMap.notEnoughPart1")} <strong>{availableCount}</strong>{" "}
+                {t("booking.seatMap.notEnoughPart2")}{" "}
+                <strong>{quantity}</strong> {t("booking.seatMap.notEnoughPart3")}
               </span>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               {selectedSeats.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-semibold text-muted-foreground">Ghế đã chọn:</span>
+                  <span className="font-semibold text-muted-foreground">{t("booking.seatMap.selectedSeats")}</span>
                   {selectedSeats.map((sn, idx) => (
                     <button
                       key={sn}
@@ -682,10 +701,10 @@ export function SeatMap({
                         setCapacityHint(null);
                         onToggleSeat(sn);
                       }}
-                      title={`Nhấn để bỏ chọn ghế ${sn}`}
+                      title={t("booking.seatMap.deselectSeat", { seat: sn })}
                       className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-accent/40 bg-accent-light px-2 py-0.5 font-mono text-xs font-semibold text-accent-hover transition-colors hover:border-danger/30 hover:bg-danger-light hover:text-danger"
                     >
-                      {quantity > 1 && <span className="opacity-75">HK{idx + 1}:</span>}
+                      {quantity > 1 && <span className="opacity-75">{t("booking.seatMap.passengerShort", { n: idx + 1 })}</span>}
                       {sn}
                       <X className="h-3 w-3" />
                     </button>
@@ -693,19 +712,19 @@ export function SeatMap({
                 </div>
               ) : (
                 <span className="text-muted-foreground">
-                  Nhấn vào {quantity} ghế trống trên sơ đồ để chọn chỗ ngồi cho từng hành khách.
+                  {t("booking.seatMap.clickToPick", { quantity })}
                 </span>
               )}
 
               {!isComplete && (
                 <span className="font-semibold text-warning">
-                  Cần chọn thêm {missingCount} ghế nữa (hoặc{" "}
+                  {t("booking.seatMap.needMore", { count: missingCount })}{" "}
                   <button
                     type="button"
                     onClick={() => onAutoAssignChange(true)}
                     className="cursor-pointer underline hover:text-primary"
                   >
-                    để hệ thống tự chọn
+                    {t("booking.seatMap.letSystemPickShort")}
                   </button>
                   )
                 </span>
@@ -729,14 +748,15 @@ function SeatButton({
   showOrderBadge: boolean;
   onClick: () => void;
 }) {
+  const { t } = useI18n();
   const isSelected = selectedIndex >= 0;
   const available = seat.available;
 
   const stateLabel = !available
-    ? "Đã đặt"
+    ? t("booking.seatMap.stateBooked")
     : isSelected
-      ? `Đang chọn (Hành khách ${selectedIndex + 1})`
-      : "Còn trống";
+      ? t("booking.seatMap.stateSelected", { n: selectedIndex + 1 })
+      : t("booking.seatMap.stateAvailable");
 
   return (
     <button
@@ -744,8 +764,8 @@ function SeatButton({
       disabled={!available}
       onClick={onClick}
       aria-pressed={isSelected}
-      aria-label={`Ghế ${seat.seatNumber} - ${stateLabel}`}
-      title={`Ghế ${seat.seatNumber} (${stateLabel})`}
+      aria-label={t("booking.seatMap.seatAria", { seat: seat.seatNumber, state: stateLabel })}
+      title={t("booking.seatMap.seatTitle", { seat: seat.seatNumber, state: stateLabel })}
       className={cn(
         "group relative flex h-11 w-full flex-col items-center justify-center rounded-lg border font-mono text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1",
         !available &&
@@ -787,25 +807,26 @@ function SeatButton({
 export function AssignedSeatBadge({
   seatNumber,
   autoAssign,
-  emptyLabel = "Chưa chọn ghế",
-  autoLabel = "Tự động xếp chỗ",
+  emptyLabel,
+  autoLabel,
 }: {
   seatNumber?: string;
   autoAssign: boolean;
   emptyLabel?: string;
   autoLabel?: string;
 }) {
+  const { t } = useI18n();
   if (autoAssign) {
-    return <Badge variant="info">{autoLabel}</Badge>;
+    return <Badge variant="info">{autoLabel ?? t("booking.seatMap.autoAssigned")}</Badge>;
   }
   if (seatNumber) {
     return (
       <Badge variant="accent" className="font-mono">
-        Ghế {seatNumber}
+        {t("booking.seatMap.seat", { seat: seatNumber })}
       </Badge>
     );
   }
-  return <Badge variant="warning">{emptyLabel}</Badge>;
+  return <Badge variant="warning">{emptyLabel ?? t("booking.seatMap.notSelected")}</Badge>;
 }
 
 /** Sidebar summary row + inline validation prompt for the all-or-nothing seat constraint. */
@@ -816,16 +837,17 @@ export function SeatSummaryRow({
   effectiveAutoAssign: boolean;
   selectedSeats: string[];
 }) {
+  const { t } = useI18n();
   return (
     <div className="flex items-center justify-between gap-2">
-      <dt className="text-muted-foreground">Chỗ ngồi</dt>
+      <dt className="text-muted-foreground">{t("booking.seatMap.summarySeats")}</dt>
       <dd className="text-right font-semibold text-foreground">
         {effectiveAutoAssign ? (
-          <span className="text-primary">Hệ thống tự chọn</span>
+          <span className="text-primary">{t("booking.seatMap.systemPicks")}</span>
         ) : selectedSeats.length > 0 ? (
           <span className="font-mono text-accent-hover">{selectedSeats.join(", ")}</span>
         ) : (
-          <span className="text-warning">Chưa chọn</span>
+          <span className="text-warning">{t("booking.seatMap.summaryNotSelected")}</span>
         )}
       </dd>
     </div>
@@ -841,6 +863,7 @@ export function SeatValidationAlert({
     "isSeatsReady" | "seatValidationMessage" | "hasSeatMap" | "loading" | "setAutoAssign"
   >;
 }) {
+  const { t } = useI18n();
   if (seatSelection.isSeatsReady || !seatSelection.seatValidationMessage) return null;
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface-muted px-4 py-3 text-sm text-foreground">
@@ -851,7 +874,7 @@ export function SeatValidationAlert({
           onClick={() => seatSelection.setAutoAssign(true)}
           className="w-fit cursor-pointer font-semibold underline hover:text-primary"
         >
-          Để hệ thống tự chọn chỗ
+          {t("booking.seatMap.letSystemPick")}
         </button>
       )}
     </div>

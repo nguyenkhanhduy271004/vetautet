@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { Select } from "@/components/ui/Select";
 import { cn } from "@/components/ui/cn";
+import { useI18n } from "@/i18n/i18n-provider";
 
 interface TripSearchFormProps {
   stations: Station[] | null;
@@ -34,9 +35,10 @@ export function TripSearchForm({
   onDateChange,
   onSwap,
   onSubmit,
-  submitLabel = "Tìm chuyến tàu",
+  submitLabel,
   variant = "hero",
 }: TripSearchFormProps) {
+  const { t } = useI18n();
   const isHero = variant === "hero";
 
   return (
@@ -55,7 +57,7 @@ export function TripSearchForm({
           className="mb-2 flex items-center gap-2 text-sm font-medium text-muted-foreground"
         >
           <MapPin className="h-4 w-4" strokeWidth={1.5} />
-          Ga đi
+          {t("trips.search.origin")}
         </Label>
         <Select
           id={`search-origin-${variant}`}
@@ -65,7 +67,7 @@ export function TripSearchForm({
           required
           className={cn(isHero && "h-12 text-base font-medium")}
         >
-          <option value="">{stations ? "Chọn ga khởi hành" : "Đang tải danh sách ga…"}</option>
+          <option value="">{stations ? t("trips.search.selectOrigin") : t("trips.search.loadingStations")}</option>
           {stations?.map((s) => (
             <option key={s.id} value={s.code} disabled={s.code === destination}>
               {s.name} ({s.code})
@@ -78,8 +80,8 @@ export function TripSearchForm({
         <button
           type="button"
           onClick={onSwap}
-          title="Đổi ga đi / ga đến"
-          aria-label="Đổi chiều ga đi và ga đến"
+          title={t("trips.search.swapTitle")}
+          aria-label={t("trips.search.swapAria")}
           className={cn(
             "flex cursor-pointer items-center justify-center rounded-lg border border-border-strong bg-surface text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground",
             isHero ? "h-12 w-12" : "h-10 w-10",
@@ -95,7 +97,7 @@ export function TripSearchForm({
           className="mb-2 flex items-center gap-2 text-sm font-medium text-muted-foreground"
         >
           <MapPin className="h-4 w-4" strokeWidth={1.5} />
-          Ga đến
+          {t("trips.search.destination")}
         </Label>
         <Select
           id={`search-destination-${variant}`}
@@ -105,7 +107,7 @@ export function TripSearchForm({
           required
           className={cn(isHero && "h-12 text-base font-medium")}
         >
-          <option value="">{stations ? "Chọn ga đích" : "Đang tải danh sách ga…"}</option>
+          <option value="">{stations ? t("trips.search.selectDestination") : t("trips.search.loadingStations")}</option>
           {stations?.map((s) => (
             <option key={s.id} value={s.code} disabled={s.code === origin}>
               {s.name} ({s.code})
@@ -120,7 +122,7 @@ export function TripSearchForm({
           className="mb-2 flex items-center gap-2 text-sm font-medium text-muted-foreground"
         >
           <Calendar className="h-4 w-4" strokeWidth={1.5} />
-          Ngày khởi hành
+          {t("trips.search.date")}
         </Label>
         <Input
           id={`search-date-${variant}`}
@@ -140,7 +142,7 @@ export function TripSearchForm({
         className={cn("w-full lg:w-auto", isHero ? "h-12 px-6 text-base" : "h-10 px-5")}
       >
         <Search className="h-4 w-4" strokeWidth={1.5} />
-        {submitLabel}
+        {submitLabel ?? t("trips.search.submit")}
       </Button>
     </form>
   );

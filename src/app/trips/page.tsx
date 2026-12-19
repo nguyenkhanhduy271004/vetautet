@@ -13,7 +13,7 @@ import type {
   TripSearchResponse,
   TripSearchResult,
 } from "@/types/api";
-import { formatDayMonth, formatVnd } from "@/lib/format";
+import { useFormat } from "@/i18n/use-format";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { BookingStepper } from "@/components/BookingStepper";
 import { TripSearchForm } from "@/components/TripSearchForm";
@@ -26,27 +26,30 @@ import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { Select } from "@/components/ui/Select";
 import { cn } from "@/components/ui/cn";
+import { seatClassLabel } from "@/components/SeatMap";
+import { useI18n } from "@/i18n/i18n-provider";
+import type { MessageKey } from "@/i18n/translate";
 
 const TIME_OF_DAY_OPTIONS = [
-  { value: "MORNING", label: "Buổi sáng", hint: "06:00 - 12:00", icon: Sunrise },
-  { value: "AFTERNOON", label: "Buổi trưa", hint: "12:00 - 18:00", icon: Sun },
-  { value: "EVENING", label: "Buổi tối", hint: "18:00 - 24:00", icon: Sunset },
-  { value: "NIGHT", label: "Ban đêm", hint: "00:00 - 06:00", icon: Moon },
-] as const;
+  { value: "MORNING", labelKey: "trips.timeOfDay.MORNING", hint: "06:00 - 12:00", icon: Sunrise },
+  { value: "AFTERNOON", labelKey: "trips.timeOfDay.AFTERNOON", hint: "12:00 - 18:00", icon: Sun },
+  { value: "EVENING", labelKey: "trips.timeOfDay.EVENING", hint: "18:00 - 24:00", icon: Sunset },
+  { value: "NIGHT", labelKey: "trips.timeOfDay.NIGHT", hint: "00:00 - 06:00", icon: Moon },
+] as const satisfies readonly { labelKey: MessageKey; [k: string]: unknown }[];
 
 const SORT_OPTIONS = [
-  { value: "", label: "Mặc định" },
-  { value: "PRICE_ASC", label: "Giá thấp nhất" },
-  { value: "PRICE_DESC", label: "Giá cao nhất" },
-  { value: "DEPARTURE_ASC", label: "Khởi hành sớm" },
-  { value: "DURATION_ASC", label: "Đi nhanh nhất" },
-] as const;
+  { value: "", labelKey: "trips.sort.DEFAULT" },
+  { value: "PRICE_ASC", labelKey: "trips.sort.PRICE_ASC" },
+  { value: "PRICE_DESC", labelKey: "trips.sort.PRICE_DESC" },
+  { value: "DEPARTURE_ASC", labelKey: "trips.sort.DEPARTURE_ASC" },
+  { value: "DURATION_ASC", labelKey: "trips.sort.DURATION_ASC" },
+] as const satisfies readonly { labelKey: MessageKey; [k: string]: unknown }[];
 
 const PRICE_PRESETS = [
-  { label: "Dưới 500k", min: "", max: "500000" },
-  { label: "500k - 1 triệu", min: "500000", max: "1000000" },
-  { label: "Trên 1 triệu", min: "1000000", max: "" },
-] as const;
+  { labelKey: "trips.pricePresets.under500k", min: "", max: "500000" },
+  { labelKey: "trips.pricePresets.from500kTo1m", min: "500000", max: "1000000" },
+  { labelKey: "trips.pricePresets.over1m", min: "1000000", max: "" },
+] as const satisfies readonly { labelKey: MessageKey; [k: string]: unknown }[];
 
 function todayIso(): string {
   const d = new Date();
@@ -55,10 +58,10 @@ function todayIso(): string {
   ).padStart(2, "0")}`;
 }
 
-function formatWeekdayShort(iso: string): string {
+function formatWeekdayShort(iso: string, intlLocale: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("vi-VN", { weekday: "short" });
+  return d.toLocaleDateString(intlLocale, { weekday: "short" });
 }
 
 export default function TripsPage() {
@@ -78,6 +81,8 @@ export default function TripsPage() {
 function TripsPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { t, intlLocale } = useI18n();
+  const { formatDayMonth, formatVnd } = useFormat();
 
   const origin = searchParams.get("origin") ?? "";
   const destination = searchParams.get("destination") ?? "";
@@ -272,14 +277,14 @@ function TripsPageInner() {
       <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
         <EmptyState
           icon={Search}
-          title="Thiếu thông tin tìm kiếm chuyến tàu"
-          description="Vui lòng chọn ga đi, ga đến và ngày khởi hành để tra cứu các chuyến tàu đang mở bán."
+          title={t("trips.missingQuery.title")}
+          description={t("trips.missingQuery.description")}
           action={
             <Link
               href="/"
               className="mt-2 inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-5 text-sm font-medium text-white hover:bg-accent-hover"
             >
-              Quay lại trang tìm kiếm
+              {t("trips.missingQuery.back")}
             </Link>
           }
         />
@@ -303,7 +308,7 @@ function TripsPageInner() {
               onDateChange={setDateDraft}
               onSwap={swapDraft}
               onSubmit={handleEditSearch}
-              submitLabel="Tìm lại"
+              submitLabel={t("trips.search.searchAgain")}
               variant="compact"
             />
           </div>
@@ -317,10 +322,10 @@ function TripsPageInner() {
         {calendar && calendar.length > 0 && (
           <div className="rounded-xl border border-border bg-surface p-4 shadow-[var(--shadow-card)]">
             <div className="mb-2.5 flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-1.5 text-xs font-semibold text-primary">Lịch giá vé thấp nhất theo ngày
+              <h2 className="flex items-center gap-1.5 text-xs font-semibold text-primary">{t("trips.calendar.title")}
               </h2>
               <span className="text-xs text-muted-foreground">
-                Chọn ngày khác để đổi lịch tìm kiếm
+                {t("trips.calendar.hint")}
               </span>
             </div>
             <div className="flex gap-2 overflow-x-auto pb-1">
@@ -353,7 +358,7 @@ function TripsPageInner() {
                         isSelected ? "text-background/70" : "text-muted-foreground",
                       )}
                     >
-                      {formatWeekdayShort(entry.date)} · {formatDayMonth(entry.date)}
+                      {formatWeekdayShort(entry.date, intlLocale)} · {formatDayMonth(entry.date)}
                     </span>
                     <span
                       className={cn(
@@ -367,7 +372,7 @@ function TripsPageInner() {
                               : "text-foreground",
                       )}
                     >
-                      {noTrips ? "Hết vé" : formatVnd(entry.lowestPrice)}
+                      {noTrips ? t("trips.calendar.soldOut") : formatVnd(entry.lowestPrice)}
                     </span>
                   </button>
                 );
@@ -386,7 +391,7 @@ function TripsPageInner() {
             >
               <span className="flex items-center gap-2">
                 <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
-                Bộ lọc tìm kiếm
+                {t("trips.filters.toggle")}
                 {activeFilterCount > 0 && (
                   <span className="rounded-md bg-surface-hover px-2 py-0.5 text-xs font-medium text-foreground">
                     {activeFilterCount}
@@ -394,7 +399,7 @@ function TripsPageInner() {
                 )}
               </span>
               <span className="text-xs font-semibold text-primary">
-                {filtersOpen ? "Thu gọn" : "Mở bộ lọc"}
+                {filtersOpen ? t("trips.filters.collapse") : t("trips.filters.expand")}
               </span>
             </button>
 
@@ -402,7 +407,7 @@ function TripsPageInner() {
               <Card className="lg:sticky lg:top-24">
                 <CardContent className="flex flex-col gap-5 p-5">
                   <div className="flex items-center justify-between border-b border-border pb-3">
-                    <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">Bộ lọc chuyến tàu
+                    <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">{t("trips.filters.title")}
                     </h3>
                     {hasActiveFilters && (
                       <button
@@ -411,29 +416,29 @@ function TripsPageInner() {
                         className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-danger hover:underline"
                       >
                         <X className="h-3 w-3" />
-                        Xóa lọc
+                        {t("trips.filters.clear")}
                       </button>
                     )}
                   </div>
 
                   <div>
-                    <Label htmlFor="seatClass">Hạng ghế / Khoang</Label>
+                    <Label htmlFor="seatClass">{t("trips.filters.seatClass")}</Label>
                     <Select
                       id="seatClass"
                       value={seatClass}
                       onChange={(e) => applyFilter({ seatClass: e.target.value })}
                     >
-                      <option value="">Tất cả hạng ghế</option>
+                      <option value="">{t("trips.filters.allSeatClasses")}</option>
                       {seatClassOptions.map((sc) => (
                         <option key={sc} value={sc}>
-                          {sc}
+                          {seatClassLabel(t, sc)}
                         </option>
                       ))}
                     </Select>
                   </div>
 
                   <div>
-                    <Label>Giờ khởi hành</Label>
+                    <Label>{t("trips.filters.departureTime")}</Label>
                     <div className="grid grid-cols-2 gap-2">
                       {TIME_OF_DAY_OPTIONS.map((opt) => {
                         const Icon = opt.icon;
@@ -453,7 +458,7 @@ function TripsPageInner() {
                             )}
                           >
                             <Icon className={cn("h-4 w-4", active && "text-accent-hover")} />
-                            <span className="font-semibold">{opt.label}</span>
+                            <span className="font-semibold">{t(opt.labelKey)}</span>
                             <span className="text-xs opacity-80">{opt.hint}</span>
                           </button>
                         );
@@ -468,14 +473,14 @@ function TripsPageInner() {
                       applyFilter({ minPrice: minPriceDraft, maxPrice: maxPriceDraft });
                     }}
                   >
-                    <Label className="mb-0">Khoảng giá vé (₫)</Label>
+                    <Label className="mb-0">{t("trips.filters.priceRange")}</Label>
                     <div className="flex flex-wrap gap-1.5">
                       {PRICE_PRESETS.map((preset) => {
                         const isPresetActive =
                           minPrice === preset.min && maxPrice === preset.max;
                         return (
                           <button
-                            key={preset.label}
+                            key={preset.labelKey}
                             type="button"
                             onClick={() =>
                               applyFilter({
@@ -490,7 +495,7 @@ function TripsPageInner() {
                                 : "border-border bg-surface-muted text-muted-foreground hover:text-foreground",
                             )}
                           >
-                            {preset.label}
+                            {t(preset.labelKey)}
                           </button>
                         );
                       })}
@@ -499,7 +504,7 @@ function TripsPageInner() {
                       <Input
                         type="number"
                         min={0}
-                        placeholder="Từ"
+                        placeholder={t("trips.filters.priceFrom")}
                         value={minPriceDraft}
                         onChange={(e) => setMinPriceDraft(e.target.value)}
                         className="h-9 text-xs"
@@ -508,14 +513,14 @@ function TripsPageInner() {
                       <Input
                         type="number"
                         min={0}
-                        placeholder="Đến"
+                        placeholder={t("trips.filters.priceTo")}
                         value={maxPriceDraft}
                         onChange={(e) => setMaxPriceDraft(e.target.value)}
                         className="h-9 text-xs"
                       />
                     </div>
                     <Button type="submit" variant="outline" size="sm">
-                      Áp dụng khoảng giá
+                      {t("trips.filters.applyPrice")}
                     </Button>
                   </form>
                 </CardContent>
@@ -533,8 +538,9 @@ function TripsPageInner() {
                   <span>{destinationLabel}</span>
                 </h1>
                 <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
-                  Ngày khởi hành <strong className="text-foreground">{formatDayMonth(date)}</strong>{" "}
-                  &middot; Tìm thấy <strong className="text-primary">{total}</strong> chuyến tàu
+                  {t("trips.results.departureDate")} <strong className="text-foreground">{formatDayMonth(date)}</strong>{" "}
+                  &middot; {t("trips.results.foundPrefix")} <strong className="text-primary">{total}</strong>{" "}
+                  {t("trips.results.foundSuffix")}
                 </p>
               </div>
 
@@ -543,7 +549,7 @@ function TripsPageInner() {
                 <Select value={sort} onChange={(e) => applyFilter({ sort: e.target.value })}>
                   {SORT_OPTIONS.map((opt) => (
                     <option key={opt.value || "default"} value={opt.value}>
-                      Sắp xếp: {opt.label}
+                      {t("trips.sort.prefix", { label: t(opt.labelKey) })}
                     </option>
                   ))}
                 </Select>
@@ -563,7 +569,7 @@ function TripsPageInner() {
                           : "text-muted-foreground hover:bg-surface-hover hover:text-foreground",
                       )}
                     >
-                      {opt.label}
+                      {t(opt.labelKey)}
                     </button>
                   );
                 })}
@@ -583,12 +589,12 @@ function TripsPageInner() {
             {trips && trips.length === 0 && (
               <EmptyState
                 icon={TrainFront}
-                title="Không tìm thấy chuyến tàu phù hợp"
-                description="Hãy thử chọn ngày khởi hành khác trên lịch giá hoặc xóa bớt bộ lọc."
+                title={t("trips.results.emptyTitle")}
+                description={t("trips.results.emptyDescription")}
                 action={
                   hasActiveFilters ? (
                     <Button variant="outline" size="sm" onClick={clearFilters}>
-                      Xóa tất cả bộ lọc
+                      {t("trips.filters.clearAll")}
                     </Button>
                   ) : undefined
                 }
@@ -616,10 +622,10 @@ function TripsPageInner() {
                   onClick={() => goToPage(page - 1)}
                 >
                   <ChevronLeft className="h-4 w-4" />
-                  Trang trước
+                  {t("trips.results.prevPage")}
                 </Button>
                 <span className="text-sm font-medium text-muted-foreground">
-                  Trang <strong className="text-foreground">{page}</strong> / {totalPages}
+                  {t("trips.results.page")} <strong className="text-foreground">{page}</strong> / {totalPages}
                 </span>
                 <Button
                   variant="outline"
@@ -627,7 +633,7 @@ function TripsPageInner() {
                   disabled={page >= totalPages}
                   onClick={() => goToPage(page + 1)}
                 >
-                  Trang sau
+                  {t("trips.results.nextPage")}
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               </div>
