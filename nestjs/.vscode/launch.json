@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "name": "attach nest js",
+            "port": 9229,
+            "request": "attach",
+            "type": "node",
+            "restart": true,
+            "skipFiles": [
+                "<node_internals>/**"
+            ]
+        },
+    {
+        "name": "launch nest js",
+        "program": "${workspaceFolder}/app.js",
+        "request": "launch",
+        "stopOnEntry": true,
+        "skipFiles": [
+            "<node_internals>/**"
+        ],
+        "type": "node"
+    }   
+    ]
+}

@@ -1,0 +1,93 @@
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [develop, 'release/**', main]
+    tags: ['v*']
+
+env:
+  IMAGE_NAME: ghcr.io/${{ github.repository }}
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run test
+
+  # Only push/tag events build+deploy; a PR stops after lint-and-test.
+  determine-environment:
+    needs: lint-and-test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      environments: ${{ steps.pick.outputs.environments }}
+    steps:
+      - id: pick
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* || "${{ github.ref }}" == "refs/heads/main" ]]; then
+            echo 'environments=["prod"]' >> "$GITHUB_OUTPUT"
+          elif [[ "${{ github.ref }}" == refs/heads/release/* ]]; then
+            echo 'environments=["uat"]' >> "$GITHUB_OUTPUT"
+          elif [[ "${{ github.ref }}" == "refs/heads/develop" ]]; then
+            echo 'environments=["dev","test"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'environments=[]' >> "$GITHUB_OUTPUT"
+          fi
+
+  build-and-push:
+    needs: determine-environment
+    if: needs.determine-environment.outputs.environments != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+            ${{ env.IMAGE_NAME }}:latest
+
+  deploy:
+    needs: [determine-environment, build-and-push]
+    if: needs.determine-environment.outputs.environments != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        environment: ${{ fromJson(needs.determine-environment.outputs.environments) }}
+    environment: ${{ matrix.environment }}
+    steps:
+      # No deploy target configured yet for this environment -> skip instead of failing. Add
+      # DEPLOY_HOST/DEPLOY_USER/DEPLOY_SSH_KEY as secrets on the "${{ matrix.environment }}"
+      # GitHub Environment once a real host exists, and this step starts actually deploying.
+      - name: Deploy over SSH (docker compose pull + up)
+        if: ${{ secrets.DEPLOY_HOST != '' }}
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            cd ${{ secrets.DEPLOY_PATH || '~/vetautet' }}
+            docker compose -f docker-compose.yml -f docker-compose.${{ matrix.environment }}.yml pull nestjs
+            docker compose -f docker-compose.yml -f docker-compose.${{ matrix.environment }}.yml up -d nestjs
+      - name: No deploy target configured
+        if: ${{ secrets.DEPLOY_HOST == '' }}
+        run: echo "Skipping deploy to ${{ matrix.environment }} - no DEPLOY_HOST secret set for this GitHub Environment yet."
