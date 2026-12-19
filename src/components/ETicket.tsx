@@ -1,0 +1,106 @@
+import { useState } from "react";
+import { FlatList, useWindowDimensions, View } from "react-native";
+import QRCode from "react-native-qrcode-svg";
+import { Ionicons } from "@expo/vector-icons";
+import { formatDayMonth, formatTime } from "@/lib/format";
+import { colors, radius, shadow } from "@/lib/theme";
+import type { OrderDetail, PassengerDetail } from "@/lib/types";
+import { Badge, Row, Text } from "./ui";
+
+/** Swipeable boarding passes, one per passenger, each with a QR of the booking reference. */
+export function ETickets({ order }: { order: OrderDetail }) {
+  const { width } = useWindowDimensions();
+  const cardW = width - 32;
+  const [index, setIndex] = useState(0);
+  const list = order.passengers?.length ? order.passengers : [];
+  if (!list.length) return null;
+  return (
+    <View style={{ gap: 10 }}>
+      <FlatList
+        data={list}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        keyExtractor={(_, i) => String(i)}
+        onMomentumScrollEnd={(e) => setIndex(Math.round(e.nativeEvent.contentOffset.x / cardW))}
+        renderItem={({ item, index: i }) => <Ticket order={order} p={item} no={i + 1} width={cardW} />}
+      />
+      {list.length > 1 ? (
+        <Row gap={6} justify="center">
+          {list.map((_, i) => (
+            <View key={i} style={{ width: i === index ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === index ? colors.navy : colors.disabled }} />
+          ))}
+        </Row>
+      ) : null}
+    </View>
+  );
+}
+
+function Ticket({ order, p, no, width }: { order: OrderDetail; p: PassengerDetail; no: number; width: number }) {
+  const issued = order.status?.toUpperCase() === "COMPLETED";
+  const qrValue = `VETAUTET|${order.orderNumber}|${p.passengerId}|${p.seatNumber ?? ""}`;
+  return (
+    <View style={{ width, backgroundColor: colors.surface, borderRadius: radius.xl, ...shadow.card }}>
+      <View style={{ padding: 16, gap: 12 }}>
+        <Row>
+          <Row gap={6} style={{ backgroundColor: colors.navyLight, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.sm }}>
+            <Ionicons name="train-outline" size={15} color={colors.navy} />
+            <Text v="smallStrong" color={colors.navy}>
+              Vé {no}/{order.passengers.length}
+            </Text>
+          </Row>
+          <View style={{ flex: 1 }} />
+          <Badge
+            label={issued ? "Đã xuất vé" : "Chưa xuất vé"}
+            bg={issued ? colors.successLight : colors.goldLight}
+            fg={issued ? colors.success : colors.warning}
+          />
+        </Row>
+        <Row>
+          <View style={{ flex: 1 }}>
+            <Text v="display" color={colors.navy} numberOfLines={1}>
+              {p.departureStation || "—"}
+            </Text>
+            <Text v="caption" color={colors.text2}>
+              {formatTime(p.departureTime)} · {formatDayMonth(p.departureTime)}
+            </Text>
+          </View>
+          <Ionicons name="arrow-forward" size={20} color={colors.text3} />
+          <View style={{ flex: 1, alignItems: "flex-end" }}>
+            <Text v="display" color={colors.navy} numberOfLines={1}>
+              {p.arrivalStation || "—"}
+            </Text>
+          </View>
+        </Row>
+      </View>
+      <Row gap={4}>
+        <View style={{ width: 10, height: 20, borderTopRightRadius: 10, borderBottomRightRadius: 10, backgroundColor: colors.bg }} />
+        <View style={{ flex: 1, borderTopWidth: 1.5, borderStyle: "dashed", borderColor: colors.border }} />
+        <View style={{ width: 10, height: 20, borderTopLeftRadius: 10, borderBottomLeftRadius: 10, backgroundColor: colors.bg }} />
+      </Row>
+      <Row gap={14} align="center" style={{ padding: 16 }}>
+        <View style={{ padding: 6, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, opacity: issued ? 1 : 0.25 }}>
+          <QRCode value={qrValue} size={104} color={colors.text} backgroundColor="#fff" />
+        </View>
+        <View style={{ flex: 1, gap: 8 }}>
+          <KV k="Hành khách" v={p.passengerName} />
+          <KV k="Hạng / Ghế" v={`${p.seatClass || "-"} · ${p.seatNumber ? `Ghế ${p.seatNumber}` : "Đang xếp chỗ"}`} />
+          <KV k="Mã đặt chỗ" v={order.orderNumber} color={colors.vermilion} />
+        </View>
+      </Row>
+    </View>
+  );
+}
+
+function KV({ k, v, color }: { k: string; v: string; color?: string }) {
+  return (
+    <View>
+      <Text v="caption" color={colors.text3}>
+        {k}
+      </Text>
+      <Text v="smallStrong" color={color ?? colors.text}>
+        {v}
+      </Text>
+    </View>
+  );
+}
