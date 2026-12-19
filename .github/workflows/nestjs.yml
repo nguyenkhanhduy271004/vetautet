@@ -1,28 +1,37 @@
-name: CI/CD
+name: nestjs CI/CD
 
 on:
   pull_request:
+    paths: ['nestjs/**', 'proto/**', '.github/workflows/nestjs.yml']
   push:
     branches: [develop, 'release/**', main]
     tags: ['v*']
+    paths: ['nestjs/**', 'proto/**', '.github/workflows/nestjs.yml']
 
 env:
-  IMAGE_NAME: ghcr.io/${{ github.repository }}
+  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/vetautet-nestjs
 
 jobs:
-  test:
+  lint-and-test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nestjs
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-node@v4
         with:
-          distribution: temurin
-          java-version: '17'
-          cache: maven
-      - run: mvn -B -q test
+          node-version: 22
+          cache: npm
+          cache-dependency-path: nestjs/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run test
 
+  # Only push/tag events build+deploy; a PR stops after lint-and-test.
   determine-environment:
-    needs: test
+    needs: lint-and-test
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:
@@ -56,7 +65,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
-          context: .
+          context: nestjs
           push: true
           tags: |
             ${{ env.IMAGE_NAME }}:${{ github.sha }}
@@ -83,8 +92,8 @@ jobs:
           key: ${{ secrets.DEPLOY_SSH_KEY }}
           script: |
             cd ${{ secrets.DEPLOY_PATH || '~/vetautet' }}
-            docker compose -f docker-compose.yml -f docker-compose.${{ matrix.environment }}.yml pull java
-            docker compose -f docker-compose.yml -f docker-compose.${{ matrix.environment }}.yml up -d java
+            docker compose -f docker-compose.yml -f docker-compose.${{ matrix.environment }}.yml pull nestjs
+            docker compose -f docker-compose.yml -f docker-compose.${{ matrix.environment }}.yml up -d nestjs
       - name: No deploy target configured
         if: ${{ secrets.DEPLOY_HOST == '' }}
         run: echo "Skipping deploy to ${{ matrix.environment }} - no DEPLOY_HOST secret set for this GitHub Environment yet."

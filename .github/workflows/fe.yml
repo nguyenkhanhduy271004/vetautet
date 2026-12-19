@@ -1,23 +1,29 @@
-name: CI/CD
+name: fe CI/CD
 
 on:
   pull_request:
+    paths: ['fe/**', 'proto/**', '.github/workflows/fe.yml']
   push:
     branches: [develop, 'release/**', main]
     tags: ['v*']
+    paths: ['fe/**', 'proto/**', '.github/workflows/fe.yml']
 
 env:
-  IMAGE_NAME: ghcr.io/${{ github.repository }}
+  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/vetautet-fe
 
 jobs:
   lint-and-build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fe
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: fe/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm test --if-present
@@ -58,7 +64,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
-          context: .
+          context: fe
           push: true
           tags: |
             ${{ env.IMAGE_NAME }}:${{ github.sha }}

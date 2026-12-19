@@ -124,28 +124,27 @@ flowchart LR
 
 ## Cấu trúc thư mục
 
+Toàn bộ dự án nằm trong **một repo duy nhất** (monorepo):
+
 ```
 vetautet/
-  mobile/   Ứng dụng React Native (Expo Router, TypeScript): app khách hàng      ← nằm trong repo này
+  fe/       Web khách hàng + trang quản trị (Next.js)
+  nestjs/   Auth + API gateway (NestJS)
+  java/     Order service: DDD + Saga/Kafka/Redis (Spring Boot, Maven multi-module)
+  mobile/   Ứng dụng khách hàng (React Native / Expo Router)
   proto/    File .proto gốc (được chép vào nestjs/ và java/ để mỗi bên build độc lập)
   docs/     Ảnh chụp giao diện cho README
+  .github/workflows/   CI riêng cho từng phần, chỉ chạy khi thư mục tương ứng thay đổi
   docker-compose.yml (+ .dev/.test/.uat/.prod)   Dựng toàn bộ hệ thống ở máy local
-  nestjs/   Auth + API gateway (NestJS)           → repo riêng: vetautet-nestjs
-  java/     Order service: DDD + Saga/Kafka/Redis  → repo riêng: vetautet-java
-  fe/       Web khách hàng + admin (Next.js)       → repo riêng: vetautet-fe
 ```
 
-| Repo | Vai trò |
-|---|---|
-| [vetautet-fe](https://github.com/nguyenkhanhduy271004/vetautet-fe) | Web khách hàng và trang quản trị |
-| [vetautet-nestjs](https://github.com/nguyenkhanhduy271004/vetautet-nestjs) | API gateway, xác thực, thông báo, i18n |
-| [vetautet-java](https://github.com/nguyenkhanhduy271004/vetautet-java) | Dịch vụ vé/đơn hàng, Saga, tồn kho |
+Lịch sử commit của các repo cũ `vetautet-fe`, `vetautet-nestjs`, `vetautet-java` được giữ nguyên khi gộp, nên `git log -- fe/` vẫn xem được toàn bộ quá trình phát triển.
 
 ## Chạy dự án
 
 ### 1. Backend và web
 
-Clone thêm 3 repo `fe`, `nestjs`, `java` vào cùng thư mục rồi chạy:
+Clone repo rồi chạy:
 
 ```bash
 cp .env.example .env            # JWT secret + admin token: đổi giá trị mặc định nếu dùng ngoài máy local
@@ -241,12 +240,12 @@ FE /admin (bell, toast, /admin/notifications) ◄── SSE GET /admin/notificat
 
 `docker compose -f docker-compose.yml -f docker-compose.<env>.yml up -d` với `dev` / `test` / `uat` / `prod`.
 
-Mỗi repo ứng dụng có `.github/workflows/ci-cd.yml` để build và test ở mọi push và PR:
+Mỗi phần có workflow riêng trong `.github/workflows/` (`fe.yml`, `nestjs.yml`, `java.yml`, `mobile.yml`), build và test ở mọi push và PR có sửa thư mục của phần đó:
 - Push lên `develop` deploy **dev + test**.
 - `release/*` deploy **uat**.
 - `main` hoặc tag `v*` deploy **prod**.
 
-Deploy chạy bằng cách SSH vào một máy đã có sẵn repo này rồi chạy `docker compose pull/up` ở đó. Bước này tự bỏ qua cho đến khi bạn đặt các secret `DEPLOY_HOST`/`DEPLOY_USER`/`DEPLOY_SSH_KEY` trên GitHub Environment.
+Riêng mobile chỉ chạy typecheck và lint. Deploy chạy bằng cách SSH vào một máy đã có sẵn repo này rồi chạy `docker compose pull/up` ở đó. Bước này tự bỏ qua cho đến khi bạn đặt các secret `DEPLOY_HOST`/`DEPLOY_USER`/`DEPLOY_SSH_KEY` trên GitHub Environment.
 </details>
 
 <details>
