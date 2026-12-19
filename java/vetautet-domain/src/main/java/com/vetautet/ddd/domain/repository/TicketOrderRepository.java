@@ -1,0 +1,34 @@
+package com.vetautet.ddd.domain.repository;
+
+import com.vetautet.ddd.domain.model.entity.TicketOrder;
+import com.vetautet.ddd.domain.model.entity.TicketOrderItem;
+import com.vetautet.ddd.domain.model.enums.OrderStatus;
+import com.vetautet.ddd.domain.model.valueobject.PartitionKey;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+public interface TicketOrderRepository {
+
+    int insert(PartitionKey partition, TicketOrder order);
+
+    int insertItems(PartitionKey partition, List<TicketOrderItem> items);
+
+    TicketOrder findByOrderNumber(PartitionKey partition, String orderNumber);
+
+    TicketOrder findByIdempotencyKey(PartitionKey partition, Long userId, String idempotencyKey);
+
+    List<TicketOrderItem> findItems(PartitionKey partition, String orderNumber);
+
+    List<TicketOrder> findByUserId(PartitionKey partition, Long userId, int limit, int offset);
+
+    List<TicketOrder> findByStatusPlacedBefore(PartitionKey partition, OrderStatus status,
+                                               LocalDateTime placedBefore, int limit);
+
+    /** Only writes when the current status is {@code expected}, so two saga messages cannot both advance the order. */
+    boolean compareAndSetStatus(PartitionKey partition, String orderNumber,
+                                OrderStatus expected, OrderStatus next);
+
+    /** Unconditional - compensation path only. */
+    boolean updateStatus(PartitionKey partition, String orderNumber, OrderStatus next);
+}

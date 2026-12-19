@@ -1,0 +1,263 @@
+syntax = "proto3";
+
+package vetautet.order;
+
+option java_multiple_files = true;
+option java_package = "com.vetautet.ddd.grpc.order";
+option java_outer_classname = "OrderProto";
+
+// Implemented by the Java order service, called by the NestJS gateway.
+// Dates/timestamps cross the wire as ISO-8601 strings (empty string = unset);
+// money amounts as decimal strings (BigDecimal), to avoid float precision issues.
+service OrderService {
+  rpc PlaceOrder (PlaceOrderRequest) returns (PlaceOrderResponse);
+  rpc PayOrder (PayOrderRequest) returns (PlaceOrderResponse);
+  rpc GetOrder (GetOrderRequest) returns (OrderDetail);
+  rpc ListUserOrders (ListUserOrdersRequest) returns (ListUserOrdersResponse);
+  rpc ListTickets (ListTicketsRequest) returns (ListTicketsResponse);
+  rpc GetTicket (GetTicketRequest) returns (TicketDetail);
+
+  // Admin RPCs: caller must set metadata key "x-admin-token".
+  rpc AdminGetSaga (AdminGetSagaRequest) returns (AdminSagaInfo);
+  rpc AdminGetStock (AdminGetStockRequest) returns (AdminStockInfo);
+  rpc AdminEnsurePartitions (Empty) returns (AdminEnsurePartitionsResponse);
+
+  // Real route/schedule catalog: search trips by origin/destination/date, with filters, sort and
+  // pagination, plus a cheapest-price-per-day calendar strip. Ticket items found this way carry
+  // real seat inventory (see Seat/StockLuaScripts.RESERVE_SEATS): PlaceOrder honors a
+  // client-supplied seat_number per passenger (reserving those exact seats) when every passenger
+  // names one, from GetSeatMap, and otherwise auto-assigns a random seat per passenger.
+  rpc ListStations (Empty) returns (ListStationsResponse);
+  rpc SearchTrips (SearchTripsRequest) returns (SearchTripsResponse);
+  // One trip with all its seat classes, regardless of route/date filters. NOT_FOUND if it does not exist.
+  rpc GetTrip (GetTripRequest) returns (TripSearchResult);
+  rpc GetPriceCalendar (PriceCalendarRequest) returns (PriceCalendarResponse);
+  rpc GetSeatMap (GetSeatMapRequest) returns (SeatMapResponse);
+}
+
+message Empty {}
+
+message Passenger {
+  string passenger_name = 1;
+  string passenger_id = 2;
+  string departure_station = 3;
+  string arrival_station = 4;
+  string departure_time = 5;
+  string seat_class = 6;
+  string seat_number = 7;
+}
+
+message PlaceOrderRequest {
+  int64 user_id = 1;
+  int64 ticket_item_id = 2;
+  int32 quantity = 3;
+  string idempotency_key = 4;
+  string payment_method = 5;
+  string delivery_method = 6;
+  string recipient_name = 7;
+  string recipient_contact = 8;
+  string terminal_id = 9;
+  string order_notes = 10;
+  repeated Passenger passengers = 11;
+}
+
+message PlaceOrderResponse {
+  bool accepted = 1;
+  string order_number = 2;
+  string failure_code = 3;
+  string message = 4;
+  string payment_deadline = 5;
+}
+
+message PayOrderRequest {
+  string order_number = 1;
+  int64 user_id = 2;
+  string payment_method = 3;
+}
+
+message GetOrderRequest {
+  string order_number = 1;
+}
+
+message PassengerDetail {
+  string passenger_name = 1;
+  string passenger_id = 2;
+  string departure_station = 3;
+  string arrival_station = 4;
+  string departure_time = 5;
+  string seat_class = 6;
+  string seat_number = 7;
+  string ticket_price = 8;
+}
+
+message OrderDetail {
+  string order_number = 1;
+  int64 user_id = 2;
+  int64 ticket_item_id = 3;
+  int32 quantity = 4;
+  string total_amount = 5;
+  string terminal_id = 6;
+  string order_date = 7;
+  string order_notes = 8;
+  string status = 9;
+  string saga_step = 10;
+  string saga_status = 11;
+  string payment_status = 12;
+  string payment_method = 13;
+  string shipping_status = 14;
+  string tracking_code = 15;
+  repeated PassengerDetail passengers = 16;
+  string payment_deadline = 17;
+}
+
+message ListUserOrdersRequest {
+  int64 user_id = 1;
+  int32 months = 2;
+  int32 limit = 3;
+}
+
+message ListUserOrdersResponse {
+  repeated OrderDetail orders = 1;
+}
+
+message ListTicketsRequest {}
+
+message TicketDetail {
+  int64 id = 1;
+  string name = 2;
+  string description = 3;
+  int32 stock_initial = 4;
+  int32 stock_available = 5;
+  bool stock_prepared = 6;
+  int64 price_original = 7;
+  int64 price_flash = 8;
+  string sale_start_time = 9;
+  string sale_end_time = 10;
+  int32 status = 11;
+  int64 activity_id = 12;
+  string updated_at = 13;
+  string created_at = 14;
+  int64 version = 15;
+}
+
+message ListTicketsResponse {
+  repeated TicketDetail tickets = 1;
+}
+
+message GetTicketRequest {
+  int64 ticket_id = 1;
+  int64 version = 2;
+}
+
+message AdminGetSagaRequest {
+  string order_number = 1;
+}
+
+message AdminSagaInfo {
+  bool found = 1;
+  string saga_id = 2;
+  string order_number = 3;
+  string step = 4;
+  string status = 5;
+  int64 version = 6;
+  string last_error = 7;
+  string updated_at = 8;
+}
+
+message AdminGetStockRequest {
+  int64 ticket_item_id = 1;
+}
+
+message AdminStockInfo {
+  int64 ticket_item_id = 1;
+  int32 redis_stock = 2;
+  bool warmed = 3;
+}
+
+message AdminEnsurePartitionsResponse {
+  string message = 1;
+}
+
+message StationInfo {
+  int64 id = 1;
+  string code = 2;
+  string name = 3;
+  string region = 4;
+}
+
+message ListStationsResponse {
+  repeated StationInfo stations = 1;
+}
+
+message SearchTripsRequest {
+  string origin_code = 1;
+  string destination_code = 2;
+  string date = 3; // yyyy-MM-dd
+  int32 page = 4; // 1-based; 0 treated as 1
+  int32 limit = 5; // 0 treated as a server default
+  string seat_class = 6; // optional filter, empty = any
+  int64 min_price = 7; // optional, 0 = no minimum
+  int64 max_price = 8; // optional, 0 = no maximum
+  string time_of_day = 9; // optional: MORNING/AFTERNOON/EVENING/NIGHT, empty = any
+  string sort = 10; // PRICE_ASC/PRICE_DESC/DEPARTURE_ASC/DURATION_ASC, empty = DEPARTURE_ASC
+}
+
+message SeatClassOption {
+  int64 ticket_item_id = 1;
+  string seat_class = 2;
+  int64 price_original = 3;
+  int64 price_flash = 4;
+  int32 stock_available = 5;
+}
+
+message TripSearchResult {
+  int64 trip_id = 1;
+  string train_name = 2;
+  string departure_time = 3;
+  string arrival_time = 4;
+  string origin_code = 5;
+  string origin_name = 6;
+  string destination_code = 7;
+  string destination_name = 8;
+  repeated SeatClassOption seat_classes = 9;
+  int64 lowest_price = 10;
+}
+
+message GetTripRequest {
+  int64 trip_id = 1;
+}
+
+message SearchTripsResponse {
+  repeated TripSearchResult trips = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+
+message PriceCalendarRequest {
+  string origin_code = 1;
+  string destination_code = 2;
+  string month = 3; // yyyy-MM
+}
+
+message PriceCalendarEntry {
+  string date = 1; // yyyy-MM-dd
+  int64 lowest_price = 2; // 0 = no trips that day
+}
+
+message PriceCalendarResponse {
+  repeated PriceCalendarEntry entries = 1;
+}
+
+message GetSeatMapRequest {
+  int64 ticket_item_id = 1;
+}
+
+message SeatInfo {
+  string seat_number = 1;
+  bool available = 2;
+}
+
+message SeatMapResponse {
+  repeated SeatInfo seats = 1;
+}

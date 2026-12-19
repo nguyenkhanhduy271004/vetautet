@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="dataSourceStorageLocal" created-in="IU-253.29346.138">
+    <data-source name="ticket@localhost" uuid="21006e72-f85a-4085-b7f4-a96528150da1">
+      <database-info product="" version="" jdbc-version="" driver-name="" driver-version="" dbms="MYSQL" />
+      <secret-storage>master_key</secret-storage>
+      <user-name>root1234</user-name>
+      <schema-mapping />
+    </data-source>
+  </component>
+</project>

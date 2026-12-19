@@ -1,0 +1,133 @@
+server:
+  port: 1122
+  tomcat:
+    threads:
+      max: 200 #
+
+grpc:
+  server:
+    port: ${GRPC_SERVER_PORT:6565}
+  client:
+    nest-auth:
+      address: ${NEST_GRPC_ADDRESS:static://localhost:50051}
+      negotiation-type: plaintext
+
+spring:
+  # application
+  application:
+    name: vetautet
+  #DBS
+  datasource:
+    hikari:
+      # Raised from 20: the pool is now shared by the web threads, the Kafka step workers and the
+      # outbox dispatcher. Sizing it for the web tier alone starves the saga workers exactly when
+      # traffic peaks. Keep the total across all instances well under MySQL max_connections.
+      maximum-pool-size: 50
+      minimum-idle: 10
+      connection-timeout: 3000   # fail fast instead of piling up threads waiting for a connection
+      max-lifetime: 1800000
+    url: ${DB_URL:jdbc:mysql://localhost:3316/vetautet?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&rewriteBatchedStatements=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root1234}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    type: com.zaxxer.hikari.HikariDataSource
+  jackson:
+    serialization:
+      indent-output: true
+  # Redis server connection settings
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1} # Host of the Redis server
+      port: ${REDIS_PORT:6319} # Port of the Redis server for connection
+      password: ""  # Password for connecting to the Redis server (default is empty)
+      lettuce:
+        pool: # Connection pool settings
+          # Raised from 8: every order takes at least one Redis round trip on the hot path, and
+          # 8 connections becomes the bottleneck long before Redis itself does.
+          max-active: 64
+          max-idle: 32
+          min-idle: 8
+          max-wait: 100ms  # bounded, so a Redis stall surfaces as an error rather than a hang
+      connect-timeout: 5000 # Connection timeout (in milliseconds)
+      timeout: 1000         # command timeout - a slow Redis must not hold a web thread for 30s
+  threads:
+    virtual:
+      enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+# MyBatis - replaces the previous spring.jpa block
+mybatis:
+  mapper-locations: classpath*:mapper/*.xml
+  configuration:
+    # Java camelCase <-> SQL snake_case. The explicit resultMaps do not depend on it, but any
+    # statement added later without one gets sensible behaviour by default.
+    map-underscore-to-camel-case: true
+    default-statement-timeout: 5      # seconds - a runaway query must not hold a connection forever
+    default-fetch-size: 500
+    cache-enabled: false              # MyBatis' second-level cache is per-instance; across several
+                                      # pods it is a correctness hazard, not a speed-up. Redis is
+                                      # the cache here.
+
+# Platform settings
+vetautet:
+  order:
+    max-quantity-per-order: 5     # per order
+    max-tickets-per-user: 10      # per user per ticket class, enforced inside the reserve Lua script
+    idempotency-ttl-seconds: 900
+    payment-timeout-minutes: 15                   # unpaid orders are expired and their tickets returned after this
+    payment-timeout-poll-interval-ms: 1000        # how often the worker scans the order:expire ZSET
+    payment-timeout-batch-size: 500
+    payment-timeout-safety-net-interval-ms: 60000 # MySQL scan for unpaid orders the ZSET missed
+  stock:
+    warmup-enabled: true
+    warmup-interval-ms: 60000
+    buyer-quota-ttl-seconds: 604800      # 7 days - must outlive the sale window
+    rollback-marker-ttl-seconds: 604800  # 7 days - must outlive any possible message redelivery
+  partition:
+    lookahead-months: 3           # how many future months of tables to keep ready
+    maintenance-cron: "0 0 2 * * *"
+  outbox:
+    dispatch-interval-ms: 200
+    batch-size: 200
+    max-retries: 10
+    retention-hours: 24
+    cleanup-cron: "0 */10 * * * *"
+  saga:
+    stuck-after-minutes: 15
+    reconcile-batch-limit: 200
+    reconcile-cron: "0 */5 * * * *"
+  kafka:
+    auto-create-topics: true
+    partitions: 12                # ceiling on consumer parallelism; cannot be lowered later
+    replicas: 1                   # raise to 3 in production
+    consumer-concurrency: 3
+    # Prefix of every consumer group. Override it when running a second instance against a shared
+    # broker (e.g. an IDE run next to a deployed one), otherwise the two join the same groups and
+    # each quietly handles only half the sagas.
+    group-prefix: vetautet
+  payment:
+    gateway: simulated            # set to anything else once a real PaymentGateway bean exists
+    simulated-failure-rate: 0.0   # raise (e.g. 0.1) to exercise the compensation path
+  shipping:
+    issuer: simulated
+  admin:
+    # Required to call /api/admin/saga/** (and the gRPC Admin* RPCs); requests must send it back as
+    # the X-Admin-Token header / x-admin-token gRPC metadata. Left blank here on purpose - an unset
+    # token closes the route rather than leaving it open.
+    token: ${VETAUTET_ADMIN_TOKEN:}
+
+management:
+  health:
+    circuitbreakers:
+      enabled: true
+  endpoints:
+    web:
+      exposure:
+        include:
+          - '*'
+  endpoint:
+    health:
+      show-details: always
+    prometheus:
+      enabled: true

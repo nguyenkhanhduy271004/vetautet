@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.vetautet.ddd.infrastructure.persistence.mapper.TicketOrderSqlMapper">
+
+    <resultMap id="orderMap" type="com.vetautet.ddd.domain.model.entity.TicketOrder">
+        <id     property="id"             column="id"/>
+        <result property="orderNumber"    column="order_number"/>
+        <result property="userId"         column="user_id"/>
+        <result property="ticketItemId"   column="ticket_item_id"/>
+        <result property="quantity"       column="quantity"/>
+        <result property="totalAmount"    column="total_amount"/>
+        <result property="terminalId"     column="terminal_id"/>
+        <result property="orderDate"      column="order_date"/>
+        <result property="orderNotes"     column="order_notes"/>
+        <result property="status"         column="status"/>
+        <result property="idempotencyKey" column="idempotency_key"/>
+        <result property="version"        column="version"/>
+        <result property="createdAt"      column="created_at"/>
+        <result property="updatedAt"      column="updated_at"/>
+    </resultMap>
+
+    <resultMap id="orderItemMap" type="com.vetautet.ddd.domain.model.entity.TicketOrderItem">
+        <id     property="id"               column="id"/>
+        <result property="ticketItemId"     column="ticket_item_id"/>
+        <result property="orderNumber"      column="order_number"/>
+        <result property="passengerName"    column="passenger_name"/>
+        <result property="passengerId"      column="passenger_id"/>
+        <result property="departureStation" column="departure_station"/>
+        <result property="arrivalStation"   column="arrival_station"/>
+        <result property="departureTime"    column="departure_time"/>
+        <result property="seatClass"        column="seat_class"/>
+        <result property="seatNumber"       column="seat_number"/>
+        <result property="ticketPrice"      column="ticket_price"/>
+        <result property="createdAt"        column="created_at"/>
+        <result property="updatedAt"        column="updated_at"/>
+    </resultMap>
+
+    <sql id="orderColumns">
+        id, order_number, user_id, ticket_item_id, quantity, total_amount, terminal_id,
+        order_date, order_notes, status, idempotency_key, version, created_at, updated_at
+    </sql>
+
+    <sql id="itemColumns">
+        id, ticket_item_id, order_number, passenger_name, passenger_id,
+        departure_station, arrival_station, departure_time, seat_class, seat_number,
+        ticket_price, created_at, updated_at
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="order.id">
+        INSERT INTO `${table}` (
+            order_number, user_id, ticket_item_id, quantity, total_amount, terminal_id,
+            order_date, order_notes, status, idempotency_key, version
+        ) VALUES (
+            #{order.orderNumber}, #{order.userId}, #{order.ticketItemId}, #{order.quantity},
+            #{order.totalAmount}, #{order.terminalId}, #{order.orderDate}, #{order.orderNotes},
+            #{order.status}, #{order.idempotencyKey}, 0
+        )
+    </insert>
+
+    <insert id="insertItems">
+        INSERT INTO `${table}` (
+            ticket_item_id, order_number, passenger_name, passenger_id,
+            departure_station, arrival_station, departure_time, seat_class, seat_number, ticket_price
+        ) VALUES
+        <foreach collection="items" item="item" separator=",">
+            (#{item.ticketItemId}, #{item.orderNumber}, #{item.passengerName}, #{item.passengerId},
+             #{item.departureStation}, #{item.arrivalStation}, #{item.departureTime},
+             #{item.seatClass}, #{item.seatNumber}, #{item.ticketPrice})
+        </foreach>
+    </insert>
+
+    <select id="findByOrderNumber" resultMap="orderMap">
+        SELECT <include refid="orderColumns"/>
+        FROM `${table}`
+        WHERE order_number = #{orderNumber}
+    </select>
+
+    <select id="findByIdempotencyKey" resultMap="orderMap">
+        SELECT <include refid="orderColumns"/>
+        FROM `${table}`
+        WHERE user_id = #{userId}
+          AND idempotency_key = #{idempotencyKey}
+        LIMIT 1
+    </select>
+
+    <select id="findItems" resultMap="orderItemMap">
+        SELECT <include refid="itemColumns"/>
+        FROM `${table}`
+        WHERE order_number = #{orderNumber}
+        ORDER BY id
+    </select>
+
+    <select id="findByUserId" resultMap="orderMap">
+        SELECT <include refid="orderColumns"/>
+        FROM `${table}`
+        WHERE user_id = #{userId}
+        ORDER BY id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findByStatusPlacedBefore" resultMap="orderMap">
+        SELECT <include refid="orderColumns"/>
+        FROM `${table}`
+        WHERE status = #{status}
+          AND order_date &lt; #{placedBefore}
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <!-- CAS on status: stops two saga messages both advancing the same order; the loser gets 0 rows. -->
+    <update id="compareAndSetStatus">
+        UPDATE `${table}`
+        SET status = #{nextStatus},
+            version = version + 1,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE order_number = #{orderNumber}
+          AND status = #{expectedStatus}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE `${table}`
+        SET status = #{nextStatus},
+            version = version + 1,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE order_number = #{orderNumber}
+    </update>
+
+</mapper>

@@ -1,0 +1,63 @@
+package com.vetautet.ddd.infrastructure.persistence.repository;
+
+import com.vetautet.ddd.domain.model.entity.TicketDetail;
+import com.vetautet.ddd.domain.repository.TicketDetailRepository;
+import com.vetautet.ddd.infrastructure.persistence.mapper.TicketDetailSqlMapper;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Optional;
+
+@Service
+@Slf4j
+public class TicketDetailInfrasRepositoryImpl implements TicketDetailRepository {
+
+    @Autowired
+    private TicketDetailSqlMapper ticketDetailSqlMapper;
+
+    @Override
+    public boolean decreaseStockLevel1(Long ticketId, int quantity) {
+        log.info("Run test:decreaseStockLevel1 with: | {}, {}", ticketId, quantity);
+        return ticketDetailSqlMapper.decreaseStockLevel1(ticketId, quantity) > 0;
+    }
+
+    @Override
+    public boolean decreaseStockLevel2(Long ticketId, int quantity) {
+        log.info("Run test:decreaseStockLevel2 with: | {}, {}", ticketId, quantity);
+        return ticketDetailSqlMapper.decreaseStockLevel2(ticketId, quantity) > 0;
+    }
+
+    @Override
+    public boolean decreaseStockLevel3Cas(Long ticketId, int oldStockAvailable, int quantity) {
+        log.info("Run test:decreaseStockLevel3Cas with: | {}, {}", ticketId, quantity);
+        return ticketDetailSqlMapper.decreaseStockLevel3Cas(ticketId, quantity, oldStockAvailable) > 0;
+    }
+
+    @Override
+    public Optional<TicketDetail> findById(Long id) {
+        log.info("Implement Infrastructure : {}", id);
+        return Optional.ofNullable(ticketDetailSqlMapper.findById(id));
+    }
+
+    @Override
+    public int getStockAvailable(Long ticketId) {
+        Integer stockAvailable = ticketDetailSqlMapper.getStockAvailable(ticketId);
+        return stockAvailable == null ? 0 : stockAvailable;
+    }
+
+    @Override
+    public boolean increaseStock(Long ticketId, int quantity) {
+        boolean increased = ticketDetailSqlMapper.increaseStock(ticketId, quantity) > 0;
+        if (!increased) {
+            log.warn("Stock return for item {} affected no rows - already at stock_initial?", ticketId);
+        }
+        return increased;
+    }
+
+    @Override
+    public List<TicketDetail> findSellableItems() {
+        return ticketDetailSqlMapper.findSellableItems();
+    }
+}

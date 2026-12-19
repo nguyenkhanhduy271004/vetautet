@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.vetautet.ddd.infrastructure.persistence.mapper.TicketDetailSqlMapper">
+
+    <resultMap id="ticketDetailMap" type="com.vetautet.ddd.domain.model.entity.TicketDetail">
+        <id     property="id"              column="id"/>
+        <result property="name"            column="name"/>
+        <result property="description"     column="description"/>
+        <result property="stockInitial"    column="stock_initial"/>
+        <result property="stockAvailable"  column="stock_available"/>
+        <result property="isStockPrepared" column="is_stock_prepared"/>
+        <result property="priceOriginal"   column="price_original"/>
+        <result property="priceFlash"      column="price_flash"/>
+        <result property="saleStartTime"   column="sale_start_time"/>
+        <result property="saleEndTime"     column="sale_end_time"/>
+        <result property="status"          column="status"/>
+        <result property="activityId"      column="activity_id"/>
+        <result property="tripId"          column="trip_id"/>
+        <result property="seatClass"       column="seat_class"/>
+        <result property="updatedAt"       column="updated_at"/>
+        <result property="createdAt"       column="created_at"/>
+    </resultMap>
+
+    <sql id="columns">
+        id, name, description, stock_initial, stock_available, is_stock_prepared,
+        price_original, price_flash, sale_start_time, sale_end_time,
+        status, activity_id, trip_id, seat_class, updated_at, created_at
+    </sql>
+
+    <select id="findById" resultMap="ticketDetailMap">
+        SELECT <include refid="columns"/>
+        FROM ticket_item
+        WHERE id = #{id}
+    </select>
+
+    <select id="getStockAvailable" resultType="java.lang.Integer">
+        SELECT stock_available
+        FROM ticket_item
+        WHERE id = #{ticketId}
+    </select>
+
+    <!-- stock_available >= quantity makes check-and-decrement atomic; 0 rows = sold out. -->
+    <update id="decreaseStockLevel1">
+        UPDATE ticket_item
+        SET updated_at = CURRENT_TIMESTAMP,
+            stock_available = stock_available - #{quantity}
+        WHERE id = #{ticketId}
+          AND stock_available >= #{quantity}
+    </update>
+
+    <update id="decreaseStockLevel2">
+        UPDATE ticket_item
+        SET updated_at = CURRENT_TIMESTAMP,
+            stock_available = stock_available - #{quantity}
+        WHERE id = #{ticketId}
+    </update>
+
+    <!-- CAS on the previously read value; 0 rows = someone else won. -->
+    <update id="decreaseStockLevel3Cas">
+        UPDATE ticket_item
+        SET updated_at = CURRENT_TIMESTAMP,
+            stock_available = #{oldStockAvailable} - #{quantity}
+        WHERE id = #{ticketId}
+          AND stock_available = #{oldStockAvailable}
+    </update>
+
+    <!-- Capped at stock_initial so a redelivered compensation cannot inflate stock. -->
+    <update id="increaseStock">
+        UPDATE ticket_item
+        SET updated_at = CURRENT_TIMESTAMP,
+            stock_available = stock_available + #{quantity}
+        WHERE id = #{ticketId}
+          AND stock_available + #{quantity} &lt;= stock_initial
+    </update>
+
+    <!-- No sale-window filter: warm-up must load stock into Redis before selling opens. -->
+    <select id="findSellableItems" resultMap="ticketDetailMap">
+        SELECT <include refid="columns"/>
+        FROM ticket_item
+        WHERE status = 1
+        ORDER BY sale_start_time
+    </select>
+
+    <!-- Seat classes sold for one real train trip (see train_trip/seat). -->
+    <select id="findByTripId" resultMap="ticketDetailMap">
+        SELECT <include refid="columns"/>
+        FROM ticket_item
+        WHERE trip_id = #{tripId}
+        ORDER BY price_flash
+    </select>
+
+</mapper>
