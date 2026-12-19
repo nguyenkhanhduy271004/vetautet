@@ -5,7 +5,7 @@ import com.vetautet.ddd.application.saga.SagaEvent;
 import com.vetautet.ddd.application.saga.SagaEventPublisher;
 import com.vetautet.ddd.domain.exception.BusinessException;
 import com.vetautet.ddd.domain.service.InventoryDomainService;
-import com.vetautet.ddd.infrastructure.messaging.kafka.KafkaTopics;
+import com.vetautet.ddd.domain.messaging.MessageTopics;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
@@ -24,8 +24,8 @@ public class InventoryStepListener {
     }
 
     @KafkaListener(
-            topics = KafkaTopics.COMMAND_INVENTORY,
-            groupId = KafkaTopics.GROUP_INVENTORY,
+            topics = MessageTopics.COMMAND_INVENTORY,
+            groupId = MessageTopics.GROUP_INVENTORY,
             containerFactory = "kafkaListenerContainerFactory")
     public void onCommand(String payload) {
         SagaEvent command = sagaEventPublisher.decode(payload);
@@ -45,17 +45,17 @@ public class InventoryStepListener {
                     command.getOrderNumber(), context.getTicketItemId(), context.getQuantity());
 
             if (confirmed) {
-                sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(true, null));
+                sagaEventPublisher.publish(MessageTopics.SAGA_REPLY, command.reply(true, null));
             } else {
                 log.warn("INVENTORY step could not commit stock for order {}", command.getOrderNumber());
-                sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY,
+                sagaEventPublisher.publish(MessageTopics.SAGA_REPLY,
                         command.reply(false, "Could not commit the stock decrement"));
             }
 
         } catch (BusinessException e) {
             // Redis/MySQL drift; not retryable, so fail the step to trigger the refund.
             log.error("INVENTORY step failed for order {}: {}", command.getOrderNumber(), e.getMessage());
-            sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(false, e.getMessage()));
+            sagaEventPublisher.publish(MessageTopics.SAGA_REPLY, command.reply(false, e.getMessage()));
         }
     }
 
@@ -66,6 +66,6 @@ public class InventoryStepListener {
             log.error("Stock release failed for order {} - will retry", command.getOrderNumber());
             throw new IllegalStateException("Stock release failed for order " + command.getOrderNumber());
         }
-        sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(true, null));
+        sagaEventPublisher.publish(MessageTopics.SAGA_REPLY, command.reply(true, null));
     }
 }

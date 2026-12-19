@@ -24,12 +24,20 @@
             <version>${project.version}</version>
         </dependency>
 
+        <!-- Only for the @KafkaListener inbound adapters (saga steps/coordinator) that still live
+             here; publishing goes through domain's MessagePublisherPort. -->
         <dependency>
-            <groupId>com.vetautet</groupId>
-            <artifactId>vetautet-infrastructure</artifactId>
-            <version>${project.version}</version>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka</artifactId>
         </dependency>
-    </dependencies>
+
+        <!-- JUnit 5 + Mockito + AssertJ. Application services depend on domain ports only,
+             so they are unit-tested with mocked ports - no Redis/MySQL/Kafka needed. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>    </dependencies>
 
 
 </project>

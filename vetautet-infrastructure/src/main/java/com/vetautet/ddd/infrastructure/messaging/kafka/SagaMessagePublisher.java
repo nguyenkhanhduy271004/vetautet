@@ -1,5 +1,6 @@
 package com.vetautet.ddd.infrastructure.messaging.kafka;
 
+import com.vetautet.ddd.domain.port.MessagePublisherPort;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
@@ -9,12 +10,17 @@ import java.util.concurrent.CompletableFuture;
 
 @Component
 @Slf4j
-public class SagaMessagePublisher {
+public class SagaMessagePublisher implements MessagePublisherPort {
 
     private final KafkaTemplate<String, String> kafkaTemplate;
 
     public SagaMessagePublisher(KafkaTemplate<String, String> kafkaTemplate) {
         this.kafkaTemplate = kafkaTemplate;
+    }
+
+    @Override
+    public void publish(String topic, String key, String payload) {
+        publishSync(topic, key, payload);
     }
 
     public SendResult<String, String> publishSync(String topic, String key, String payload) {

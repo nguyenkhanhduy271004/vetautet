@@ -1,5 +1,6 @@
 package com.vetautet.ddd.infrastructure.cache.redis;
 
+import com.vetautet.ddd.domain.port.IdempotencyPort;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -10,7 +11,7 @@ import java.time.Duration;
 // Backed by UNIQUE (user_id, idempotency_key) on the order table in case a Redis failover loses the key.
 @Repository
 @Slf4j
-public class IdempotencyRedisRepository {
+public class IdempotencyRedisRepository implements IdempotencyPort {
 
     private static final String IN_FLIGHT = "IN_FLIGHT";
 

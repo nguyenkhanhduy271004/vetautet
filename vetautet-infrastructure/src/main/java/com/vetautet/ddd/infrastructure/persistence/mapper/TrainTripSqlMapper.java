@@ -39,6 +39,9 @@ public interface TrainTripSqlMapper {
                            @Param("maxPrice") Long maxPrice,
                            @Param("timeOfDay") String timeOfDay);
 
+    // Every seat class of one active trip (same row shape as searchTrips) - backs GetTrip.
+    List<TripSearchRow> findTripRows(@Param("tripId") Long tripId);
+
     // Cheapest seat-class price per day across the whole month, for one origin/destination route.
     List<PriceCalendarRow> priceCalendar(@Param("originCode") String originCode,
                                           @Param("destinationCode") String destinationCode,

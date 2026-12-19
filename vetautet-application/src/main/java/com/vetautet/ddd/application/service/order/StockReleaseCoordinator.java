@@ -4,7 +4,7 @@ import com.vetautet.ddd.domain.model.entity.TicketDetail;
 import com.vetautet.ddd.domain.model.entity.TicketOrderItem;
 import com.vetautet.ddd.domain.service.OrderDomainService;
 import com.vetautet.ddd.domain.service.TicketDetailDomainService;
-import com.vetautet.ddd.infrastructure.cache.redis.StockRedisRepository;
+import com.vetautet.ddd.domain.port.StockReservationPort;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -22,14 +22,14 @@ public class StockReleaseCoordinator {
 
     private final TicketDetailDomainService ticketDetailDomainService;
     private final OrderDomainService orderDomainService;
-    private final StockRedisRepository stockRedisRepository;
+    private final StockReservationPort stockReservation;
 
     public StockReleaseCoordinator(TicketDetailDomainService ticketDetailDomainService,
                                    OrderDomainService orderDomainService,
-                                   StockRedisRepository stockRedisRepository) {
+                                   StockReservationPort stockReservation) {
         this.ticketDetailDomainService = ticketDetailDomainService;
         this.orderDomainService = orderDomainService;
-        this.stockRedisRepository = stockRedisRepository;
+        this.stockReservation = stockReservation;
     }
 
     public void release(Long ticketItemId, Long userId, int quantity, String orderNumber) {
@@ -40,12 +40,12 @@ public class StockReleaseCoordinator {
                     .filter(Objects::nonNull)
                     .toList();
             if (!seatNumbers.isEmpty()) {
-                stockRedisRepository.releaseSeats(ticketItemId, userId, seatNumbers, orderNumber);
+                stockReservation.releaseSeats(ticketItemId, userId, seatNumbers, orderNumber);
                 return;
             }
             log.error("Trip-linked ticket_item {} for order {} has no persisted seat numbers to "
                     + "release - falling back to the counter path", ticketItemId, orderNumber);
         }
-        stockRedisRepository.release(ticketItemId, userId, quantity, orderNumber);
+        stockReservation.release(ticketItemId, userId, quantity, orderNumber);
     }
 }

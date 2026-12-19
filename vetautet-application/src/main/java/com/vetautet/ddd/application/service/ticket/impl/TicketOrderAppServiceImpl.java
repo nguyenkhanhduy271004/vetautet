@@ -6,8 +6,8 @@ import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 import com.vetautet.ddd.application.service.ticket.TicketOrderAppService;
-import com.vetautet.ddd.application.service.ticket.cache.StockOrderCacheService;
 import com.vetautet.ddd.application.service.ticket.cache.TicketDetailCacheService;
+import com.vetautet.ddd.domain.port.StockCounterPort;
 import com.vetautet.ddd.domain.service.TicketDetailDomainService;
 
 import java.util.function.Supplier;
@@ -25,12 +25,12 @@ public class TicketOrderAppServiceImpl implements TicketOrderAppService {
     private TicketDetailCacheService ticketDetailCacheService;
 
     @Autowired
-    private StockOrderCacheService stockOrderCacheService;
+    private StockCounterPort stockCounter;
 
     @Override
     public boolean decreaseStockLevel1(Long ticketId, int quantity) {
         return guardAgainstLockFailures(ticketId, () -> {
-            int checkAvailable = stockOrderCacheService.decreaseStockCacheByLUA(ticketId, quantity);
+            int checkAvailable = stockCounter.decreaseAtomically(ticketId, quantity);
             if (checkAvailable == 0) {
                 log.info("Ticket with id: {} is not available", ticketId);
                 return false;
@@ -54,7 +54,7 @@ public class TicketOrderAppServiceImpl implements TicketOrderAppService {
     @Override
     public boolean decreaseStockLevel3Cas(Long ticketId, int quantity) {
         return guardAgainstLockFailures(ticketId, () -> {
-            int stockAvailable = stockOrderCacheService.decreaseStockCacheByLUA(ticketId, quantity);
+            int stockAvailable = stockCounter.decreaseAtomically(ticketId, quantity);
             if (stockAvailable == 0) {
                 log.info("Case: stockAvailable < quantity | {}, {}", stockAvailable, quantity);
                 return false;

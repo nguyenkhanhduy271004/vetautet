@@ -1,4 +1,4 @@
-package com.vetautet.ddd.infrastructure.cache.redis;
+package com.vetautet.ddd.domain.model.valueobject;
 
 import java.util.List;
 

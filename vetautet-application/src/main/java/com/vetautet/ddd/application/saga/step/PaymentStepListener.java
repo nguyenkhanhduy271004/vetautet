@@ -7,7 +7,7 @@ import com.vetautet.ddd.domain.exception.BusinessException;
 import com.vetautet.ddd.domain.model.entity.PaymentTransaction;
 import com.vetautet.ddd.domain.model.enums.PaymentStatus;
 import com.vetautet.ddd.domain.service.PaymentDomainService;
-import com.vetautet.ddd.infrastructure.messaging.kafka.KafkaTopics;
+import com.vetautet.ddd.domain.messaging.MessageTopics;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
@@ -26,8 +26,8 @@ public class PaymentStepListener {
     }
 
     @KafkaListener(
-            topics = KafkaTopics.COMMAND_PAYMENT,
-            groupId = KafkaTopics.GROUP_PAYMENT,
+            topics = MessageTopics.COMMAND_PAYMENT,
+            groupId = MessageTopics.GROUP_PAYMENT,
             containerFactory = "kafkaListenerContainerFactory")
     public void onCommand(String payload) {
         SagaEvent command = sagaEventPublisher.decode(payload);
@@ -48,16 +48,16 @@ public class PaymentStepListener {
 
             boolean captured = payment != null && payment.statusEnum() == PaymentStatus.CAPTURED;
             if (captured) {
-                sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(true, null));
+                sagaEventPublisher.publish(MessageTopics.SAGA_REPLY, command.reply(true, null));
             } else {
                 String reason = payment == null ? "NO_TRANSACTION" : payment.getFailureReason();
                 log.warn("PAYMENT step failed for order {} - {}", command.getOrderNumber(), reason);
-                sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(false, reason));
+                sagaEventPublisher.publish(MessageTopics.SAGA_REPLY, command.reply(false, reason));
             }
 
         } catch (BusinessException e) {
             log.warn("PAYMENT step rejected for order {} - {}", command.getOrderNumber(), e.getMessage());
-            sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(false, e.getMessage()));
+            sagaEventPublisher.publish(MessageTopics.SAGA_REPLY, command.reply(false, e.getMessage()));
         }
     }
 
@@ -69,6 +69,6 @@ public class PaymentStepListener {
             log.error("Refund failed for order {} - will retry", command.getOrderNumber());
             throw new IllegalStateException("Refund failed for order " + command.getOrderNumber());
         }
-        sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(true, null));
+        sagaEventPublisher.publish(MessageTopics.SAGA_REPLY, command.reply(true, null));
     }
 }

@@ -50,12 +50,12 @@ final class OrderGrpcMapper {
                 .setTicketItemId(req.getTicketItemId())
                 .setQuantity(req.getQuantity())
                 .setIdempotencyKey(req.getIdempotencyKey())
-                .setPaymentMethod(req.getPaymentMethod())
-                .setDeliveryMethod(req.getDeliveryMethod())
+                .setPaymentMethod(blankToNull(req.getPaymentMethod()))
+                .setDeliveryMethod(blankToNull(req.getDeliveryMethod()))
                 .setRecipientName(req.getRecipientName())
                 .setRecipientContact(req.getRecipientContact())
-                .setTerminalId(req.getTerminalId())
-                .setOrderNotes(req.getOrderNotes())
+                .setTerminalId(blankToNull(req.getTerminalId()))
+                .setOrderNotes(blankToNull(req.getOrderNotes()))
                 .setPassengers(req.getPassengersList().stream().map(OrderGrpcMapper::toPassengerCommand).collect(Collectors.toList()));
     }
 
@@ -65,9 +65,9 @@ final class OrderGrpcMapper {
                 .setPassengerId(p.getPassengerId())
                 .setDepartureStation(p.getDepartureStation())
                 .setArrivalStation(p.getArrivalStation())
-                .setDepartureTime(p.getDepartureTime())
+                .setDepartureTime(blankToNull(p.getDepartureTime()))
                 .setSeatClass(p.getSeatClass())
-                .setSeatNumber(p.getSeatNumber());
+                .setSeatNumber(blankToNull(p.getSeatNumber()));
     }
 
     static PayOrderCommand toCommand(PayOrderRequest req) {
@@ -174,6 +174,16 @@ final class OrderGrpcMapper {
         return value == null ? "" : value.toPlainString();
     }
 
+    /**
+     * proto3 has no null: an unset string arrives as "". The application layer treats null as
+     * "not given" (defaults, LocalDateTime.parse guards), so blanks must become null here.
+     * Only for fields that are nullable end to end: departure/arrival station and seat class are
+     * NOT NULL columns and keep "" when the client sends nothing.
+     */
+    static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
+    }
+
     private static String nullToEmpty(String value) {
         return value == null ? "" : value;
     }
@@ -216,7 +226,7 @@ final class OrderGrpcMapper {
         return builder.build();
     }
 
-    private static TripSearchResult toProto(TripSearchResultDTO trip) {
+    static TripSearchResult toProto(TripSearchResultDTO trip) {
         TripSearchResult.Builder builder = TripSearchResult.newBuilder()
                 .setTripId(trip.getTripId() == null ? 0 : trip.getTripId())
                 .setTrainName(nullToEmpty(trip.getTrainName()))

@@ -1,5 +1,6 @@
 package com.vetautet.ddd.infrastructure.persistence.partition;
 
+import com.vetautet.ddd.domain.port.PartitionMaintenancePort;
 import com.vetautet.ddd.domain.model.valueobject.PartitionKey;
 import com.vetautet.ddd.infrastructure.persistence.mapper.PartitionDdlMapper;
 import jakarta.annotation.PostConstruct;
@@ -13,7 +14,7 @@ import java.util.Set;
 // Tables are created ahead of time so the first orders of a new month don't pile up behind a DDL lock.
 @Component
 @Slf4j
-public class MonthlyPartitionManager {
+public class MonthlyPartitionManager implements PartitionMaintenancePort {
 
     private final PartitionDdlMapper partitionDdlMapper;
     private final int lookaheadMonths;

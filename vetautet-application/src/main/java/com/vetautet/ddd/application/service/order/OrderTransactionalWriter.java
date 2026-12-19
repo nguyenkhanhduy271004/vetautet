@@ -10,7 +10,7 @@ import com.vetautet.ddd.domain.model.enums.OrderStatus;
 import com.vetautet.ddd.domain.model.enums.SagaStep;
 import com.vetautet.ddd.domain.service.OrderDomainService;
 import com.vetautet.ddd.domain.service.SagaDomainService;
-import com.vetautet.ddd.infrastructure.messaging.kafka.KafkaTopics;
+import com.vetautet.ddd.domain.messaging.MessageTopics;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,7 +46,7 @@ public class OrderTransactionalWriter {
             return false;
         }
         SagaInstance saga = sagaDomainService.start(orderNumber);
-        sagaEventPublisher.enqueue(KafkaTopics.COMMAND_PAYMENT, SagaEvent.command(orderNumber, SagaStep.PAYMENT, context));
+        sagaEventPublisher.enqueue(MessageTopics.COMMAND_PAYMENT, SagaEvent.command(orderNumber, SagaStep.PAYMENT, context));
 
         log.info("Order {} payment started - saga {}", orderNumber, saga.getSagaId());
         return true;

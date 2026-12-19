@@ -34,12 +34,16 @@ import com.vetautet.ddd.grpc.order.PlaceOrderRequest;
 import com.vetautet.ddd.grpc.order.PlaceOrderResponse;
 import com.vetautet.ddd.grpc.order.PriceCalendarRequest;
 import com.vetautet.ddd.grpc.order.PriceCalendarResponse;
+import com.vetautet.ddd.grpc.order.GetTripRequest;
 import com.vetautet.ddd.grpc.order.SearchTripsRequest;
+import com.vetautet.ddd.grpc.order.TripSearchResult;
+import com.vetautet.ddd.application.model.route.TripSearchResultDTO;
+import io.grpc.Status;
 import com.vetautet.ddd.grpc.order.SearchTripsResponse;
 import com.vetautet.ddd.grpc.order.SeatMapResponse;
 import com.vetautet.ddd.grpc.order.TicketDetail;
-import com.vetautet.ddd.infrastructure.cache.redis.StockRedisRepository;
-import com.vetautet.ddd.infrastructure.persistence.partition.MonthlyPartitionManager;
+import com.vetautet.ddd.domain.port.StockReservationPort;
+import com.vetautet.ddd.domain.port.PartitionMaintenancePort;
 import io.grpc.stub.StreamObserver;
 import lombok.extern.slf4j.Slf4j;
 import net.devh.boot.grpc.server.service.GrpcService;
@@ -59,23 +63,23 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
     private final OrderAppService orderAppService;
     private final TicketDetailAppService ticketDetailAppService;
     private final SagaDomainService sagaDomainService;
-    private final StockRedisRepository stockRedisRepository;
-    private final MonthlyPartitionManager monthlyPartitionManager;
+    private final StockReservationPort stockReservation;
+    private final PartitionMaintenancePort partitionMaintenance;
     private final NestAuthGrpcClient nestAuthGrpcClient;
     private final RouteSearchAppService routeSearchAppService;
 
     public OrderGrpcService(OrderAppService orderAppService,
                             TicketDetailAppService ticketDetailAppService,
                             SagaDomainService sagaDomainService,
-                            StockRedisRepository stockRedisRepository,
-                            MonthlyPartitionManager monthlyPartitionManager,
+                            StockReservationPort stockReservation,
+                            PartitionMaintenancePort partitionMaintenance,
                             NestAuthGrpcClient nestAuthGrpcClient,
                             RouteSearchAppService routeSearchAppService) {
         this.orderAppService = orderAppService;
         this.ticketDetailAppService = ticketDetailAppService;
         this.sagaDomainService = sagaDomainService;
-        this.stockRedisRepository = stockRedisRepository;
-        this.monthlyPartitionManager = monthlyPartitionManager;
+        this.stockReservation = stockReservation;
+        this.partitionMaintenance = partitionMaintenance;
         this.nestAuthGrpcClient = nestAuthGrpcClient;
         this.routeSearchAppService = routeSearchAppService;
     }
@@ -108,6 +112,12 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
     @Override
     public void getOrder(GetOrderRequest request, StreamObserver<OrderDetail> responseObserver) {
         OrderDetailDTO dto = orderAppService.getOrder(request.getOrderNumber());
+        if (dto == null) {
+            responseObserver.onError(Status.NOT_FOUND
+                    .withDescription("Order " + request.getOrderNumber() + " not found")
+                    .asRuntimeException());
+            return;
+        }
         responseObserver.onNext(OrderGrpcMapper.toProto(dto));
         responseObserver.onCompleted();
     }
@@ -165,7 +175,7 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
 
     @Override
     public void adminGetStock(AdminGetStockRequest request, StreamObserver<AdminStockInfo> responseObserver) {
-        Integer stock = stockRedisRepository.getStock(request.getTicketItemId());
+        Integer stock = stockReservation.getStock(request.getTicketItemId());
         responseObserver.onNext(OrderGrpcMapper.toStockInfo(request.getTicketItemId(), Map.of(
                 "redisStock", stock == null ? -1 : stock,
                 "warmed", stock != null)));
@@ -175,7 +185,7 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
     @Override
     public void adminEnsurePartitions(Empty request, StreamObserver<AdminEnsurePartitionsResponse> responseObserver) {
         log.info("[gRPC] Manual partition roll-forward requested");
-        monthlyPartitionManager.ensureUpcomingPartitions();
+        partitionMaintenance.ensureUpcomingPartitions();
         responseObserver.onNext(AdminEnsurePartitionsResponse.newBuilder()
                 .setMessage("Monthly partitions ensured")
                 .build());
@@ -218,6 +228,19 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
                 request.getTimeOfDay(),
                 request.getSort());
         responseObserver.onNext(OrderGrpcMapper.toProto(result));
+        responseObserver.onCompleted();
+    }
+
+    @Override
+    public void getTrip(GetTripRequest request, StreamObserver<TripSearchResult> responseObserver) {
+        TripSearchResultDTO trip = routeSearchAppService.getTrip(request.getTripId());
+        if (trip == null) {
+            responseObserver.onError(Status.NOT_FOUND
+                    .withDescription("Trip " + request.getTripId() + " not found")
+                    .asRuntimeException());
+            return;
+        }
+        responseObserver.onNext(OrderGrpcMapper.toProto(trip));
         responseObserver.onCompleted();
     }
 

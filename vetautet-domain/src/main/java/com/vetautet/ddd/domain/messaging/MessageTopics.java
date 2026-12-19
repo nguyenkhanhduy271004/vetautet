@@ -1,7 +1,8 @@
-package com.vetautet.ddd.infrastructure.messaging.kafka;
+package com.vetautet.ddd.domain.messaging;
 
+// Topic and consumer-group names shared by the publishers (outbox) and the listeners.
 // Every message is keyed by order number so one order's steps stay ordered within a partition.
-public final class KafkaTopics {
+public final class MessageTopics {
 
     private static final String PREFIX = "vetautet.";
 
@@ -24,6 +25,6 @@ public final class KafkaTopics {
     public static final String GROUP_SHIPPING = "${vetautet.kafka.group-prefix:vetautet}-shipping-worker";
     public static final String GROUP_PAYMENT_TIMEOUT = "${vetautet.kafka.group-prefix:vetautet}-payment-timeout-worker";
 
-    private KafkaTopics() {
+    private MessageTopics() {
     }
 }

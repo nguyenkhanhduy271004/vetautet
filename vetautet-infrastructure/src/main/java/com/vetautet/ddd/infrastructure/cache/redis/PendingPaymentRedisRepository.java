@@ -1,5 +1,6 @@
 package com.vetautet.ddd.infrastructure.cache.redis;
 
+import com.vetautet.ddd.domain.port.PendingPaymentPort;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Repository;
@@ -11,7 +12,7 @@ import java.util.Set;
 
 @Repository
 @Slf4j
-public class PendingPaymentRedisRepository {
+public class PendingPaymentRedisRepository implements PendingPaymentPort {
 
     private final StringRedisTemplate stringRedisTemplate;
 

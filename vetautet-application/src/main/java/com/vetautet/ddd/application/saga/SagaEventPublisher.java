@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vetautet.ddd.domain.model.entity.OutboxMessage;
 import com.vetautet.ddd.domain.repository.OutboxRepository;
-import com.vetautet.ddd.infrastructure.messaging.kafka.SagaMessagePublisher;
+import com.vetautet.ddd.domain.port.MessagePublisherPort;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -16,13 +16,13 @@ import java.util.UUID;
 @Slf4j
 public class SagaEventPublisher {
 
-    private final SagaMessagePublisher sagaMessagePublisher;
+    private final MessagePublisherPort messagePublisher;
     private final OutboxRepository outboxRepository;
     private final ObjectMapper objectMapper = new ObjectMapper()
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
-    public SagaEventPublisher(SagaMessagePublisher sagaMessagePublisher, OutboxRepository outboxRepository) {
-        this.sagaMessagePublisher = sagaMessagePublisher;
+    public SagaEventPublisher(MessagePublisherPort messagePublisher, OutboxRepository outboxRepository) {
+        this.messagePublisher = messagePublisher;
         this.outboxRepository = outboxRepository;
     }
 
@@ -42,7 +42,7 @@ public class SagaEventPublisher {
 
     public void publish(String topic, SagaEvent event) {
         try {
-            sagaMessagePublisher.publishSync(topic, event.getOrderNumber(), encode(event));
+            messagePublisher.publish(topic, event.getOrderNumber(), encode(event));
         } catch (Exception e) {
             log.error("Failed to publish saga event for order {} to {}", event.getOrderNumber(), topic, e);
             throw new IllegalStateException("Failed to publish saga event", e);

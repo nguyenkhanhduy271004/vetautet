@@ -4,8 +4,8 @@ import com.vetautet.ddd.controller.resource.model.enums.ResultUtil;
 import com.vetautet.ddd.controller.resource.model.vo.ResultMessage;
 import com.vetautet.ddd.domain.model.entity.SagaInstance;
 import com.vetautet.ddd.domain.service.SagaDomainService;
-import com.vetautet.ddd.infrastructure.cache.redis.StockRedisRepository;
-import com.vetautet.ddd.infrastructure.persistence.partition.MonthlyPartitionManager;
+import com.vetautet.ddd.domain.port.StockReservationPort;
+import com.vetautet.ddd.domain.port.PartitionMaintenancePort;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,15 +21,15 @@ import java.util.Map;
 public class SagaAdminController {
 
     private final SagaDomainService sagaDomainService;
-    private final StockRedisRepository stockRedisRepository;
-    private final MonthlyPartitionManager monthlyPartitionManager;
+    private final StockReservationPort stockReservation;
+    private final PartitionMaintenancePort partitionMaintenance;
 
     public SagaAdminController(SagaDomainService sagaDomainService,
-                               StockRedisRepository stockRedisRepository,
-                               MonthlyPartitionManager monthlyPartitionManager) {
+                               StockReservationPort stockReservation,
+                               PartitionMaintenancePort partitionMaintenance) {
         this.sagaDomainService = sagaDomainService;
-        this.stockRedisRepository = stockRedisRepository;
-        this.monthlyPartitionManager = monthlyPartitionManager;
+        this.stockReservation = stockReservation;
+        this.partitionMaintenance = partitionMaintenance;
     }
 
     @GetMapping("/{orderNumber}")
@@ -52,7 +52,7 @@ public class SagaAdminController {
 
     @GetMapping("/stock/{ticketItemId}")
     public ResultMessage<Map<String, Object>> inspectStock(@PathVariable("ticketItemId") Long ticketItemId) {
-        Integer stock = stockRedisRepository.getStock(ticketItemId);
+        Integer stock = stockReservation.getStock(ticketItemId);
         return ResultUtil.data(Map.of(
                 "ticketItemId", ticketItemId,
                 "redisStock", stock == null ? -1 : stock,
@@ -62,7 +62,7 @@ public class SagaAdminController {
     @PostMapping("/partitions/ensure")
     public ResultMessage<String> ensurePartitions() {
         log.info("Manual partition roll-forward requested");
-        monthlyPartitionManager.ensureUpcomingPartitions();
+        partitionMaintenance.ensureUpcomingPartitions();
         return ResultUtil.data("Monthly partitions ensured");
     }
 }

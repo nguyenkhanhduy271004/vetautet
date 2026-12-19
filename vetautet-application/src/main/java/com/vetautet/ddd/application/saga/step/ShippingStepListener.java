@@ -7,7 +7,7 @@ import com.vetautet.ddd.domain.exception.BusinessException;
 import com.vetautet.ddd.domain.model.entity.ShippingOrder;
 import com.vetautet.ddd.domain.model.enums.ShippingStatus;
 import com.vetautet.ddd.domain.service.ShippingDomainService;
-import com.vetautet.ddd.infrastructure.messaging.kafka.KafkaTopics;
+import com.vetautet.ddd.domain.messaging.MessageTopics;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
@@ -26,8 +26,8 @@ public class ShippingStepListener {
     }
 
     @KafkaListener(
-            topics = KafkaTopics.COMMAND_SHIPPING,
-            groupId = KafkaTopics.GROUP_SHIPPING,
+            topics = MessageTopics.COMMAND_SHIPPING,
+            groupId = MessageTopics.GROUP_SHIPPING,
             containerFactory = "kafkaListenerContainerFactory")
     public void onCommand(String payload) {
         SagaEvent command = sagaEventPublisher.decode(payload);
@@ -51,16 +51,16 @@ public class ShippingStepListener {
                     context.getRecipientContact());
 
             if (shipping != null && shipping.statusEnum() == ShippingStatus.ISSUED) {
-                sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(true, null));
+                sagaEventPublisher.publish(MessageTopics.SAGA_REPLY, command.reply(true, null));
             } else {
                 String reason = shipping == null ? "NO_SHIPPING_RECORD" : shipping.getFailureReason();
                 log.warn("SHIPPING step failed for order {} - {}", command.getOrderNumber(), reason);
-                sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(false, reason));
+                sagaEventPublisher.publish(MessageTopics.SAGA_REPLY, command.reply(false, reason));
             }
 
         } catch (BusinessException e) {
             log.warn("SHIPPING step rejected for order {} - {}", command.getOrderNumber(), e.getMessage());
-            sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(false, e.getMessage()));
+            sagaEventPublisher.publish(MessageTopics.SAGA_REPLY, command.reply(false, e.getMessage()));
         }
     }
 
@@ -71,6 +71,6 @@ public class ShippingStepListener {
             log.error("Ticket revocation failed for order {} - will retry", command.getOrderNumber());
             throw new IllegalStateException("Ticket revocation failed for order " + command.getOrderNumber());
         }
-        sagaEventPublisher.publish(KafkaTopics.SAGA_REPLY, command.reply(true, null));
+        sagaEventPublisher.publish(MessageTopics.SAGA_REPLY, command.reply(true, null));
     }
 }

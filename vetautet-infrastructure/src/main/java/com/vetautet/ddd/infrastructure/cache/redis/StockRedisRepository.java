@@ -1,5 +1,8 @@
 package com.vetautet.ddd.infrastructure.cache.redis;
 
+import com.vetautet.ddd.domain.port.StockReservationPort;
+import com.vetautet.ddd.domain.model.valueobject.StockReserveResult;
+import com.vetautet.ddd.domain.model.valueobject.SeatReserveResult;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,7 +21,7 @@ import java.util.Set;
 // StringRedisTemplate, not the JSON template: DECRBY and the Lua scripts need plain integers, not JSON-quoted values.
 @Repository
 @Slf4j
-public class StockRedisRepository {
+public class StockRedisRepository implements StockReservationPort {
 
     private final StringRedisTemplate stringRedisTemplate;
     private final DefaultRedisScript<Long> reserveStockScript;

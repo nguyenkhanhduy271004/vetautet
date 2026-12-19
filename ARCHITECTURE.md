@@ -335,3 +335,33 @@ Resolved since this list was first written:
 `decreaseStockLevel2`. `SagaAdminController` now requires the `X-Admin-Token` header to match
 `vetautet.admin.token` (blank by default, which closes the route rather than leaving it open) —
 see `AdminAuthInterceptor` in `vetautet-controller`.
+
+## Module dependencies and ports
+
+```
+start ──► controller ──► application ──► domain ◄── infrastructure
+  └──────────────────────────────────────────────────────┘ (composition root only)
+```
+
+- `application` and `controller` compile against `domain` only; neither can import an
+  `infrastructure` class (the Maven dependency does not exist).
+- Anything they need from Redis/Kafka/MyBatis/Redisson is a **port** in `domain`, implemented by
+  an adapter in `infrastructure`:
+
+| Port (domain) | Adapter (infrastructure) |
+|---|---|
+| `port.StockReservationPort` | `cache.redis.StockRedisRepository` |
+| `port.IdempotencyPort` | `cache.redis.IdempotencyRedisRepository` |
+| `port.PendingPaymentPort` | `cache.redis.PendingPaymentRedisRepository` |
+| `port.MessagePublisherPort` | `messaging.kafka.SagaMessagePublisher` |
+| `port.PartitionMaintenancePort` | `persistence.partition.MonthlyPartitionManager` |
+| `port.DistributedLockPort` | `distributed.redisson.RedissonDistributedLockAdapter` |
+| `port.ObjectCachePort` | `cache.redis.RedisObjectCacheAdapter` |
+| `port.StockCounterPort` | `cache.redis.RedisStockCounterAdapter` |
+| `repository.SeatRepository` | `persistence.repository.SeatInfrasRepositoryImpl` |
+| `repository.TrainTripRepository` | `persistence.repository.TrainTripInfrasRepositoryImpl` |
+
+- Topic/group names live in `domain.messaging.MessageTopics` because both the outbox writers
+  (application) and `KafkaConfig` (infrastructure) need them.
+- `application` still depends on `spring-kafka` for the `@KafkaListener` inbound adapters
+  (saga steps/coordinator); moving those into their own adapter module is the next step.

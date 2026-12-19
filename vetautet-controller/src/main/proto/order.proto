@@ -29,6 +29,8 @@ service OrderService {
   // names one, from GetSeatMap, and otherwise auto-assigns a random seat per passenger.
   rpc ListStations (Empty) returns (ListStationsResponse);
   rpc SearchTrips (SearchTripsRequest) returns (SearchTripsResponse);
+  // One trip with all its seat classes, regardless of route/date filters. NOT_FOUND if it does not exist.
+  rpc GetTrip (GetTripRequest) returns (TripSearchResult);
   rpc GetPriceCalendar (PriceCalendarRequest) returns (PriceCalendarResponse);
   rpc GetSeatMap (GetSeatMapRequest) returns (SeatMapResponse);
 }
@@ -219,6 +221,10 @@ message TripSearchResult {
   string destination_name = 8;
   repeated SeatClassOption seat_classes = 9;
   int64 lowest_price = 10;
+}
+
+message GetTripRequest {
+  int64 trip_id = 1;
 }
 
 message SearchTripsResponse {

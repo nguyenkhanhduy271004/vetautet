@@ -144,6 +144,27 @@
         </choose>
     </select>
 
+    <!-- One trip with all of its seat classes, for the trip detail page (GetTrip). -->
+    <select id="findTripRows" resultMap="tripSearchRowMap">
+        SELECT tt.id              AS trip_id,
+               tt.train_name      AS train_name,
+               tt.departure_time  AS departure_time,
+               tt.arrival_time    AS arrival_time,
+               os.code            AS origin_code,
+               os.name            AS origin_name,
+               ds.code            AS destination_code,
+               ds.name            AS destination_name,
+               ti.id              AS ticket_item_id,
+               ti.seat_class      AS seat_class,
+               ti.price_original  AS price_original,
+               ti.price_flash     AS price_flash,
+               ti.stock_available AS stock_available
+        <include refid="joins"/>
+        WHERE tt.id = #{tripId}
+          AND tt.status = 1
+        ORDER BY ti.price_flash ASC
+    </select>
+
     <!-- Cheapest seat-class price per calendar day. Days with no matching trip simply have no row -
          RouteSearchAppServiceImpl fills those gaps with lowest_price = 0 across the whole month. -->
     <select id="priceCalendar" resultMap="priceCalendarRowMap">

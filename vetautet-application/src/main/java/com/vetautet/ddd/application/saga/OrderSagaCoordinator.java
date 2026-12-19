@@ -8,7 +8,7 @@ import com.vetautet.ddd.domain.model.enums.SagaStep;
 import com.vetautet.ddd.application.service.order.StockReleaseCoordinator;
 import com.vetautet.ddd.domain.service.OrderDomainService;
 import com.vetautet.ddd.domain.service.SagaDomainService;
-import com.vetautet.ddd.infrastructure.messaging.kafka.KafkaTopics;
+import com.vetautet.ddd.domain.messaging.MessageTopics;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
@@ -34,8 +34,8 @@ public class OrderSagaCoordinator {
     }
 
     @KafkaListener(
-            topics = KafkaTopics.SAGA_REPLY,
-            groupId = KafkaTopics.GROUP_ORCHESTRATOR,
+            topics = MessageTopics.SAGA_REPLY,
+            groupId = MessageTopics.GROUP_ORCHESTRATOR,
             containerFactory = "kafkaListenerContainerFactory")
     @Transactional
     public void onReply(String payload) {
@@ -149,9 +149,9 @@ public class OrderSagaCoordinator {
 
     private String topicFor(SagaStep step) {
         return switch (step) {
-            case PAYMENT -> KafkaTopics.COMMAND_PAYMENT;
-            case INVENTORY -> KafkaTopics.COMMAND_INVENTORY;
-            case SHIPPING -> KafkaTopics.COMMAND_SHIPPING;
+            case PAYMENT -> MessageTopics.COMMAND_PAYMENT;
+            case INVENTORY -> MessageTopics.COMMAND_INVENTORY;
+            case SHIPPING -> MessageTopics.COMMAND_SHIPPING;
             case ORDER, DONE -> throw new IllegalStateException(
                     "Step " + step + " is handled inline and has no command topic");
         };

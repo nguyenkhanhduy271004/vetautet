@@ -10,7 +10,7 @@ import com.vetautet.ddd.application.service.ticket.TicketDetailAppService;
 import com.vetautet.ddd.application.service.ticket.cache.TicketDetailCacheService;
 import com.vetautet.ddd.domain.model.entity.TicketDetail;
 import com.vetautet.ddd.domain.service.TicketDetailDomainService;
-import com.vetautet.ddd.infrastructure.cache.redis.StockRedisRepository;
+import com.vetautet.ddd.domain.port.StockReservationPort;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -31,7 +31,7 @@ public class TicketDetailAppServiceImpl implements TicketDetailAppService {
     private TicketDetailMapper ticketDetailMapper;
 
     @Autowired
-    private StockRedisRepository stockRedisRepository;
+    private StockReservationPort stockReservation;
 
     @Override
     public TicketDetailDTO getTicketDetailById(Long ticketId, Long version) {
@@ -45,7 +45,7 @@ public class TicketDetailAppServiceImpl implements TicketDetailAppService {
         List<TicketDetail> items = ticketDetailDomainService.findSellableItems();
         List<TicketDetailDTO> result = new ArrayList<>(items.size());
         for (TicketDetail item : items) {
-            Integer liveStock = stockRedisRepository.getStock(item.getId());
+            Integer liveStock = stockReservation.getStock(item.getId());
             result.add(ticketDetailMapper.mapperToTicketDetailDTO(item, liveStock));
         }
         return result;

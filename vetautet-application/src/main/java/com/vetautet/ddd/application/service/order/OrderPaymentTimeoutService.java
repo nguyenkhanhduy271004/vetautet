@@ -3,7 +3,7 @@ package com.vetautet.ddd.application.service.order;
 import com.vetautet.ddd.domain.model.entity.TicketOrder;
 import com.vetautet.ddd.domain.model.enums.OrderStatus;
 import com.vetautet.ddd.domain.service.OrderDomainService;
-import com.vetautet.ddd.infrastructure.cache.redis.PendingPaymentRedisRepository;
+import com.vetautet.ddd.domain.port.PendingPaymentPort;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -18,16 +18,16 @@ public class OrderPaymentTimeoutService {
 
     private final OrderDomainService orderDomainService;
     private final StockReleaseCoordinator stockReleaseCoordinator;
-    private final PendingPaymentRedisRepository pendingPaymentRedisRepository;
+    private final PendingPaymentPort pendingPayments;
     private final Duration paymentTimeout;
 
     public OrderPaymentTimeoutService(OrderDomainService orderDomainService,
                                       StockReleaseCoordinator stockReleaseCoordinator,
-                                      PendingPaymentRedisRepository pendingPaymentRedisRepository,
+                                      PendingPaymentPort pendingPayments,
                                       @Value("${vetautet.order.payment-timeout-minutes:15}") long paymentTimeoutMinutes) {
         this.orderDomainService = orderDomainService;
         this.stockReleaseCoordinator = stockReleaseCoordinator;
-        this.pendingPaymentRedisRepository = pendingPaymentRedisRepository;
+        this.pendingPayments = pendingPayments;
         this.paymentTimeout = Duration.ofMinutes(paymentTimeoutMinutes);
     }
 
@@ -40,11 +40,11 @@ public class OrderPaymentTimeoutService {
     }
 
     public void schedule(TicketOrder order) {
-        pendingPaymentRedisRepository.scheduleExpiry(order.getOrderNumber(), toEpochMillis(paymentDeadlineOf(order)));
+        pendingPayments.scheduleExpiry(order.getOrderNumber(), toEpochMillis(paymentDeadlineOf(order)));
     }
 
     public void scheduleNow(String orderNumber) {
-        pendingPaymentRedisRepository.scheduleExpiry(orderNumber, System.currentTimeMillis());
+        pendingPayments.scheduleExpiry(orderNumber, System.currentTimeMillis());
     }
 
     // Idempotent: duplicate timeout events find the order already EXPIRED, and the stock release is SET NX guarded.
@@ -76,7 +76,7 @@ public class OrderPaymentTimeoutService {
         }
 
         stockReleaseCoordinator.release(order.getTicketItemId(), order.getUserId(), order.getQuantity(), orderNumber);
-        pendingPaymentRedisRepository.deleteContext(orderNumber);
+        pendingPayments.deleteContext(orderNumber);
         log.info("Order {} expired unpaid - {} ticket(s) of item {} returned",
                 orderNumber, order.getQuantity(), order.getTicketItemId());
     }

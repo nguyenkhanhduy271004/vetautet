@@ -1,5 +1,6 @@
 package com.vetautet.ddd.infrastructure.messaging.kafka;
 
+import com.vetautet.ddd.domain.messaging.MessageTopics;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -105,7 +106,7 @@ public class KafkaConfig {
                 (record, exception) -> {
                     log.error("Sending message to the dead letter topic - topic={} key={}",
                             record.topic(), record.key(), exception);
-                    return new TopicPartition(KafkaTopics.DEAD_LETTER, -1);
+                    return new TopicPartition(MessageTopics.DEAD_LETTER, -1);
                 });
 
         ExponentialBackOff backOff = new ExponentialBackOff(1_000L, 2.0);
@@ -131,43 +132,43 @@ public class KafkaConfig {
 
         @Bean
         public NewTopic paymentCommandTopic() {
-            return TopicBuilder.name(KafkaTopics.COMMAND_PAYMENT)
+            return TopicBuilder.name(MessageTopics.COMMAND_PAYMENT)
                     .partitions(partitions).replicas(replicas).build();
         }
 
         @Bean
         public NewTopic inventoryCommandTopic() {
-            return TopicBuilder.name(KafkaTopics.COMMAND_INVENTORY)
+            return TopicBuilder.name(MessageTopics.COMMAND_INVENTORY)
                     .partitions(partitions).replicas(replicas).build();
         }
 
         @Bean
         public NewTopic shippingCommandTopic() {
-            return TopicBuilder.name(KafkaTopics.COMMAND_SHIPPING)
+            return TopicBuilder.name(MessageTopics.COMMAND_SHIPPING)
                     .partitions(partitions).replicas(replicas).build();
         }
 
         @Bean
         public NewTopic sagaReplyTopic() {
-            return TopicBuilder.name(KafkaTopics.SAGA_REPLY)
+            return TopicBuilder.name(MessageTopics.SAGA_REPLY)
                     .partitions(partitions).replicas(replicas).build();
         }
 
         @Bean
         public NewTopic orderEventsTopic() {
-            return TopicBuilder.name(KafkaTopics.ORDER_EVENTS)
+            return TopicBuilder.name(MessageTopics.ORDER_EVENTS)
                     .partitions(partitions).replicas(replicas).build();
         }
 
         @Bean
         public NewTopic paymentTimeoutTopic() {
-            return TopicBuilder.name(KafkaTopics.ORDER_PAYMENT_TIMEOUT)
+            return TopicBuilder.name(MessageTopics.ORDER_PAYMENT_TIMEOUT)
                     .partitions(partitions).replicas(replicas).build();
         }
 
         @Bean
         public NewTopic deadLetterTopic() {
-            return TopicBuilder.name(KafkaTopics.DEAD_LETTER)
+            return TopicBuilder.name(MessageTopics.DEAD_LETTER)
                     .partitions(1).replicas(replicas).build();
         }
     }

@@ -12,8 +12,8 @@ import com.vetautet.ddd.domain.model.valueobject.PriceCalendarRow;
 import com.vetautet.ddd.domain.model.valueobject.TripSearchRow;
 import com.vetautet.ddd.domain.service.RouteDomainService;
 import com.vetautet.ddd.domain.service.StationDomainService;
-import com.vetautet.ddd.infrastructure.cache.redis.StockRedisRepository;
-import com.vetautet.ddd.infrastructure.persistence.mapper.TrainTripSqlMapper;
+import com.vetautet.ddd.domain.port.StockReservationPort;
+import com.vetautet.ddd.domain.repository.TrainTripRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -29,12 +29,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-// Backs the 3 public, unauthenticated read RPCs (ListStations/SearchTrips/GetPriceCalendar).
-// The search query itself is complex, hand-built SQL best left in one place (TrainTripSqlMapper),
-// so - like WarmupDataBeforeEvent injecting SeatSqlMapper directly - this application service
-// injects it directly rather than wrapping it behind another domain-service layer that would add
-// nothing but indirection. Station/route lookups that are simple key-value reads still go through
-// the normal repository-pattern domain services.
+// Backs the public, unauthenticated read RPCs (ListStations/SearchTrips/GetTrip/GetPriceCalendar).
 @Service
 @Slf4j
 public class RouteSearchAppServiceImpl implements RouteSearchAppService {
@@ -49,10 +44,10 @@ public class RouteSearchAppServiceImpl implements RouteSearchAppService {
     private RouteDomainService routeDomainService;
 
     @Autowired
-    private TrainTripSqlMapper trainTripSqlMapper;
+    private TrainTripRepository trainTripRepository;
 
     @Autowired
-    private StockRedisRepository stockRedisRepository;
+    private StockReservationPort stockReservation;
 
     @Override
     public List<StationDTO> listStations() {
@@ -77,11 +72,20 @@ public class RouteSearchAppServiceImpl implements RouteSearchAppService {
             return new SearchTripsResultDTO(Collections.emptyList(), 0, effectivePage, effectiveLimit);
         }
 
-        List<TripSearchRow> rows = trainTripSqlMapper.searchTrips(originCode, destinationCode, date, seatClass,
+        List<TripSearchRow> rows = trainTripRepository.searchTrips(originCode, destinationCode, date, seatClass,
                 minPrice, maxPrice, timeOfDay, sort, effectiveLimit, offset);
-        long total = trainTripSqlMapper.countSearchTrips(originCode, destinationCode, date, seatClass, minPrice, maxPrice, timeOfDay);
+        long total = trainTripRepository.countSearchTrips(originCode, destinationCode, date, seatClass, minPrice, maxPrice, timeOfDay);
 
         return new SearchTripsResultDTO(groupByTrip(rows), (int) total, effectivePage, effectiveLimit);
+    }
+
+    @Override
+    public TripSearchResultDTO getTrip(Long tripId) {
+        if (tripId == null || tripId <= 0) {
+            return null;
+        }
+        List<TripSearchResultDTO> trips = groupByTrip(trainTripRepository.findTripRows(tripId));
+        return trips.isEmpty() ? null : trips.get(0);
     }
 
     // Collects the flat trip x seat-class rows the mapper returns into one TripSearchResultDTO per
@@ -103,7 +107,7 @@ public class RouteSearchAppServiceImpl implements RouteSearchAppService {
                     .setDestinationName(row.getDestinationName())
                     .setSeatClasses(new ArrayList<>()));
 
-            Integer liveStock = stockRedisRepository.getStock(row.getTicketItemId());
+            Integer liveStock = stockReservation.getStock(row.getTicketItemId());
             int stockAvailable = liveStock != null ? liveStock
                     : (row.getStockAvailable() == null ? 0 : row.getStockAvailable());
 
@@ -132,7 +136,7 @@ public class RouteSearchAppServiceImpl implements RouteSearchAppService {
         LocalDate monthStart = month.atDay(1);
         LocalDate monthEnd = month.atEndOfMonth();
 
-        List<PriceCalendarRow> rows = trainTripSqlMapper.priceCalendar(originCode, destinationCode, monthStart, monthEnd);
+        List<PriceCalendarRow> rows = trainTripRepository.priceCalendar(originCode, destinationCode, monthStart, monthEnd);
         Map<LocalDate, Long> lowestPriceByDate = new HashMap<>();
         for (PriceCalendarRow row : rows) {
             lowestPriceByDate.put(row.getDate(), row.getLowestPrice());

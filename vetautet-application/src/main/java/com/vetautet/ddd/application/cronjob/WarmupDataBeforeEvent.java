@@ -2,8 +2,8 @@ package com.vetautet.ddd.application.cronjob;
 
 import com.vetautet.ddd.domain.model.entity.TicketDetail;
 import com.vetautet.ddd.domain.service.TicketDetailDomainService;
-import com.vetautet.ddd.infrastructure.cache.redis.StockRedisRepository;
-import com.vetautet.ddd.infrastructure.persistence.mapper.SeatSqlMapper;
+import com.vetautet.ddd.domain.port.StockReservationPort;
+import com.vetautet.ddd.domain.repository.SeatRepository;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,17 +20,17 @@ import java.util.Map;
 public class WarmupDataBeforeEvent {
 
     private final TicketDetailDomainService ticketDetailDomainService;
-    private final StockRedisRepository stockRedisRepository;
-    private final SeatSqlMapper seatSqlMapper;
+    private final StockReservationPort stockReservation;
+    private final SeatRepository seatRepository;
     private final boolean warmupEnabled;
 
     public WarmupDataBeforeEvent(TicketDetailDomainService ticketDetailDomainService,
-                                 StockRedisRepository stockRedisRepository,
-                                 SeatSqlMapper seatSqlMapper,
+                                 StockReservationPort stockReservation,
+                                 SeatRepository seatRepository,
                                  @Value("${vetautet.stock.warmup-enabled:true}") boolean warmupEnabled) {
         this.ticketDetailDomainService = ticketDetailDomainService;
-        this.stockRedisRepository = stockRedisRepository;
-        this.seatSqlMapper = seatSqlMapper;
+        this.stockReservation = stockReservation;
+        this.seatRepository = seatRepository;
         this.warmupEnabled = warmupEnabled;
     }
 
@@ -62,15 +62,15 @@ public class WarmupDataBeforeEvent {
         Map<Long, Integer> missing = new HashMap<>();
         int warmedSeatClasses = 0;
         for (TicketDetail item : sellableItems) {
-            if (stockRedisRepository.getStock(item.getId()) == null) {
+            if (stockReservation.getStock(item.getId()) == null) {
                 missing.put(item.getId(), item.getStockAvailable());
             }
             // Trip-linked items also need their seat SET warmed - same "missing keys only" rule,
             // via seatSetExists rather than getStock (the two keys are independent).
-            if (item.getTripId() != null && !stockRedisRepository.seatSetExists(item.getId())) {
-                List<String> availableSeats = seatSqlMapper.findAvailableSeatNumbers(item.getId());
+            if (item.getTripId() != null && !stockReservation.seatSetExists(item.getId())) {
+                List<String> availableSeats = seatRepository.findAvailableSeatNumbers(item.getId());
                 if (!availableSeats.isEmpty()) {
-                    stockRedisRepository.warmUpSeats(item.getId(), availableSeats);
+                    stockReservation.warmUpSeats(item.getId(), availableSeats);
                     warmedSeatClasses++;
                 }
             }
@@ -83,7 +83,7 @@ public class WarmupDataBeforeEvent {
         if (missing.isEmpty()) {
             return;
         }
-        stockRedisRepository.warmUpStock(missing);
+        stockReservation.warmUpStock(missing);
         log.info("Warmed stock for {} ticket classes that had no Redis key", missing.size());
     }
 }
