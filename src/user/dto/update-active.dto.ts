@@ -1,6 +1,7 @@
 import { IsBoolean } from 'class-validator';
+import { V } from '../../i18n/validation.js';
 
 export class UpdateActiveDto {
-    @IsBoolean()
+    @IsBoolean(V)
     isActive: boolean;
 }

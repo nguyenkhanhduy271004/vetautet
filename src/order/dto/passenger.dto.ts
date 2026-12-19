@@ -1,10 +1,11 @@
 import { IsNotEmpty, IsOptional } from 'class-validator';
+import { V } from '../../i18n/validation.js';
 
 export class PassengerDto {
-  @IsNotEmpty()
+  @IsNotEmpty(V)
   passengerName: string;
 
-  @IsNotEmpty()
+  @IsNotEmpty(V)
   passengerId: string;
 
   @IsOptional()

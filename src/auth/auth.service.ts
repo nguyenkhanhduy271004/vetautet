@@ -38,11 +38,11 @@ export class AuthService {
   async login(dto: LoginUserDto): Promise<TokenPair> {
     const user = await this.userService.findByUsername(dto.username);
     if (!user || !user.isActive) {
-      throw new UnauthorizedException('Invalid username or password');
+      throw new UnauthorizedException('auth.invalid_credentials');
     }
     const isPasswordValid = await this.userService.verifyPassword(user, dto.password);
     if (!isPasswordValid) {
-      throw new UnauthorizedException('Invalid username or password');
+      throw new UnauthorizedException('auth.invalid_credentials');
     }
     return this.issueTokens(user);
   }
@@ -51,17 +51,20 @@ export class AuthService {
     const tokenHash = hashToken(refreshToken);
     const stored = await this.refreshTokenRepository.findOne({ where: { tokenHash } });
     if (!stored || stored.revoked || stored.expiresAt.getTime() < Date.now()) {
-      throw new UnauthorizedException('Invalid or expired refresh token');
+      throw new UnauthorizedException('auth.refresh_invalid');
+    }
+
+    // Rotate on every use with a conditional UPDATE: of two concurrent refreshes with the same
+    // token only one flips revoked 0 -> 1 (affected = 1); the other loses and gets a 401.
+    const { affected } = await this.refreshTokenRepository.update({ id: stored.id, revoked: false }, { revoked: true });
+    if (!affected) {
+      throw new UnauthorizedException('auth.refresh_invalid');
     }
 
     const user = await this.userService.findById(stored.userId);
     if (!user.isActive) {
-      throw new UnauthorizedException('User is inactive');
+      throw new UnauthorizedException('auth.user_inactive');
     }
-
-    // Rotate on every use: the old refresh token can never be replayed again.
-    stored.revoked = true;
-    await this.refreshTokenRepository.save(stored);
 
     return this.issueTokens(user);
   }

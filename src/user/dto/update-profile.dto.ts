@@ -1,7 +1,8 @@
 import { IsEmail, IsOptional } from 'class-validator';
+import { V } from '../../i18n/validation.js';
 
 export class UpdateProfileDto {
     @IsOptional()
-    @IsEmail({}, { message: 'Invalid email' })
+    @IsEmail({}, V)
     email?: string;
 }

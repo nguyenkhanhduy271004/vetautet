@@ -1,13 +1,14 @@
 import { IsEmail, IsNotEmpty, MinLength, ValidateIf } from 'class-validator';
+import { V } from '../../i18n/validation.js';
 
 export class RegisterUserDto {
-    @IsNotEmpty({ message: 'Username is required' })
+    @IsNotEmpty(V)
     username: string;
 
-    @MinLength(8, { message: 'Password must be at least 8 characters' })
+    @MinLength(8, V)
     password: string;
 
     @ValidateIf((dto) => dto.email !== undefined && dto.email !== null && dto.email !== '')
-    @IsEmail({}, { message: 'Invalid email' })
+    @IsEmail({}, V)
     email?: string;
 }

@@ -1,28 +1,29 @@
 import { Type } from 'class-transformer';
 import { ArrayMinSize, IsIn, IsInt, IsNotEmpty, IsOptional, Min, ValidateNested } from 'class-validator';
+import { V } from '../../i18n/validation.js';
 import { PassengerDto } from './passenger.dto.js';
 
 export class PlaceOrderDto {
-  @IsInt()
+  @IsInt(V)
   ticketItemId: number;
 
-  @IsInt()
-  @Min(1)
+  @IsInt(V)
+  @Min(1, V)
   quantity: number;
 
-  @IsNotEmpty()
+  @IsNotEmpty(V)
   idempotencyKey: string;
 
-  @IsIn(['CASH', 'VNPAY', 'MOMO', 'CREDIT_CARD'])
+  @IsIn(['CASH', 'VNPAY', 'MOMO', 'CREDIT_CARD'], V)
   paymentMethod: string;
 
-  @IsIn(['E_TICKET', 'POSTAL'])
+  @IsIn(['E_TICKET', 'POSTAL'], V)
   deliveryMethod: string;
 
-  @IsNotEmpty()
+  @IsNotEmpty(V)
   recipientName: string;
 
-  @IsNotEmpty()
+  @IsNotEmpty(V)
   recipientContact: string;
 
   @IsOptional()
@@ -31,8 +32,8 @@ export class PlaceOrderDto {
   @IsOptional()
   orderNotes?: string;
 
-  @ArrayMinSize(1)
-  @ValidateNested({ each: true })
+  @ArrayMinSize(1, V)
+  @ValidateNested({ ...V, each: true })
   @Type(() => PassengerDto)
   passengers: PassengerDto[];
 }

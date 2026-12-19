@@ -205,6 +205,7 @@ export interface OrderServiceClient {
   adminEnsurePartitions(data: Record<string, never>, metadata?: Metadata): Observable<AdminEnsurePartitionsResponseWire>;
   listStations(data: Record<string, never>, metadata?: Metadata): Observable<ListStationsResponseWire>;
   searchTrips(data: SearchTripsRequestWire, metadata?: Metadata): Observable<SearchTripsResponseWire>;
+  getTrip(data: { tripId: number }, metadata?: Metadata): Observable<TripSearchResultWire>;
   getPriceCalendar(data: PriceCalendarRequestWire, metadata?: Metadata): Observable<PriceCalendarResponseWire>;
   getSeatMap(data: GetSeatMapRequestWire, metadata?: Metadata): Observable<SeatMapResponseWire>;
 }

@@ -70,6 +70,10 @@ export class JavaOrderClientService implements OnModuleInit {
     return firstValueFrom(this.orderService.searchTrips(params));
   }
 
+  getTrip(tripId: number) {
+    return firstValueFrom(this.orderService.getTrip({ tripId }));
+  }
+
   getPriceCalendar(originCode: string, destinationCode: string, month: string) {
     return firstValueFrom(this.orderService.getPriceCalendar({ originCode, destinationCode, month }));
   }

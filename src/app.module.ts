@@ -11,6 +11,8 @@ import { RolesGuard } from './auth/guards/roles.guard.js';
 import { RefreshToken } from './auth/entities/refresh-token.entity.js';
 import { MyLoggerDev } from './logger/my.logger.dev.js';
 import { OrderModule } from './order/order.module.js';
+import { I18nModule } from './i18n/i18n.module.js';
+import { I18nMessage } from './i18n/entities/i18n-message.entity.js';
 import { User } from './user/entities/user.entity.js';
 import { UserModule } from './user/user.module.js';
 
@@ -34,11 +36,12 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
         database: configService.get<string>('DB_NAME', 'vetautet_auth'),
         synchronize: configService.get<string>('DB_SYNCHRONIZE', 'true') === 'true',
         logging: configService.get<string>('DB_LOGGING', 'false') === 'true',
-        entities: [User, RefreshToken],
+        entities: [User, RefreshToken, I18nMessage],
         migrations: [],
         subscribers: [],
       }),
     }),
+    I18nModule,
     AuthModule,
     UserModule,
     OrderModule,

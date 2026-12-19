@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { AppException } from '../i18n/app.exception.js';
 import { InjectRepository } from '@nestjs/typeorm';
 import bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
@@ -20,7 +21,7 @@ export class UserService {
       where: { username: registerUserDto.username },
     });
     if (existing) {
-      throw new BadRequestException('Username already exists');
+      throw new AppException(HttpStatus.BAD_REQUEST, 'user.username_taken', { username: registerUserDto.username });
     }
 
     const hashedPassword = await bcrypt.hash(registerUserDto.password, 10);
@@ -42,7 +43,7 @@ export class UserService {
   async findById(id: number): Promise<User> {
     const user = await this.userRepository.findOne({ where: { id } });
     if (!user) {
-      throw new NotFoundException('User not found');
+      throw new NotFoundException('user.not_found');
     }
     return user;
   }

@@ -1,9 +1,10 @@
 import { IsNotEmpty } from 'class-validator';
+import { V } from '../../i18n/validation.js';
 
 export class LoginUserDto {
-    @IsNotEmpty({ message: 'Username is required' })
+    @IsNotEmpty(V)
     username: string;
 
-    @IsNotEmpty({ message: 'Password is required' })
+    @IsNotEmpty(V)
     password: string;
 }
