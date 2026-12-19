@@ -46,3 +46,23 @@ export const PAYMENT_METHODS: { value: PaymentMethod; label: string; hint: strin
 export function paymentLabel(m?: string): string {
   return PAYMENT_METHODS.find((p) => p.value === m)?.label ?? m ?? "-";
 }
+
+const HALF_HOUR = 30 * 60_000;
+
+/**
+ * Hold deadline of an order awaiting payment, as an epoch ms.
+ *
+ * The API sends orderDate/paymentDeadline as zone-less wall-clock times in the server JVM's zone
+ * (UTC in the docker setup), unlike trip times which are Vietnam schedule times. An unpaid order is
+ * always younger than the hold window (well under 30 min), so the server's zone offset is recovered
+ * from orderDate: it is the multiple of 30 min that puts the order's age in [0, 30 min).
+ */
+export function holdDeadlineMs(order: { orderDate: string; paymentDeadline: string }, now: number): number | null {
+  const created = Date.parse(`${order.orderDate}Z`);
+  const deadline = Date.parse(`${order.paymentDeadline}Z`);
+  if (!order.paymentDeadline || Number.isNaN(created) || Number.isNaN(deadline)) return null;
+  const hasZone = /([zZ]|[+-]\d\d:?\d\d)$/.test(order.paymentDeadline);
+  if (hasZone) return Date.parse(order.paymentDeadline);
+  const zoneOffset = Math.ceil((created - now) / HALF_HOUR) * HALF_HOUR;
+  return deadline - zoneOffset;
+}

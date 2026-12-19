@@ -44,3 +44,17 @@ npm run typecheck
 npx expo lint
 npx expo-doctor
 ```
+
+## Local test data
+
+The dev database ships only six trips (27–30/11/2026). `scripts/seed-tet-trips.sql` copies them 68 days later
+(03–06/02/2027) with their seat classes and seats, so there is something to book:
+
+```bash
+docker exec -i vetautet-java-mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" vetautet' < scripts/seed-tet-trips.sql
+```
+
+The java warm-up job loads the new stock and seats into Redis within a minute.
+Station codes in that data: SGN, HAN, DAD, HUE, NTR.
+
+Local test account (dev backend only): `mobile.tester` / `TetTest2027`.

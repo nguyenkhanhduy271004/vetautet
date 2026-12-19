@@ -127,7 +127,7 @@ export default function PassengersScreen() {
         title="Thông tin đặt vé"
         subtitle={`${trip.trainName} · ${seatClass.seatClass}${autoAssign ? " · Tự xếp chỗ" : ` · Ghế ${seats.join(", ")}`}`}
       />
-      <BookingStepper active={1} />
+      <BookingStepper active={2} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} keyboardShouldPersistTaps="handled">
         <Banner kind="warning" message="Họ tên & số giấy tờ phải đúng CCCD/Hộ chiếu. Vé Tết không đổi tên sau khi xuất." />
         {error ? <Banner message={error} /> : null}

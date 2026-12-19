@@ -8,7 +8,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "@/context/auth";
 import { api, errorMessage } from "@/lib/api";
 import { formatCountdown, formatDateTime, formatVnd } from "@/lib/format";
-import { isAwaitingPayment, isCompleted, isFailed, isTerminal, PAYMENT_METHODS, paymentLabel, statusBadge } from "@/lib/orders";
+import { holdDeadlineMs, isAwaitingPayment, isCompleted, isFailed, isTerminal, PAYMENT_METHODS, paymentLabel, statusBadge } from "@/lib/orders";
 import { colors, radius, tetGradient } from "@/lib/theme";
 import type { OrderDetail, PaymentMethod, PlaceOrderResponse } from "@/lib/types";
 import { AppBar, Badge, Banner, BookingStepper, BottomBar, Button, Card, Divider, Line, Loading, Row, Text } from "@/components/ui";
@@ -78,7 +78,7 @@ export default function CheckoutScreen() {
       </View>
     );
 
-  const deadline = order.paymentDeadline ? new Date(order.paymentDeadline).getTime() : 0;
+  const deadline = awaiting ? (holdDeadlineMs(order, now) ?? 0) : 0;
   const remaining = deadline ? deadline - now : 0;
   const holdExpired = awaiting && !!deadline && remaining <= 0;
   const completed = isCompleted(order.status);
@@ -170,7 +170,7 @@ export default function CheckoutScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <AppBar title={awaiting ? "Thanh toán" : "Trạng thái đơn"} subtitle={`Mã đơn ${order.orderNumber}`} onBack={() => (router.canGoBack() ? router.back() : router.replace("/orders"))} />
-      {awaiting ? <BookingStepper active={2} /> : null}
+      {awaiting ? <BookingStepper active={3} /> : null}
       <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.navy} />}>
         {awaiting && !holdExpired ? (
           <Row gap={12} style={{ padding: 16, borderRadius: radius.lg, backgroundColor: colors.vermilionLight, borderWidth: 1, borderColor: colors.vermilion }}>
@@ -180,7 +180,7 @@ export default function CheckoutScreen() {
             <View style={{ flex: 1 }}>
               <Text v="bodyStrong">Đang giữ chỗ cho bạn</Text>
               <Text v="caption" color={colors.text2}>
-                Hoàn tất thanh toán trước {formatDateTime(order.paymentDeadline)} để không mất chỗ
+                Hoàn tất thanh toán trước {deadline ? formatDateTime(new Date(deadline).toISOString()) : "hạn giữ chỗ"} để không mất chỗ
               </Text>
             </View>
             {deadline ? (

@@ -1,10 +1,10 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/context/auth";
-import { api, errorMessage, qs } from "@/lib/api";
+import { api, ApiError, errorMessage, qs } from "@/lib/api";
 import { formatDateTime, formatVnd } from "@/lib/format";
 import { isAwaitingPayment, isCompleted, isFailed, isTerminal, ORDER_STEPS, statusBadge, stepIndex } from "@/lib/orders";
 import { colors } from "@/lib/theme";
@@ -32,17 +32,43 @@ export default function OrdersScreen() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<Tab>("upcoming");
+  // The list endpoint returns orders without passengers (route, time, seats); details are fetched
+  // per order and kept until that order's status changes.
+  const details = useRef(new Map<string, OrderDetail>());
+
+  const withDetails = useCallback(async (list: OrderDetail[]): Promise<OrderDetail[]> => {
+    const stale = list.filter((o) => !o.passengers?.length && details.current.get(o.orderNumber)?.status !== o.status);
+    await Promise.all(
+      stale.map((o) =>
+        api
+          .get<OrderDetail>(`/orders/${encodeURIComponent(o.orderNumber)}`)
+          .then((d) => void details.current.set(o.orderNumber, d))
+          .catch(() => undefined),
+      ),
+    );
+    return list.map((o) => {
+      const d = details.current.get(o.orderNumber);
+      return o.passengers?.length || !d ? o : { ...o, ...d, status: o.status };
+    });
+  }, []);
 
   const load = useCallback(async () => {
     try {
-      const res = await api.get<OrdersResponse>(`/users/me/orders${qs({ months: 12, limit: 100 })}`);
-      setOrders(res.orders ?? []);
+      // The server reads one order table per month and fails if a month's table is missing,
+      // so fall back to the web app's 3-month window when the longer one errors.
+      const res = await api
+        .get<OrdersResponse>(`/users/me/orders${qs({ months: 6, limit: 100 })}`)
+        .catch((e) => {
+          if (e instanceof ApiError && e.statusCode >= 500) return api.get<OrdersResponse>(`/users/me/orders${qs({ months: 3, limit: 100 })}`);
+          throw e;
+        });
+      setOrders(await withDetails(res.orders ?? []));
       setLoadedAt(Date.now());
       setError(null);
     } catch (e) {
       setError(errorMessage(e));
     }
-  }, []);
+  }, [withDetails]);
 
   useFocusEffect(
     useCallback(() => {

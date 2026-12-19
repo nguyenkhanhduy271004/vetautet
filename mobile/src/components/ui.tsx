@@ -355,7 +355,7 @@ export function BottomBar({ children }: { children: ReactNode }) {
   return <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}>{children}</View>;
 }
 
-const BOOKING_STEPS = ["Tìm chuyến", "Chọn chỗ", "Thanh toán", "Xác nhận"];
+const BOOKING_STEPS = ["Tìm chuyến", "Chọn chỗ", "Hành khách", "Thanh toán", "Nhận vé"];
 export function BookingStepper({ active }: { active: number }) {
   return (
     <Row gap={6} style={styles.stepper}>
