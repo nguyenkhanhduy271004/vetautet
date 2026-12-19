@@ -1,8 +1,7 @@
-# Each service is its own repository (vetautet-java, vetautet-nestjs, vetautet-fe, vetautet-mobile).
+# java, nestjs and fe are their own repositories (vetautet-java, vetautet-nestjs, vetautet-fe).
 /fe/
 /java/
 /nestjs/
-/mobile/
 
 # Local secrets - copy .env.example to .env
 .env
