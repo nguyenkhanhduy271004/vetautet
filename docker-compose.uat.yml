@@ -1,0 +1,12 @@
+services:
+  nestjs:
+    restart: unless-stopped
+    environment:
+      NODE_ENV: uat
+      # NOTE: no TypeORM migrations exist yet in this project - schema changes must currently be
+      # applied by hand against this DB. Turning this off without migrations means new columns/
+      # tables silently never get created; flip it back to "true" until migrations exist, or add
+      # them before relying on this.
+      DB_SYNCHRONIZE: "false"
+  java:
+    restart: unless-stopped

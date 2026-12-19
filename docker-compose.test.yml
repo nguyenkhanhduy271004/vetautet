@@ -1,0 +1,7 @@
+services:
+  nestjs:
+    environment:
+      NODE_ENV: test
+      DB_NAME: vetautet_auth_test
+      # TypeORM auto-sync is acceptable here: the test DB is disposable and rebuilt per run.
+      DB_SYNCHRONIZE: "true"

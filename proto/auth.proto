@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package vetautet.auth;
+
+option java_multiple_files = true;
+option java_package = "com.vetautet.ddd.grpc.auth";
+option java_outer_classname = "AuthProto";
+
+// Implemented by the NestJS auth service, called back by the Java order service
+// to resolve user display info and to confirm a user still exists/is active
+// before committing a reservation.
+service AuthUserService {
+  rpc GetUserById (GetUserByIdRequest) returns (UserInfo);
+  rpc GetUsersByIds (GetUsersByIdsRequest) returns (GetUsersByIdsResponse);
+}
+
+message GetUserByIdRequest {
+  int64 user_id = 1;
+}
+
+message GetUsersByIdsRequest {
+  repeated int64 user_ids = 1;
+}
+
+message UserInfo {
+  int64 id = 1;
+  string username = 2;
+  string email = 3;
+  string role = 4;
+  bool found = 5;
+  bool active = 6;
+}
+
+message GetUsersByIdsResponse {
+  repeated UserInfo users = 1;
+}

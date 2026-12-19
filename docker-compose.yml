@@ -1,0 +1,261 @@
+networks:
+  vetautet-network:
+    driver: bridge
+
+services:
+  # ---- Java order service's own infra (unchanged from java/environment/docker-compose-dev.yml,
+  #      just relocated so one compose file can bring up the whole platform) ----
+  mysql:
+    image: mysql:8.0
+    container_name: vetautet-java-mysql
+    volumes:
+      - ./java/environment/data/db_data:/var/lib/mysql
+      - ./java/environment/mysql/init:/docker-entrypoint-initdb.d/
+    command: [
+      '--character-set-server=utf8mb4',
+      '--collation-server=utf8mb4_unicode_ci',
+      '--skip-character-set-client-handshake'
+    ]
+    environment:
+      MYSQL_ROOT_PASSWORD: root1234
+      MYSQL_DATABASE: vetautet
+      MYSQL_PASSWORD: root1234
+    ports:
+      - "3316:3306"
+    networks:
+      - vetautet-network
+
+  # NestJS's own database (database-per-service: kept separate from Java's `vetautet` schema).
+  mysql-auth:
+    image: mysql:8.0
+    container_name: vetautet-mysql-auth
+    volumes:
+      - mysql-auth-data:/var/lib/mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root1234
+      MYSQL_DATABASE: vetautet_auth
+      MYSQL_USER: vetautet
+      MYSQL_PASSWORD: vetautet
+    ports:
+      - "3307:3306"
+    networks:
+      - vetautet-network
+
+  # Postgres for admin notifications: pg-boss job queue (schema "pgboss") + admin_notification
+  # table whose INSERT trigger fires pg_notify, LISTENed by every nestjs replica to feed SSE.
+  postgres-notify:
+    image: postgres:17-alpine
+    container_name: vetautet-postgres-notify
+    environment:
+      POSTGRES_USER: vetautet
+      POSTGRES_PASSWORD: vetautet
+      POSTGRES_DB: vetautet_notify
+    volumes:
+      - postgres-notify-data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vetautet -d vetautet_notify"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - vetautet-network
+
+  kafka:
+    image: apache/kafka:3.8.0
+    container_name: vetautet-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      # Container name, not localhost: the java app now runs inside this same docker network too
+      # (the original standalone compose ran java on the host, where localhost:9092 was correct).
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    networks:
+      - vetautet-network
+
+  redis:
+    image: redislabs/redismod:latest
+    container_name: vetautet-redis
+    ports:
+      - "6319:6379"
+    networks:
+      - vetautet-network
+
+  elasticsearch:
+    image: elasticsearch:7.17.25
+    container_name: vetautet-elasticsearch
+    volumes:
+      - ./java/environment/elk/elasticsearch.yml:/usr/share/elasticsearch/config/elasticsearch.yml
+    ports:
+      - "9200:9200"
+      - "9300:9300"
+    environment:
+      ES_JAVA_OPTS: "-Xmx256m -Xms256m"
+      discovery.type: single-node
+    networks:
+      - vetautet-network
+
+  logstash:
+    image: logstash:7.17.25
+    container_name: vetautet-logstash
+    volumes:
+      - ./java/environment/elk/logstash.yml:/usr/share/logstash/config/logstash.yml
+      - ./java/environment/elk/pipeline:/usr/share/logstash/pipeline
+    ports:
+      - "5044:5044"
+      - "5003:5000/tcp"
+      - "5022:5000/udp"
+      - "9600:9600"
+    environment:
+      LS_JAVA_OPTS: "-Xmx256m -Xms256m"
+    networks:
+      - vetautet-network
+    depends_on:
+      - elasticsearch
+
+  kibana:
+    image: kibana:7.17.25
+    container_name: vetautet-kibana
+    volumes:
+      - ./java/environment/elk/kibana.yml:/usr/share/kibana/config/kibana.yml
+    ports:
+      - "5601:5601"
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    depends_on:
+      - elasticsearch
+    networks:
+      - vetautet-network
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: vetautet-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./java/environment/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./java/environment/data/prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    ports:
+      - "9090:9090"
+    networks:
+      - vetautet-network
+
+  grafana:
+    image: grafana/grafana
+    container_name: vetautet-grafana
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./java/environment/grafana-storage:/var/lib/grafana
+    ports:
+      - "3030:3000" # remapped: 3000 is the NestJS gateway in this unified stack
+    networks:
+      - vetautet-network
+
+  # Live container log viewer (the "Dozzle" from the ask) - read-only access to the Docker socket.
+  dozzle:
+    image: amir20/dozzle:latest
+    container_name: vetautet-dozzle
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      DOZZLE_NO_ANALYTICS: "true"
+    ports:
+      - "9999:8080"
+    networks:
+      - vetautet-network
+
+  # ---- Application services ----
+  java:
+    build:
+      context: ./java
+      dockerfile: Dockerfile
+    container_name: vetautet-java
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/vetautet?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&rewriteBatchedStatements=true
+      DB_USERNAME: root
+      DB_PASSWORD: root1234
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      GRPC_SERVER_PORT: "6565"
+      NEST_GRPC_ADDRESS: static://nestjs:50051
+      VETAUTET_ADMIN_TOKEN: ${VETAUTET_ADMIN_TOKEN:-dev-admin-token}
+      LOGSTASH_HOST: logstash
+      LOGSTASH_PORT: "5044"
+    ports:
+      - "1122:1122"
+      - "6565:6565"
+    depends_on:
+      - mysql
+      - redis
+      - kafka
+    networks:
+      - vetautet-network
+
+  nestjs:
+    build:
+      context: ./nestjs
+      dockerfile: Dockerfile
+    container_name: vetautet-nestjs
+    environment:
+      NODE_ENV: ${NODE_ENV:-dev}
+      PORT: "3000"
+      GRPC_SERVER_PORT: "50051"
+      DB_HOST: mysql-auth
+      DB_PORT: "3306"
+      DB_USERNAME: vetautet
+      DB_PASSWORD: vetautet
+      DB_NAME: vetautet_auth
+      DB_SYNCHRONIZE: "true"
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-access-secret-change-me}
+      JWT_ACCESS_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_DAYS: "7"
+      JAVA_GRPC_URL: java:6565
+      NOTIFY_DATABASE_URL: postgres://vetautet:vetautet@postgres-notify:5432/vetautet_notify
+      VETAUTET_ADMIN_TOKEN: ${VETAUTET_ADMIN_TOKEN:-dev-admin-token}
+      LOGSTASH_HOST: logstash
+      LOGSTASH_PORT: "5044"
+    ports:
+      - "3002:3000" # host 3000 collided with an unrelated process already running on this machine
+      - "50051:50051"
+    depends_on:
+      - mysql-auth
+      - java
+      - postgres-notify
+    networks:
+      - vetautet-network
+
+  fe:
+    build:
+      context: ./fe
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3002
+    container_name: vetautet-fe
+    ports:
+      - "3001:3000"
+    depends_on:
+      - nestjs
+    networks:
+      - vetautet-network
+
+volumes:
+  mysql-auth-data:
+  postgres-notify-data:

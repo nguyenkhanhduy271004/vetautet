@@ -1,0 +1,15 @@
+# Each service is its own repository (vetautet-java, vetautet-nestjs, vetautet-fe, vetautet-mobile).
+/fe/
+/java/
+/nestjs/
+/mobile/
+
+# Local secrets - copy .env.example to .env
+.env
+
+# Editor / agent tooling and scratch files
+/.agents/
+/.claude/
+/.cursor/
+snap_debug.json
+*.log
