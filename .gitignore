@@ -1,7 +1,6 @@
-# java, nestjs and fe are their own repositories (vetautet-java, vetautet-nestjs, vetautet-fe).
-/fe/
-/java/
-/nestjs/
+# Local runtime data/logs of the java service
+/java/logs/
+/java/environment/data/
 
 # Local secrets - copy .env.example to .env
 .env
