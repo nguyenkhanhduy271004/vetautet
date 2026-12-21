@@ -76,12 +76,15 @@ jobs:
       matrix:
         environment: ${{ fromJson(needs.determine-environment.outputs.environments) }}
     environment: ${{ matrix.environment }}
+    # secrets can't be read in a step's `if:`, so expose the one we test as an env var
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
     steps:
       # No deploy target configured yet for this environment -> skip instead of failing. Add
       # DEPLOY_HOST/DEPLOY_USER/DEPLOY_SSH_KEY as secrets on the "${{ matrix.environment }}"
       # GitHub Environment once a real host exists, and this step starts actually deploying.
       - name: Deploy over SSH (docker compose pull + up)
-        if: ${{ secrets.DEPLOY_HOST != '' }}
+        if: ${{ env.DEPLOY_HOST != '' }}
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.DEPLOY_HOST }}
@@ -92,5 +95,5 @@ jobs:
             docker compose -f docker-compose.yml -f docker-compose.${{ matrix.environment }}.yml pull java
             docker compose -f docker-compose.yml -f docker-compose.${{ matrix.environment }}.yml up -d java
       - name: No deploy target configured
-        if: ${{ secrets.DEPLOY_HOST == '' }}
+        if: ${{ env.DEPLOY_HOST == '' }}
         run: echo "Skipping deploy to ${{ matrix.environment }} - no DEPLOY_HOST secret set for this GitHub Environment yet."
