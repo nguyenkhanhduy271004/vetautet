@@ -6,7 +6,7 @@ import { I18nService } from './i18n.service.js';
 function makeService(execute: () => Promise<unknown>) {
   const repository = {
     createQueryBuilder: () => ({
-      insert: () => ({ into: () => ({ values: () => ({ orIgnore: () => ({ execute }) }) }) }),
+      insert: () => ({ into: () => ({ values: () => ({ orIgnore: () => ({ updateEntity: () => ({ execute }) }) }) }) }),
     }),
     find: vi.fn().mockResolvedValue([{ key: 'http.500', locale: 'en', value: 'Edited by an admin' }]),
   };

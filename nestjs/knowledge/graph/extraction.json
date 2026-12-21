@@ -1,0 +1,1488 @@
+{
+ "policy:dat-ve#cac-buoc-dat-ve-truc-tuyen": {
+  "hash": "33493b722eb0461714222d1cfdc88afab475e59cf8738f591dd102976d9c819f",
+  "entities": [
+   {
+    "name": "Đặt vé trực tuyến",
+    "type": "SERVICE",
+    "description": "Đặt vé trên website hoặc ứng dụng: chọn ga, ngày, chuyến, hạng ghế, chỗ, nhập hành khách, chọn thanh toán và nhận vé rồi giữ chỗ."
+   },
+   {
+    "name": "Tài khoản",
+    "type": "SERVICE",
+    "description": "Phải đăng nhập tài khoản trước khi giữ chỗ."
+   },
+   {
+    "name": "Sơ đồ toa",
+    "type": "SERVICE",
+    "description": "Khách chọn chỗ cụ thể trên sơ đồ toa khi đặt vé."
+   },
+   {
+    "name": "Thông tin hành khách",
+    "type": "DOCUMENT",
+    "description": "Mỗi hành khách cần họ tên và số giấy tờ tùy thân đúng với giấy tờ mang khi lên tàu."
+   },
+   {
+    "name": "Giấy tờ tùy thân",
+    "type": "DOCUMENT",
+    "description": "Số giấy tờ nhập khi đặt vé phải khớp với giấy tờ mang theo khi lên tàu."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Đặt vé trực tuyến",
+    "type": "REQUIRES",
+    "target": "Tài khoản",
+    "description": "Phải đăng nhập tài khoản trước khi giữ chỗ."
+   },
+   {
+    "source": "Đặt vé trực tuyến",
+    "type": "USES",
+    "target": "Sơ đồ toa",
+    "description": "Khách chọn chỗ trên sơ đồ toa khi đặt vé."
+   },
+   {
+    "source": "Đặt vé trực tuyến",
+    "type": "REQUIRES",
+    "target": "Thông tin hành khách",
+    "description": "Mỗi hành khách phải có họ tên và số giấy tờ tùy thân."
+   },
+   {
+    "source": "Thông tin hành khách",
+    "type": "MUST_MATCH",
+    "target": "Giấy tờ tùy thân",
+    "description": "Họ tên và số giấy tờ nhập phải đúng với giấy tờ mang theo khi lên tàu."
+   }
+  ]
+ },
+ "policy:dat-ve#het-ve-va-cho-trong": {
+  "hash": "10e20904323e4bbc284ac9420b9dd67c587acc041e074792ba6130872ba2f523",
+  "entities": [
+   {
+    "name": "Hết vé (SOLD_OUT)",
+    "type": "ORDER_STATUS",
+    "description": "Chuyến đã bán hết thì hệ thống báo hết vé ngay lúc giữ chỗ."
+   },
+   {
+    "name": "Chỗ trả lại",
+    "type": "POLICY",
+    "description": "Chỗ của đơn hết hạn thanh toán hoặc bị huỷ được trả lại, nên chuyến hết vé có thể có lại chỗ trong khoảng 15 phút."
+   },
+   {
+    "name": "Sơ đồ toa",
+    "type": "SERVICE",
+    "description": "Tình trạng chỗ trống trên sơ đồ toa là số liệu trực tiếp tại thời điểm xem."
+   },
+   {
+    "name": "Đơn hết hạn (EXPIRED)",
+    "type": "ORDER_STATUS",
+    "description": "Chỗ của đơn hết hạn được trả lại để người khác mua."
+   },
+   {
+    "name": "Đơn bị huỷ (CANCELLED)",
+    "type": "ORDER_STATUS",
+    "description": "Chỗ của đơn bị huỷ được trả lại để người khác mua."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Đơn hết hạn (EXPIRED)",
+    "type": "RELEASES",
+    "target": "Chỗ trả lại",
+    "description": "Đơn hết hạn thanh toán trả chỗ lại cho chuyến."
+   },
+   {
+    "source": "Đơn bị huỷ (CANCELLED)",
+    "type": "RELEASES",
+    "target": "Chỗ trả lại",
+    "description": "Đơn bị huỷ trả chỗ lại cho chuyến."
+   },
+   {
+    "source": "Chỗ trả lại",
+    "type": "RESOLVES",
+    "target": "Hết vé (SOLD_OUT)",
+    "description": "Chuyến đang hết vé có thể có lại chỗ trong khoảng 15 phút."
+   }
+  ]
+ },
+ "policy:dat-ve#so-ve-toi-da-va-dat-trung": {
+  "hash": "7ee393037122d3ab5a3da31d4b5ce5e64af98eb0b12be00389332aaf899fb1c8",
+  "entities": [
+   {
+    "name": "Đơn hàng",
+    "type": "SERVICE",
+    "description": "Một đơn hàng có thể gồm nhiều vé, mỗi vé ứng với một hành khách."
+   },
+   {
+    "name": "Giới hạn 4 vé mỗi chuyến",
+    "type": "POLICY",
+    "description": "Trong đợt mở bán cao điểm Tết, mỗi tài khoản mua tối đa 4 vé cho cùng một chuyến."
+   },
+   {
+    "name": "Dịp Tết",
+    "type": "EVENT",
+    "description": "Đợt mở bán cao điểm Tết áp dụng giới hạn mua tối đa 4 vé mỗi chuyến cho mỗi tài khoản."
+   },
+   {
+    "name": "Đặt trùng",
+    "type": "POLICY",
+    "description": "Bấm đặt nhiều lần cùng lúc cho cùng một yêu cầu chỉ tạo một đơn duy nhất, không giữ chỗ hay trừ tiền hai lần."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Dịp Tết",
+    "type": "APPLIES",
+    "target": "Giới hạn 4 vé mỗi chuyến",
+    "description": "Đợt Tết mỗi tài khoản mua tối đa 4 vé cho cùng một chuyến."
+   },
+   {
+    "source": "Đặt trùng",
+    "type": "PRODUCES_ONE",
+    "target": "Đơn hàng",
+    "description": "Nhiều lần bấm đặt cho cùng một yêu cầu chỉ tạo một đơn hàng."
+   }
+  ]
+ },
+ "policy:dat-ve#thoi-han-giu-cho-va-thanh-toan": {
+  "hash": "ebadf30ef0daaf678ff3c38c431c6a1ecfa648bb8b0fbe2ee1e2d3657b366b88",
+  "entities": [
+   {
+    "name": "Thời hạn thanh toán 15 phút",
+    "type": "TIME_LIMIT",
+    "description": "Sau khi giữ chỗ, chỗ được giữ riêng 15 phút và khách phải thanh toán trong 15 phút này."
+   },
+   {
+    "name": "Giữ chỗ",
+    "type": "SERVICE",
+    "description": "Giữ chỗ thành công tạo đơn chờ thanh toán, chỗ được giữ riêng cho khách 15 phút."
+   },
+   {
+    "name": "Đơn hết hạn (EXPIRED)",
+    "type": "ORDER_STATUS",
+    "description": "Đơn quá 15 phút chưa thanh toán tự động hết hạn, chỗ được trả lại, khách không bị trừ tiền."
+   },
+   {
+    "name": "Đơn hàng",
+    "type": "SERVICE",
+    "description": "Đơn hàng được tạo khi giữ chỗ và ở trạng thái chờ thanh toán."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Giữ chỗ",
+    "type": "HAS_LIMIT",
+    "target": "Thời hạn thanh toán 15 phút",
+    "description": "Chỗ được giữ riêng cho khách trong 15 phút sau khi giữ chỗ."
+   },
+   {
+    "source": "Thời hạn thanh toán 15 phút",
+    "type": "LEADS_TO",
+    "target": "Đơn hết hạn (EXPIRED)",
+    "description": "Quá 15 phút chưa thanh toán thì đơn tự động hết hạn, chỗ được trả lại, không trừ tiền."
+   },
+   {
+    "source": "Giữ chỗ",
+    "type": "CREATES",
+    "target": "Đơn hàng",
+    "description": "Giữ chỗ thành công tạo đơn hàng chờ thanh toán."
+   }
+  ]
+ },
+ "policy:dat-ve#trang-thai-don-hang": {
+  "hash": "a5132b30276dbd2234b0112e2d844fc74be2094a78cbaf24b42640f1549f4520",
+  "entities": [
+   {
+    "name": "Trạng thái đơn hàng",
+    "type": "ORDER_STATUS",
+    "description": "Đơn đi qua CREATED, PAYMENT_PROCESSING, PAID, INVENTORY_CONFIRMED, SHIPPING_ARRANGED, COMPLETED; kết thúc không thành công là EXPIRED hoặc CANCELLED."
+   },
+   {
+    "name": "Đơn hoàn tất (COMPLETED)",
+    "type": "ORDER_STATUS",
+    "description": "Đơn hoàn tất, vé đã phát hành."
+   },
+   {
+    "name": "Đơn hết hạn (EXPIRED)",
+    "type": "ORDER_STATUS",
+    "description": "Đơn kết thúc vì hết hạn thanh toán."
+   },
+   {
+    "name": "Đơn bị huỷ (CANCELLED)",
+    "type": "ORDER_STATUS",
+    "description": "Đơn bị huỷ, ví dụ khi thanh toán bị từ chối."
+   },
+   {
+    "name": "Đơn hàng của tôi",
+    "type": "SERVICE",
+    "description": "Mục xem trạng thái các đơn hàng của khách."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Trạng thái đơn hàng",
+    "type": "ENDS_IN",
+    "target": "Đơn hoàn tất (COMPLETED)",
+    "description": "Đơn thành công kết thúc ở COMPLETED, vé đã phát hành."
+   },
+   {
+    "source": "Trạng thái đơn hàng",
+    "type": "ENDS_IN",
+    "target": "Đơn hết hạn (EXPIRED)",
+    "description": "Đơn không thanh toán kịp kết thúc ở EXPIRED."
+   },
+   {
+    "source": "Trạng thái đơn hàng",
+    "type": "ENDS_IN",
+    "target": "Đơn bị huỷ (CANCELLED)",
+    "description": "Đơn bị huỷ, ví dụ thanh toán bị từ chối, kết thúc ở CANCELLED."
+   },
+   {
+    "source": "Đơn hàng của tôi",
+    "type": "SHOWS",
+    "target": "Trạng thái đơn hàng",
+    "description": "Khách xem trạng thái đơn trong mục Đơn hàng của tôi."
+   }
+  ]
+ },
+ "policy:doi-tra-ve#cach-gui-yeu-cau-doi-hoac-tra-ve": {
+  "hash": "5aa754fb088c571b5c455b2979946ada0003679cee210af70d9c2d45f64c4c1a",
+  "entities": [
+   {
+    "name": "Quầy bán vé",
+    "type": "CHANNEL",
+    "description": "Quầy bán vé ở nhà ga nhận yêu cầu đổi, trả vé."
+   },
+   {
+    "name": "Tổng đài hỗ trợ",
+    "type": "CHANNEL",
+    "description": "Tổng đài nhận yêu cầu đổi hoặc trả vé."
+   },
+   {
+    "name": "Đổi vé",
+    "type": "POLICY",
+    "description": "Gửi yêu cầu đổi vé tại quầy hoặc qua tổng đài kèm mã đơn hàng và giấy tờ người đặt."
+   },
+   {
+    "name": "Trả vé",
+    "type": "POLICY",
+    "description": "Gửi yêu cầu trả vé tại quầy hoặc qua tổng đài; chưa hỗ trợ trên website và ứng dụng."
+   },
+   {
+    "name": "Mã đơn hàng",
+    "type": "DOCUMENT",
+    "description": "Cần cung cấp mã đơn hàng khi gửi yêu cầu đổi, trả vé."
+   },
+   {
+    "name": "Giấy tờ tùy thân",
+    "type": "DOCUMENT",
+    "description": "Cần giấy tờ tùy thân của người đứng tên đặt vé khi đổi, trả vé."
+   },
+   {
+    "name": "Đơn chưa thanh toán",
+    "type": "POLICY",
+    "description": "Đơn chưa thanh toán không cần trả, cứ để hết hạn sau 15 phút, không bị trừ tiền."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Trả vé",
+    "type": "VIA",
+    "target": "Quầy bán vé",
+    "description": "Yêu cầu trả vé gửi tại quầy bán vé ở bất kỳ nhà ga nào."
+   },
+   {
+    "source": "Trả vé",
+    "type": "VIA",
+    "target": "Tổng đài hỗ trợ",
+    "description": "Yêu cầu trả vé có thể gửi qua tổng đài hỗ trợ."
+   },
+   {
+    "source": "Đổi vé",
+    "type": "VIA",
+    "target": "Quầy bán vé",
+    "description": "Yêu cầu đổi vé gửi tại quầy bán vé."
+   },
+   {
+    "source": "Đổi vé",
+    "type": "VIA",
+    "target": "Tổng đài hỗ trợ",
+    "description": "Yêu cầu đổi vé có thể gửi qua tổng đài hỗ trợ."
+   },
+   {
+    "source": "Trả vé",
+    "type": "REQUIRES",
+    "target": "Mã đơn hàng",
+    "description": "Cần cung cấp mã đơn hàng."
+   },
+   {
+    "source": "Trả vé",
+    "type": "REQUIRES",
+    "target": "Giấy tờ tùy thân",
+    "description": "Cần giấy tờ tùy thân của người đứng tên đặt vé."
+   }
+  ]
+ },
+ "policy:doi-tra-ve#dieu-kien-tra-ve": {
+  "hash": "bbd91da1c386251b9d1582e6732f0826c038fbaf5a437e34fbf917fc2ee9afb7",
+  "entities": [
+   {
+    "name": "Trả vé",
+    "type": "POLICY",
+    "description": "Vé đã thanh toán (COMPLETED) được trả nếu yêu cầu trước giờ tàu chạy ít nhất 4 giờ."
+   },
+   {
+    "name": "Hạn trả vé 4 giờ",
+    "type": "TIME_LIMIT",
+    "description": "Phải yêu cầu trả vé trước giờ tàu chạy ít nhất 4 giờ; trong 4 giờ cuối hoặc sau khi tàu chạy thì không được trả."
+   },
+   {
+    "name": "Giá khuyến mãi",
+    "type": "FEE",
+    "description": "Vé mua giá khuyến mãi (flash sale) vẫn được trả nhưng chịu phí cao hơn vé giá thường."
+   },
+   {
+    "name": "Đơn hoàn tất (COMPLETED)",
+    "type": "ORDER_STATUS",
+    "description": "Chỉ vé của đơn đã thanh toán, hoàn tất mới được trả."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Trả vé",
+    "type": "HAS_LIMIT",
+    "target": "Hạn trả vé 4 giờ",
+    "description": "Trả vé phải trước giờ tàu chạy ít nhất 4 giờ."
+   },
+   {
+    "source": "Trả vé",
+    "type": "APPLIES_TO",
+    "target": "Đơn hoàn tất (COMPLETED)",
+    "description": "Chỉ vé đã thanh toán (COMPLETED) được trả."
+   },
+   {
+    "source": "Giá khuyến mãi",
+    "type": "INCREASES",
+    "target": "Trả vé",
+    "description": "Vé giá khuyến mãi được trả nhưng phí cao hơn vé giá thường."
+   }
+  ]
+ },
+ "policy:doi-tra-ve#doi-ve": {
+  "hash": "950186d9334c2854103fd2a0c60d91308ba36dd1afa3ef130b7d0d70b0ea6308",
+  "entities": [
+   {
+    "name": "Đổi vé",
+    "type": "POLICY",
+    "description": "Đổi sang chuyến, ngày hoặc hạng ghế khác cùng tuyến nếu yêu cầu trước giờ chạy ít nhất 24 giờ và chuyến mới còn chỗ; mỗi vé đổi tối đa một lần."
+   },
+   {
+    "name": "Phí đổi vé",
+    "type": "FEE",
+    "description": "Phí đổi vé 20.000 đồng mỗi vé cộng chênh lệch nếu vé mới đắt hơn; vé mới rẻ hơn không hoàn chênh lệch."
+   },
+   {
+    "name": "Hạn đổi vé 24 giờ",
+    "type": "TIME_LIMIT",
+    "description": "Phải yêu cầu đổi vé trước giờ tàu chạy ít nhất 24 giờ."
+   },
+   {
+    "name": "Dịp Tết",
+    "type": "EVENT",
+    "description": "Không đổi vé trong đợt cao điểm Tết."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Đổi vé",
+    "type": "COSTS",
+    "target": "Phí đổi vé",
+    "description": "Đổi vé mất 20.000 đồng mỗi vé cộng chênh lệch giá nếu vé mới đắt hơn."
+   },
+   {
+    "source": "Đổi vé",
+    "type": "HAS_LIMIT",
+    "target": "Hạn đổi vé 24 giờ",
+    "description": "Đổi vé phải trước giờ tàu chạy ít nhất 24 giờ."
+   },
+   {
+    "source": "Dịp Tết",
+    "type": "FORBIDS",
+    "target": "Đổi vé",
+    "description": "Không đổi vé trong đợt cao điểm Tết."
+   }
+  ]
+ },
+ "policy:doi-tra-ve#phi-tra-ve": {
+  "hash": "f213a570c15aaa38c43843edd49197448c3536e26935d37ea74a2c66703bedff",
+  "entities": [
+   {
+    "name": "Phí trả vé",
+    "type": "FEE",
+    "description": "Từ 24 giờ trở lên trước giờ chạy phí 10%; từ 4 đến dưới 24 giờ phí 20%; vé khuyến mãi cộng thêm 10%; dịp Tết phí 30%."
+   },
+   {
+    "name": "Trả vé",
+    "type": "POLICY",
+    "description": "Trả vé chịu phí theo thời gian từ lúc yêu cầu đến giờ tàu chạy."
+   },
+   {
+    "name": "Giá khuyến mãi",
+    "type": "FEE",
+    "description": "Vé giá khuyến mãi chịu phí trả vé cộng thêm 10%."
+   },
+   {
+    "name": "Dịp Tết",
+    "type": "EVENT",
+    "description": "Trong đợt cao điểm Tết phí trả vé là 30% giá vé với mọi thời điểm trả hợp lệ."
+   },
+   {
+    "name": "Hoàn tiền",
+    "type": "POLICY",
+    "description": "Số tiền còn lại được hoàn về nguồn thanh toán ban đầu trong 3 đến 7 ngày làm việc; vé trả tiền mặt hoàn tại quầy."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Trả vé",
+    "type": "COSTS",
+    "target": "Phí trả vé",
+    "description": "Trả từ 24 giờ trước giờ chạy phí 10%, từ 4 đến dưới 24 giờ phí 20%."
+   },
+   {
+    "source": "Giá khuyến mãi",
+    "type": "ADDS",
+    "target": "Phí trả vé",
+    "description": "Vé giá khuyến mãi chịu thêm 10% phí trả vé."
+   },
+   {
+    "source": "Dịp Tết",
+    "type": "SETS",
+    "target": "Phí trả vé",
+    "description": "Dịp Tết phí trả vé là 30% giá vé."
+   },
+   {
+    "source": "Trả vé",
+    "type": "LEADS_TO",
+    "target": "Hoàn tiền",
+    "description": "Tiền còn lại sau phí hoàn về nguồn thanh toán trong 3 đến 7 ngày làm việc."
+   }
+  ]
+ },
+ "policy:doi-tra-ve#tau-bi-huy-hoac-cham": {
+  "hash": "8b49bfe61f8d6b17b53a63cd9ae8717e0c49fe2ac23d7318d6d5eecc7180e525",
+  "entities": [
+   {
+    "name": "Tàu bị huỷ",
+    "type": "EVENT",
+    "description": "Chuyến bị huỷ do phía nhà ga: hoàn 100% giá vé không mất phí hoặc đổi miễn phí sang chuyến gần nhất còn chỗ."
+   },
+   {
+    "name": "Tàu chậm",
+    "type": "EVENT",
+    "description": "Tàu chạy chậm quá 2 giờ so với giờ khởi hành thì khách được trả vé không mất phí."
+   },
+   {
+    "name": "Hoàn tiền",
+    "type": "POLICY",
+    "description": "Tàu bị huỷ được hoàn 100% giá vé."
+   },
+   {
+    "name": "Trả vé",
+    "type": "POLICY",
+    "description": "Tàu chậm quá 2 giờ được trả vé miễn phí."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Tàu bị huỷ",
+    "type": "GRANTS",
+    "target": "Hoàn tiền",
+    "description": "Chuyến bị huỷ do nhà ga được hoàn 100% giá vé, không mất phí."
+   },
+   {
+    "source": "Tàu chậm",
+    "type": "GRANTS",
+    "target": "Trả vé",
+    "description": "Tàu chậm quá 2 giờ được trả vé không mất phí."
+   }
+  ]
+ },
+ "policy:hanh-ly#hanh-ly-qua-cuoc-va-ky-gui": {
+  "hash": "2cc07e59336dcc459696de9206709fe087b9d3c5f140860daf691840fe90e781",
+  "entities": [
+   {
+    "name": "Hành lý quá cước",
+    "type": "POLICY",
+    "description": "Hành lý vượt mức miễn cước gửi tại toa hành lý, trả cước theo cân nặng và quãng đường, gửi trước giờ chạy ít nhất 60 phút."
+   },
+   {
+    "name": "Toa hành lý",
+    "type": "SERVICE",
+    "description": "Nơi gửi hành lý quá cước, xe máy, xe đạp và vật nuôi."
+   },
+   {
+    "name": "Hành lý xách tay",
+    "type": "POLICY",
+    "description": "Phần vượt quá mức miễn cước của hành lý xách tay phải gửi và trả cước."
+   },
+   {
+    "name": "Gửi xe máy",
+    "type": "SERVICE",
+    "description": "Xe máy và xe đạp gửi theo tàu tại ga trước ít nhất một ngày, xăng phải xả hết."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Hành lý xách tay",
+    "type": "EXCEEDS_INTO",
+    "target": "Hành lý quá cước",
+    "description": "Phần vượt mức miễn cước thành hành lý quá cước và phải trả cước."
+   },
+   {
+    "source": "Hành lý quá cước",
+    "type": "SENT_VIA",
+    "target": "Toa hành lý",
+    "description": "Hành lý quá cước gửi tại toa hành lý."
+   },
+   {
+    "source": "Gửi xe máy",
+    "type": "SENT_VIA",
+    "target": "Toa hành lý",
+    "description": "Xe máy, xe đạp gửi theo tàu, trước ít nhất một ngày."
+   }
+  ]
+ },
+ "policy:hanh-ly#hanh-ly-xach-tay-mien-cuoc": {
+  "hash": "03cea3b10efb31728fd8ccca21a89bd98a51f5d4cc9a042c85845e0261ad87ad",
+  "entities": [
+   {
+    "name": "Hành lý xách tay",
+    "type": "POLICY",
+    "description": "Mỗi hành khách mang miễn cước tối đa 20 kg, kích thước không quá 1 m mỗi chiều; trẻ em mua vé trẻ em tối đa 10 kg."
+   },
+   {
+    "name": "Vé trẻ em",
+    "type": "PASSENGER_GROUP",
+    "description": "Trẻ em mua vé trẻ em được mang tối đa 10 kg hành lý xách tay."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Vé trẻ em",
+    "type": "LIMITS",
+    "target": "Hành lý xách tay",
+    "description": "Trẻ em mua vé trẻ em được mang tối đa 10 kg hành lý xách tay."
+   }
+  ]
+ },
+ "policy:hanh-ly#vat-pham-bi-cam": {
+  "hash": "a4b9213a9d82f68c73daeabcf268d733d9ecd78f30fa403a7cb4a747fb397d66",
+  "entities": [
+   {
+    "name": "Vật phẩm bị cấm",
+    "type": "ITEM",
+    "description": "Cấm mang chất cháy nổ, xăng dầu, bình gas, pháo, vũ khí, chất độc, hàng có mùi hôi tanh và động vật sống (trừ chó dẫn đường)."
+   },
+   {
+    "name": "Vật nuôi",
+    "type": "ITEM",
+    "description": "Chó mèo nhỏ phải gửi trong lồng tại toa hành lý, không mang vào toa khách."
+   },
+   {
+    "name": "Toa hành lý",
+    "type": "SERVICE",
+    "description": "Vật nuôi nhỏ gửi trong lồng tại toa hành lý."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Vật nuôi",
+    "type": "SENT_VIA",
+    "target": "Toa hành lý",
+    "description": "Vật nuôi nhỏ phải gửi trong lồng tại toa hành lý."
+   }
+  ]
+ },
+ "policy:nhan-ve#giay-to-tuy-than-hop-le": {
+  "hash": "f1ea6e086b620e52b58035722bb3ac91c8a338e823975ec0439254abde9dbef3",
+  "entities": [
+   {
+    "name": "Giấy tờ tùy thân",
+    "type": "DOCUMENT",
+    "description": "Chấp nhận căn cước công dân, CMND, hộ chiếu, giấy phép lái xe, thẻ quân nhân hoặc thẻ công an."
+   },
+   {
+    "name": "Trẻ em dưới 14 tuổi",
+    "type": "PASSENGER_GROUP",
+    "description": "Trẻ em dưới 14 tuổi dùng giấy khai sinh hoặc đi cùng người lớn có vé."
+   },
+   {
+    "name": "Thông tin hành khách",
+    "type": "DOCUMENT",
+    "description": "Họ tên và số giấy tờ nhập lúc đặt vé phải khớp với giấy tờ, không khớp có thể bị từ chối lên tàu."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Trẻ em dưới 14 tuổi",
+    "type": "USES",
+    "target": "Giấy tờ tùy thân",
+    "description": "Trẻ dưới 14 tuổi dùng giấy khai sinh thay giấy tờ tùy thân."
+   },
+   {
+    "source": "Thông tin hành khách",
+    "type": "MUST_MATCH",
+    "target": "Giấy tờ tùy thân",
+    "description": "Thông tin trên giấy tờ phải khớp họ tên và số giấy tờ đã nhập, không khớp có thể bị từ chối lên tàu."
+   }
+  ]
+ },
+ "policy:nhan-ve#gio-co-mat-tai-ga": {
+  "hash": "300b0a1977ce17920a23fca4b0357e9d658aeab899759198fca4a018dfa9f3ff",
+  "entities": [
+   {
+    "name": "Cửa soát vé",
+    "type": "SERVICE",
+    "description": "Mở trước giờ tàu chạy 60 phút, đóng trước giờ chạy 5 phút."
+   },
+   {
+    "name": "Giờ có mặt tại ga",
+    "type": "TIME_LIMIT",
+    "description": "Nên có mặt trước giờ chạy ít nhất 30 phút, dịp Tết 60 phút."
+   },
+   {
+    "name": "Dịp Tết",
+    "type": "EVENT",
+    "description": "Dịp Tết nên có mặt tại ga trước giờ chạy 60 phút."
+   },
+   {
+    "name": "Lỡ tàu",
+    "type": "EVENT",
+    "description": "Đến sau khi cửa soát vé đóng thì không được lên tàu và vé không được trả lại."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Dịp Tết",
+    "type": "EXTENDS",
+    "target": "Giờ có mặt tại ga",
+    "description": "Dịp Tết nên có mặt trước giờ chạy 60 phút."
+   },
+   {
+    "source": "Cửa soát vé",
+    "type": "CLOSES_INTO",
+    "target": "Lỡ tàu",
+    "description": "Đến sau khi cửa soát vé đóng (5 phút trước giờ chạy) thì lỡ tàu, vé không được trả."
+   }
+  ]
+ },
+ "policy:nhan-ve#hinh-thuc-nhan-ve": {
+  "hash": "6f541364ede3fd3c43ec56a2fadbe2390d73e78a9266bfdc196e2f4a10cfd095",
+  "entities": [
+   {
+    "name": "Vé điện tử",
+    "type": "DELIVERY_METHOD",
+    "description": "Vé điện tử (E-Ticket) phát hành ngay khi đơn hoàn tất; mã QR hiện trong Đơn hàng của tôi và gửi qua email."
+   },
+   {
+    "name": "Chuyển phát vé giấy",
+    "type": "DELIVERY_METHOD",
+    "description": "Giao vé giấy tận nơi, phí 30.000 đồng mỗi đơn, 2 đến 4 ngày làm việc, nên chọn khi ngày đi còn ít nhất 5 ngày."
+   },
+   {
+    "name": "Mã QR",
+    "type": "DOCUMENT",
+    "description": "Mã QR của từng vé điện tử dùng để lên tàu."
+   },
+   {
+    "name": "Đơn hoàn tất (COMPLETED)",
+    "type": "ORDER_STATUS",
+    "description": "Vé điện tử phát hành khi đơn ở trạng thái COMPLETED."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Vé điện tử",
+    "type": "ISSUED_AT",
+    "target": "Đơn hoàn tất (COMPLETED)",
+    "description": "Vé điện tử phát hành ngay khi đơn hoàn tất."
+   },
+   {
+    "source": "Vé điện tử",
+    "type": "PROVIDES",
+    "target": "Mã QR",
+    "description": "Mỗi vé điện tử có mã QR trong Đơn hàng của tôi và email."
+   }
+  ]
+ },
+ "policy:nhan-ve#len-tau-bang-ve-dien-tu": {
+  "hash": "3e496238bc24e0cfed47325f3bf6c3f8684ff5c2aca1d69cc0231bd9ebd14450",
+  "entities": [
+   {
+    "name": "Vé điện tử",
+    "type": "DELIVERY_METHOD",
+    "description": "Lên tàu bằng mã QR trên điện thoại hoặc bản in, không cần đổi sang vé giấy."
+   },
+   {
+    "name": "Mã QR",
+    "type": "DOCUMENT",
+    "description": "Mỗi mã QR dùng cho một hành khách, đúng chuyến, toa và chỗ ghi trên vé."
+   },
+   {
+    "name": "Cửa soát vé",
+    "type": "SERVICE",
+    "description": "Hành khách xuất trình mã QR và giấy tờ tùy thân bản gốc tại cửa soát vé."
+   },
+   {
+    "name": "Giấy tờ tùy thân",
+    "type": "DOCUMENT",
+    "description": "Phải xuất trình giấy tờ tùy thân bản gốc khi lên tàu."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Cửa soát vé",
+    "type": "CHECKS",
+    "target": "Mã QR",
+    "description": "Xuất trình mã QR của vé tại cửa soát vé."
+   },
+   {
+    "source": "Cửa soát vé",
+    "type": "CHECKS",
+    "target": "Giấy tờ tùy thân",
+    "description": "Xuất trình giấy tờ tùy thân bản gốc tại cửa soát vé."
+   }
+  ]
+ },
+ "policy:tai-khoan-ho-tro#bao-mat-thong-tin": {
+  "hash": "8b91953e7f95a5b911cafc0181931139e3a20d655d69c8872a881e29c05adefd",
+  "entities": [
+   {
+    "name": "Bảo mật thông tin",
+    "type": "POLICY",
+    "description": "Thông tin hành khách và thanh toán chỉ dùng để phát hành vé và hỗ trợ; không lưu số thẻ."
+   },
+   {
+    "name": "Mật khẩu và OTP",
+    "type": "DOCUMENT",
+    "description": "Nhân viên hỗ trợ không bao giờ hỏi mật khẩu tài khoản hay mã OTP."
+   },
+   {
+    "name": "Thẻ tín dụng",
+    "type": "PAYMENT_METHOD",
+    "description": "Thanh toán thẻ xử lý qua cổng thanh toán, hệ thống không lưu số thẻ."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Bảo mật thông tin",
+    "type": "PROTECTS",
+    "target": "Mật khẩu và OTP",
+    "description": "Không ai từ hệ thống hỏi mật khẩu hay OTP của khách."
+   },
+   {
+    "source": "Bảo mật thông tin",
+    "type": "COVERS",
+    "target": "Thẻ tín dụng",
+    "description": "Hệ thống không lưu số thẻ, thanh toán thẻ qua cổng thanh toán."
+   }
+  ]
+ },
+ "policy:tai-khoan-ho-tro#tai-khoan": {
+  "hash": "0ffc14391eeeff3b61c58db870a3d01f47358979d7b7984a33e5a02fefa6d59a",
+  "entities": [
+   {
+    "name": "Tài khoản",
+    "type": "SERVICE",
+    "description": "Cần tài khoản để đặt vé và xem đơn; phiên tự gia hạn, bị đăng xuất thì đăng nhập lại, đơn vẫn giữ nguyên."
+   },
+   {
+    "name": "Đơn hàng của tôi",
+    "type": "SERVICE",
+    "description": "Mỗi tài khoản chỉ xem được đơn hàng của chính mình."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Tài khoản",
+    "type": "OWNS",
+    "target": "Đơn hàng của tôi",
+    "description": "Mỗi tài khoản chỉ xem được đơn hàng của chính mình."
+   }
+  ]
+ },
+ "policy:tai-khoan-ho-tro#tong-dai-va-kenh-ho-tro": {
+  "hash": "629f69815d750cd3586e9aba2f25053ea544e0f27b40175dab9b6cad40382e4f",
+  "entities": [
+   {
+    "name": "Tổng đài hỗ trợ",
+    "type": "CHANNEL",
+    "description": "Tổng đài 1900 0109, hoạt động 6 giờ đến 22 giờ hằng ngày kể cả lễ Tết."
+   },
+   {
+    "name": "Email hỗ trợ",
+    "type": "CHANNEL",
+    "description": "Email hotro@vetautet.vn, phản hồi trong 24 giờ."
+   },
+   {
+    "name": "Mã đơn hàng",
+    "type": "DOCUMENT",
+    "description": "Mã đơn hàng bắt đầu bằng ORD, cung cấp khi liên hệ để được xử lý nhanh."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Tổng đài hỗ trợ",
+    "type": "REQUIRES",
+    "target": "Mã đơn hàng",
+    "description": "Cung cấp mã đơn hàng khi gọi tổng đài."
+   },
+   {
+    "source": "Email hỗ trợ",
+    "type": "REQUIRES",
+    "target": "Mã đơn hàng",
+    "description": "Cung cấp mã đơn hàng khi gửi email hỗ trợ."
+   }
+  ]
+ },
+ "policy:tau-va-hang-ghe#cac-ga-ho-tro-dat-ve-truc-tuyen": {
+  "hash": "332526edd96f265f3913bb63d180f0d221e113b2f1aee73a2a0e293543248a5a",
+  "entities": [
+   {
+    "name": "Ga Sài Gòn",
+    "type": "STATION",
+    "description": "Ga Sài Gòn, mã SGN."
+   },
+   {
+    "name": "Ga Hà Nội",
+    "type": "STATION",
+    "description": "Ga Hà Nội, mã HAN."
+   },
+   {
+    "name": "Ga Đà Nẵng",
+    "type": "STATION",
+    "description": "Ga Đà Nẵng, mã DAD."
+   },
+   {
+    "name": "Ga Huế",
+    "type": "STATION",
+    "description": "Ga Huế, mã HUE."
+   },
+   {
+    "name": "Ga Nha Trang",
+    "type": "STATION",
+    "description": "Ga Nha Trang, mã NTR."
+   },
+   {
+    "name": "Đặt vé trực tuyến",
+    "type": "SERVICE",
+    "description": "Website và ứng dụng bán vé giữa Sài Gòn, Hà Nội, Đà Nẵng, Huế và Nha Trang; ga khác mua tại quầy."
+   },
+   {
+    "name": "Quầy bán vé",
+    "type": "CHANNEL",
+    "description": "Đi ga khác ngoài 5 ga trực tuyến thì mua tại quầy nhà ga."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Đặt vé trực tuyến",
+    "type": "SERVES",
+    "target": "Ga Sài Gòn",
+    "description": "Bán vé trực tuyến cho ga Sài Gòn (SGN)."
+   },
+   {
+    "source": "Đặt vé trực tuyến",
+    "type": "SERVES",
+    "target": "Ga Hà Nội",
+    "description": "Bán vé trực tuyến cho ga Hà Nội (HAN)."
+   },
+   {
+    "source": "Đặt vé trực tuyến",
+    "type": "SERVES",
+    "target": "Ga Đà Nẵng",
+    "description": "Bán vé trực tuyến cho ga Đà Nẵng (DAD)."
+   },
+   {
+    "source": "Đặt vé trực tuyến",
+    "type": "SERVES",
+    "target": "Ga Huế",
+    "description": "Bán vé trực tuyến cho ga Huế (HUE)."
+   },
+   {
+    "source": "Đặt vé trực tuyến",
+    "type": "SERVES",
+    "target": "Ga Nha Trang",
+    "description": "Bán vé trực tuyến cho ga Nha Trang (NTR)."
+   }
+  ]
+ },
+ "policy:tau-va-hang-ghe#hang-ghe": {
+  "hash": "978673b8d4960964b9d8715d010c26c2fb665cea9ca5a68be9a3d70f56999962",
+  "entities": [
+   {
+    "name": "Ngồi mềm điều hoà",
+    "type": "SEAT_CLASS",
+    "description": "Ghế ngả, phù hợp chặng ngắn và đi ban ngày, giá thấp hơn."
+   },
+   {
+    "name": "Giường nằm khoang 4 điều hoà",
+    "type": "SEAT_CLASS",
+    "description": "Khoang 4 giường 2 tầng có cửa riêng, phù hợp đi đêm và chặng dài; tầng 1 giá cao hơn tầng 2."
+   },
+   {
+    "name": "Sơ đồ toa",
+    "type": "SERVICE",
+    "description": "Chọn chỗ cụ thể trên sơ đồ toa khi đặt vé."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Ngồi mềm điều hoà",
+    "type": "CHEAPER_THAN",
+    "target": "Giường nằm khoang 4 điều hoà",
+    "description": "Ngồi mềm giá thấp hơn, giường nằm phù hợp đi đêm, chặng dài."
+   },
+   {
+    "source": "Giường nằm khoang 4 điều hoà",
+    "type": "CHOSEN_ON",
+    "target": "Sơ đồ toa",
+    "description": "Chọn giường cụ thể trên sơ đồ toa."
+   }
+  ]
+ },
+ "policy:tau-va-hang-ghe#mac-tau-se-va-snt": {
+  "hash": "7d33c657abc2f70b2e947423c6c869b828477967958b0a6b1b4ac3078e43489d",
+  "entities": [
+   {
+    "name": "Tàu SE",
+    "type": "TRAIN",
+    "description": "Tàu Thống Nhất SE1 đến SE8 chạy Hà Nội - Sài Gòn, dừng Huế, Đà Nẵng, Nha Trang; số lẻ đi Nam, số chẵn đi Bắc."
+   },
+   {
+    "name": "Tàu SNT",
+    "type": "TRAIN",
+    "description": "Tàu SNT chạy Sài Gòn - Nha Trang, chủ yếu chạy đêm."
+   },
+   {
+    "name": "Tuyến Bắc Nam",
+    "type": "ROUTE",
+    "description": "Tuyến Hà Nội - Sài Gòn do tàu SE chạy suốt."
+   },
+   {
+    "name": "Tuyến Sài Gòn - Nha Trang",
+    "type": "ROUTE",
+    "description": "Tuyến do tàu SNT chạy, chủ yếu đi đêm."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Tàu SE",
+    "type": "RUNS_ON",
+    "target": "Tuyến Bắc Nam",
+    "description": "Tàu SE chạy suốt Hà Nội - Sài Gòn; số lẻ đi Nam, số chẵn đi Bắc."
+   },
+   {
+    "source": "Tàu SNT",
+    "type": "RUNS_ON",
+    "target": "Tuyến Sài Gòn - Nha Trang",
+    "description": "Tàu SNT chạy Sài Gòn - Nha Trang, chủ yếu ban đêm."
+   }
+  ]
+ },
+ "policy:tau-va-hang-ghe#tien-ich-tren-tau": {
+  "hash": "ef050405650e94c7d911d81af62c4dfda7f89b5a8d438aba9eae84ffb318ba6f",
+  "entities": [
+   {
+    "name": "Tiện ích trên tàu",
+    "type": "SERVICE",
+    "description": "Toa có điều hoà, nhà vệ sinh, nước uống miễn phí; ổ cắm điện ở toa giường nằm; cấm hút thuốc toàn tàu."
+   },
+   {
+    "name": "Toa ăn uống",
+    "type": "SERVICE",
+    "description": "Tàu SE có toa ăn uống phục vụ suất ăn và đồ uống trả tiền; được mang đồ ăn riêng, không mang đồ uống có cồn."
+   },
+   {
+    "name": "Tàu SE",
+    "type": "TRAIN",
+    "description": "Tàu SE có toa ăn uống."
+   },
+   {
+    "name": "Giường nằm khoang 4 điều hoà",
+    "type": "SEAT_CLASS",
+    "description": "Toa giường nằm có ổ cắm điện."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Tàu SE",
+    "type": "HAS",
+    "target": "Toa ăn uống",
+    "description": "Tàu SE có toa ăn uống phục vụ suất ăn trả tiền."
+   },
+   {
+    "source": "Giường nằm khoang 4 điều hoà",
+    "type": "HAS",
+    "target": "Tiện ích trên tàu",
+    "description": "Toa giường nằm có ổ cắm điện."
+   }
+  ]
+ },
+ "policy:thanh-toan#hoa-don-dien-tu": {
+  "hash": "1cfbbb37d0acf831709f7604e4a22b582805bca8c9f90b870d01421110d0e46b",
+  "entities": [
+   {
+    "name": "Hoá đơn điện tử",
+    "type": "DOCUMENT",
+    "description": "Yêu cầu hoá đơn VAT kèm mã đơn, tên công ty, mã số thuế, địa chỉ qua tổng đài trong 24 giờ sau thanh toán; gửi email trong 3 ngày làm việc."
+   },
+   {
+    "name": "Tổng đài hỗ trợ",
+    "type": "CHANNEL",
+    "description": "Nhận yêu cầu xuất hoá đơn điện tử."
+   },
+   {
+    "name": "Mã đơn hàng",
+    "type": "DOCUMENT",
+    "description": "Cần mã đơn hàng khi yêu cầu hoá đơn."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Hoá đơn điện tử",
+    "type": "REQUESTED_VIA",
+    "target": "Tổng đài hỗ trợ",
+    "description": "Gửi yêu cầu hoá đơn qua tổng đài trong 24 giờ kể từ khi thanh toán."
+   },
+   {
+    "source": "Hoá đơn điện tử",
+    "type": "REQUIRES",
+    "target": "Mã đơn hàng",
+    "description": "Yêu cầu hoá đơn cần mã đơn hàng, tên công ty, mã số thuế, địa chỉ."
+   }
+  ]
+ },
+ "policy:thanh-toan#phuong-thuc-thanh-toan-duoc-chap-nhan": {
+  "hash": "e70f6a916e125d3d52a03d2cd1b76c8572294505d5b327456d0c2622e93f18fc",
+  "entities": [
+   {
+    "name": "VNPay",
+    "type": "PAYMENT_METHOD",
+    "description": "Thanh toán qua quét mã QR hoặc thẻ ATM nội địa."
+   },
+   {
+    "name": "Ví MoMo",
+    "type": "PAYMENT_METHOD",
+    "description": "Thanh toán qua ví điện tử MoMo."
+   },
+   {
+    "name": "Thẻ tín dụng",
+    "type": "PAYMENT_METHOD",
+    "description": "Thẻ tín dụng hoặc ghi nợ quốc tế Visa, Mastercard, JCB."
+   },
+   {
+    "name": "Tiền mặt",
+    "type": "PAYMENT_METHOD",
+    "description": "Thanh toán bằng tiền mặt."
+   },
+   {
+    "name": "Giá vé",
+    "type": "FEE",
+    "description": "Giá vé đã gồm VAT và bảo hiểm hành khách; không thu phí giao dịch khi thanh toán trực tuyến."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Giá vé",
+    "type": "PAYABLE_BY",
+    "target": "VNPay",
+    "description": "Thanh toán vé qua VNPay không mất phí giao dịch."
+   },
+   {
+    "source": "Giá vé",
+    "type": "PAYABLE_BY",
+    "target": "Ví MoMo",
+    "description": "Thanh toán vé qua MoMo không mất phí giao dịch."
+   },
+   {
+    "source": "Giá vé",
+    "type": "PAYABLE_BY",
+    "target": "Thẻ tín dụng",
+    "description": "Thanh toán bằng thẻ Visa, Mastercard, JCB."
+   },
+   {
+    "source": "Giá vé",
+    "type": "PAYABLE_BY",
+    "target": "Tiền mặt",
+    "description": "Có thể trả bằng tiền mặt."
+   }
+  ]
+ },
+ "policy:thanh-toan#thanh-toan-bang-tien-mat": {
+  "hash": "1f9d09c4cdd30d3709028b40b6c6558f32aeb70a2bd7e96c5e2eb20c1aede6fc",
+  "entities": [
+   {
+    "name": "Tiền mặt",
+    "type": "PAYMENT_METHOD",
+    "description": "Trả tại quầy bán vé hoặc cho nhân viên giao vé khi chọn chuyển phát; vẫn phải xác nhận trong 15 phút."
+   },
+   {
+    "name": "Quầy bán vé",
+    "type": "CHANNEL",
+    "description": "Nơi trả tiền mặt cho vé."
+   },
+   {
+    "name": "Chuyển phát vé giấy",
+    "type": "DELIVERY_METHOD",
+    "description": "Trả tiền mặt cho nhân viên giao vé khi chọn chuyển phát vé giấy."
+   },
+   {
+    "name": "Thời hạn thanh toán 15 phút",
+    "type": "TIME_LIMIT",
+    "description": "Đơn chọn tiền mặt cũng phải được xác nhận thanh toán trong 15 phút, nếu không sẽ hết hạn."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Tiền mặt",
+    "type": "PAID_AT",
+    "target": "Quầy bán vé",
+    "description": "Trả tiền mặt tại quầy bán vé của nhà ga."
+   },
+   {
+    "source": "Tiền mặt",
+    "type": "PAID_VIA",
+    "target": "Chuyển phát vé giấy",
+    "description": "Trả tiền mặt cho nhân viên giao vé giấy."
+   },
+   {
+    "source": "Tiền mặt",
+    "type": "HAS_LIMIT",
+    "target": "Thời hạn thanh toán 15 phút",
+    "description": "Đơn tiền mặt vẫn phải được xác nhận thanh toán trong 15 phút."
+   }
+  ]
+ },
+ "policy:thanh-toan#thanh-toan-that-bai-hoac-bi-tu-choi": {
+  "hash": "85056c29eefb59d1bcbb185a39a5341f35b75021e3c0172534529acc046f6d3b",
+  "entities": [
+   {
+    "name": "Thanh toán bị từ chối",
+    "type": "EVENT",
+    "description": "Ngân hàng hoặc ví từ chối giao dịch thì đơn bị huỷ, chỗ được trả lại, khách không bị trừ tiền."
+   },
+   {
+    "name": "Đơn bị huỷ (CANCELLED)",
+    "type": "ORDER_STATUS",
+    "description": "Đơn bị huỷ khi thanh toán bị từ chối."
+   },
+   {
+    "name": "Hoàn tiền",
+    "type": "POLICY",
+    "description": "Đã bị trừ tiền mà đơn báo huỷ thì hoàn tự động về nguồn thanh toán trong 3 đến 7 ngày làm việc."
+   },
+   {
+    "name": "Một lần thanh toán",
+    "type": "POLICY",
+    "description": "Mỗi đơn chỉ thanh toán một lần, không trừ tiền hai lần."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Thanh toán bị từ chối",
+    "type": "LEADS_TO",
+    "target": "Đơn bị huỷ (CANCELLED)",
+    "description": "Giao dịch bị từ chối thì đơn bị huỷ, chỗ trả lại."
+   },
+   {
+    "source": "Đơn bị huỷ (CANCELLED)",
+    "type": "TRIGGERS",
+    "target": "Hoàn tiền",
+    "description": "Nếu đã bị trừ tiền mà đơn huỷ, tiền hoàn tự động trong 3 đến 7 ngày làm việc."
+   }
+  ]
+ },
+ "policy:uu-dai#gia-thuong-va-gia-khuyen-mai": {
+  "hash": "3000d8d0ebf4e824e0d18f3e3d8d142ffca7326c135ee4dbd2e6cb956665d6c5",
+  "entities": [
+   {
+    "name": "Giá vé",
+    "type": "FEE",
+    "description": "Giá phụ thuộc tuyến, chuyến, hạng ghế và ngày đi; xem trên lịch giá theo ngày."
+   },
+   {
+    "name": "Giá khuyến mãi",
+    "type": "FEE",
+    "description": "Giá flash sale trong khung giờ mở bán đặc biệt, tự áp lúc giữ chỗ, không cần mã."
+   },
+   {
+    "name": "Lịch giá",
+    "type": "SERVICE",
+    "description": "Lịch giá theo ngày trên trang tìm chuyến cho biết giá từng ngày."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Giá vé",
+    "type": "MAY_HAVE",
+    "target": "Giá khuyến mãi",
+    "description": "Mỗi loại vé có giá thường và có thể có giá khuyến mãi, tự áp khi giữ chỗ."
+   },
+   {
+    "source": "Lịch giá",
+    "type": "SHOWS",
+    "target": "Giá vé",
+    "description": "Xem giá theo ngày trên lịch giá của trang tìm chuyến."
+   }
+  ]
+ },
+ "policy:uu-dai#nguoi-cao-tuoi-sinh-vien-va-nguoi-khuyet-tat": {
+  "hash": "d3a093c27f6828a512f591a4d2241cda9457150f8e0c6734a9b117a8cdfa1e6d",
+  "entities": [
+   {
+    "name": "Người cao tuổi",
+    "type": "PASSENGER_GROUP",
+    "description": "Từ 60 tuổi trở lên được giảm 15% giá vé."
+   },
+   {
+    "name": "Sinh viên",
+    "type": "PASSENGER_GROUP",
+    "description": "Có thẻ sinh viên còn hạn được giảm 10%."
+   },
+   {
+    "name": "Người khuyết tật",
+    "type": "PASSENGER_GROUP",
+    "description": "Người khuyết tật nặng được giảm 30%."
+   },
+   {
+    "name": "Giảm giá đối tượng",
+    "type": "POLICY",
+    "description": "Mỗi vé hưởng một mức giảm cao nhất, không cộng dồn, không áp dụng cho vé giá khuyến mãi; mang giấy tờ chứng minh khi lên tàu."
+   },
+   {
+    "name": "Giá khuyến mãi",
+    "type": "FEE",
+    "description": "Giảm giá đối tượng không áp dụng trên vé giá khuyến mãi."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Người cao tuổi",
+    "type": "GETS",
+    "target": "Giảm giá đối tượng",
+    "description": "Người từ 60 tuổi giảm 15%."
+   },
+   {
+    "source": "Sinh viên",
+    "type": "GETS",
+    "target": "Giảm giá đối tượng",
+    "description": "Sinh viên có thẻ còn hạn giảm 10%."
+   },
+   {
+    "source": "Người khuyết tật",
+    "type": "GETS",
+    "target": "Giảm giá đối tượng",
+    "description": "Người khuyết tật nặng giảm 30%."
+   },
+   {
+    "source": "Giảm giá đối tượng",
+    "type": "EXCLUDES",
+    "target": "Giá khuyến mãi",
+    "description": "Không áp dụng giảm giá đối tượng trên vé giá khuyến mãi, không cộng dồn."
+   }
+  ]
+ },
+ "policy:uu-dai#ve-tre-em": {
+  "hash": "1d99adafa1b94d56bb20fd1b446edfc0155b140f58c9e6f2e05e68e03b617710",
+  "entities": [
+   {
+    "name": "Trẻ em dưới 6 tuổi",
+    "type": "PASSENGER_GROUP",
+    "description": "Miễn vé nếu ngồi chung với người lớn, mỗi người lớn kèm tối đa một trẻ; muốn chỗ riêng thì mua vé trẻ em giảm 25%."
+   },
+   {
+    "name": "Vé trẻ em",
+    "type": "PASSENGER_GROUP",
+    "description": "Trẻ từ 6 đến dưới 10 tuổi giảm 25% giá vé; từ 10 tuổi mua vé người lớn."
+   },
+   {
+    "name": "Giảm 25%",
+    "type": "FEE",
+    "description": "Mức giảm 25% giá vé cho vé trẻ em."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Vé trẻ em",
+    "type": "GETS",
+    "target": "Giảm 25%",
+    "description": "Trẻ từ 6 đến dưới 10 tuổi được giảm 25%."
+   },
+   {
+    "source": "Trẻ em dưới 6 tuổi",
+    "type": "MAY_BUY",
+    "target": "Vé trẻ em",
+    "description": "Trẻ dưới 6 tuổi muốn có chỗ riêng thì mua vé trẻ em giảm 25%."
+   }
+  ]
+ },
+ "policy:ve-tet#lich-mo-ban-ve-tet": {
+  "hash": "3a42afd453d557118cee7ea3eb41b62c61d57e3f5a6c89a587f9012203d87771",
+  "entities": [
+   {
+    "name": "Dịp Tết",
+    "type": "EVENT",
+    "description": "Vé Tết 2027 cho các chuyến từ khoảng 01/02 đến 16/02/2027 (25 tháng Chạp đến mùng 10 tháng Giêng)."
+   },
+   {
+    "name": "Mở bán vé Tết",
+    "type": "EVENT",
+    "description": "Mở bán trực tuyến từ 0 giờ ngày 01/12/2026; ai thanh toán trước giữ được chỗ trước, không đặt trước hay xếp hàng chờ."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Mở bán vé Tết",
+    "type": "FOR",
+    "target": "Dịp Tết",
+    "description": "Vé tàu Tết 2027 mở bán từ 0 giờ ngày 01/12/2026."
+   }
+  ]
+ },
+ "policy:ve-tet#meo-san-ve-tet": {
+  "hash": "8839cae38d11614950b875bd4d99e21eb51e3bf7d56a39148560daef3be781a7",
+  "entities": [
+   {
+    "name": "Mẹo săn vé Tết",
+    "type": "POLICY",
+    "description": "Đăng nhập và kiểm tra thông tin trước giờ mở bán, chuẩn bị VNPay hoặc MoMo, xem lại chuyến hết vé sau ít phút, xem lịch giá."
+   },
+   {
+    "name": "Dịp Tết",
+    "type": "EVENT",
+    "description": "Săn vé Tết cần chuẩn bị trước giờ mở bán."
+   },
+   {
+    "name": "VNPay",
+    "type": "PAYMENT_METHOD",
+    "description": "Phương thức thanh toán nhanh nên chuẩn bị khi săn vé Tết."
+   },
+   {
+    "name": "Ví MoMo",
+    "type": "PAYMENT_METHOD",
+    "description": "Phương thức thanh toán nhanh nên chuẩn bị khi săn vé Tết."
+   },
+   {
+    "name": "Chỗ trả lại",
+    "type": "POLICY",
+    "description": "Chỗ của đơn không thanh toán được trả lại sau 15 phút."
+   },
+   {
+    "name": "Lịch giá",
+    "type": "SERVICE",
+    "description": "Xem lịch giá để chọn ngày giá tốt, còn nhiều chỗ."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Mẹo săn vé Tết",
+    "type": "FOR",
+    "target": "Dịp Tết",
+    "description": "Mẹo để mua được vé Tết."
+   },
+   {
+    "source": "Mẹo săn vé Tết",
+    "type": "SUGGESTS",
+    "target": "VNPay",
+    "description": "Chuẩn bị sẵn VNPay để thanh toán nhanh."
+   },
+   {
+    "source": "Mẹo săn vé Tết",
+    "type": "SUGGESTS",
+    "target": "Ví MoMo",
+    "description": "Chuẩn bị sẵn MoMo để thanh toán nhanh."
+   },
+   {
+    "source": "Mẹo săn vé Tết",
+    "type": "RELIES_ON",
+    "target": "Chỗ trả lại",
+    "description": "Chuyến hết vé có thể có lại chỗ sau 15 phút."
+   },
+   {
+    "source": "Mẹo săn vé Tết",
+    "type": "SUGGESTS",
+    "target": "Lịch giá",
+    "description": "Xem lịch giá để chọn ngày tốt."
+   }
+  ]
+ },
+ "policy:ve-tet#quy-dinh-rieng-dip-tet": {
+  "hash": "c1c4846bf3eb045a46b65462a67f1eaf35b2ac500d9c77043a9d2b62ea894ac4",
+  "entities": [
+   {
+    "name": "Dịp Tết",
+    "type": "EVENT",
+    "description": "Đợt Tết: tối đa 4 vé mỗi chuyến, thanh toán trong 15 phút, không đổi vé, trả vé phí 30% trước 4 giờ, có mặt ở ga trước 60 phút."
+   },
+   {
+    "name": "Giới hạn 4 vé mỗi chuyến",
+    "type": "POLICY",
+    "description": "Mỗi tài khoản mua tối đa 4 vé cho cùng một chuyến dịp Tết."
+   },
+   {
+    "name": "Thời hạn thanh toán 15 phút",
+    "type": "TIME_LIMIT",
+    "description": "Dịp Tết thời hạn thanh toán sau khi giữ chỗ vẫn là 15 phút."
+   },
+   {
+    "name": "Đổi vé",
+    "type": "POLICY",
+    "description": "Không đổi vé dịp Tết."
+   },
+   {
+    "name": "Phí trả vé",
+    "type": "FEE",
+    "description": "Dịp Tết trả vé chịu phí 30% và phải trước giờ chạy ít nhất 4 giờ."
+   },
+   {
+    "name": "Giờ có mặt tại ga",
+    "type": "TIME_LIMIT",
+    "description": "Dịp Tết nên có mặt ở ga trước giờ chạy ít nhất 60 phút."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Dịp Tết",
+    "type": "APPLIES",
+    "target": "Giới hạn 4 vé mỗi chuyến",
+    "description": "Mỗi tài khoản tối đa 4 vé cho cùng một chuyến."
+   },
+   {
+    "source": "Dịp Tết",
+    "type": "KEEPS",
+    "target": "Thời hạn thanh toán 15 phút",
+    "description": "Thời hạn thanh toán vẫn là 15 phút."
+   },
+   {
+    "source": "Dịp Tết",
+    "type": "FORBIDS",
+    "target": "Đổi vé",
+    "description": "Không đổi vé dịp Tết."
+   },
+   {
+    "source": "Dịp Tết",
+    "type": "SETS",
+    "target": "Phí trả vé",
+    "description": "Trả vé dịp Tết phí 30% giá vé, trước giờ chạy ít nhất 4 giờ."
+   },
+   {
+    "source": "Dịp Tết",
+    "type": "EXTENDS",
+    "target": "Giờ có mặt tại ga",
+    "description": "Nên có mặt ở ga trước giờ chạy ít nhất 60 phút."
+   }
+  ]
+ }
+}

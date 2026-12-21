@@ -6,6 +6,7 @@ import { AuthProvider } from "@/context/auth-context";
 import { NavBar } from "@/components/NavBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { RoleGate } from "@/components/RoleGate";
+import { ChatWidget } from "@/components/chat/ChatWidget";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import { I18nProvider } from "@/i18n/i18n-provider";
 import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale, type Locale } from "@/i18n/config";
@@ -63,6 +64,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
             <NavBar />
             <main className="flex-1">{children}</main>
             <SiteFooter />
+            <ChatWidget />
           </RoleGate>
         </AuthProvider>
         </I18nProvider>

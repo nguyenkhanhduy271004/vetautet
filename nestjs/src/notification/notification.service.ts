@@ -2,18 +2,22 @@ import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@ne
 import { NotificationListenerService } from './notification-listener.service.js';
 import { NotificationQueueService } from './notification-queue.service.js';
 import { NotificationRepository } from './notification.repository.js';
-import type { OrderEventJob } from './notification.types.js';
 import { OrderEventWorker } from './order-event.worker.js';
+import { OrderEventsConsumer } from './order-events.consumer.js';
 
 /**
- * Entry point for the rest of the app. Starts the pipeline in the background so a Postgres outage
- * never blocks the gateway from booting (auth + ordering keep working; only admin notifications
- * pause), and retries until Postgres is reachable.
+ * Starts the admin notification pipeline in the background so a Postgres or Kafka outage never
+ * blocks the gateway from booting (auth + ordering keep working; only admin notifications pause):
+ *
+ *   Kafka vetautet.order.events -> pg-boss job -> admin_notification row -> pg_notify -> SSE
+ *
+ * Each stage retries on its own until its dependency is reachable.
  */
 @Injectable()
 export class NotificationService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(NotificationService.name);
   private retryTimer: NodeJS.Timeout | null = null;
+  private consumerRetryTimer: NodeJS.Timeout | null = null;
   private destroyed = false;
 
   constructor(
@@ -21,6 +25,7 @@ export class NotificationService implements OnApplicationBootstrap, OnModuleDest
     private readonly queue: NotificationQueueService,
     private readonly listener: NotificationListenerService,
     private readonly worker: OrderEventWorker,
+    private readonly consumer: OrderEventsConsumer,
   ) {}
 
   onApplicationBootstrap() {
@@ -30,6 +35,7 @@ export class NotificationService implements OnApplicationBootstrap, OnModuleDest
   onModuleDestroy() {
     this.destroyed = true;
     if (this.retryTimer) clearTimeout(this.retryTimer);
+    if (this.consumerRetryTimer) clearTimeout(this.consumerRetryTimer);
   }
 
   private async boot(attempt = 0): Promise<void> {
@@ -41,6 +47,7 @@ export class NotificationService implements OnApplicationBootstrap, OnModuleDest
       }
       await this.listener.start();
       this.logger.log('Admin notification pipeline is up');
+      void this.startConsumer();
     } catch (err) {
       if (this.destroyed) return;
       const delay = Math.min(30_000, 2_000 * 2 ** attempt);
@@ -49,13 +56,15 @@ export class NotificationService implements OnApplicationBootstrap, OnModuleDest
     }
   }
 
-  /**
-   * Fire-and-forget from request handlers: the order already succeeded, so a queue hiccup must
-   * not turn into an HTTP error for the customer.
-   */
-  publishOrderEvent(event: Omit<OrderEventJob, 'occurredAt'>): void {
-    this.queue
-      .enqueueOrderEvent({ ...event, occurredAt: new Date().toISOString() })
-      .catch((err: Error) => this.logger.error(`Enqueue ${event.type} ${event.orderNumber} failed: ${err.message}`));
+  /** Separate from boot(): re-running boot would open a second LISTEN connection. */
+  private async startConsumer(attempt = 0): Promise<void> {
+    try {
+      await this.consumer.start();
+    } catch (err) {
+      if (this.destroyed) return;
+      const delay = Math.min(30_000, 2_000 * 2 ** attempt);
+      this.logger.error(`Kafka order-events consumer failed to start (${(err as Error).message}); retry in ${delay}ms`);
+      this.consumerRetryTimer = setTimeout(() => void this.startConsumer(attempt + 1), delay);
+    }
   }
 }

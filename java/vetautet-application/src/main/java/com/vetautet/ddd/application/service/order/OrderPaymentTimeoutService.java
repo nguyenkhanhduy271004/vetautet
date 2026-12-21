@@ -19,15 +19,18 @@ public class OrderPaymentTimeoutService {
     private final OrderDomainService orderDomainService;
     private final StockReleaseCoordinator stockReleaseCoordinator;
     private final PendingPaymentPort pendingPayments;
+    private final OrderTransactionalWriter orderTransactionalWriter;
     private final Duration paymentTimeout;
 
     public OrderPaymentTimeoutService(OrderDomainService orderDomainService,
                                       StockReleaseCoordinator stockReleaseCoordinator,
                                       PendingPaymentPort pendingPayments,
+                                      OrderTransactionalWriter orderTransactionalWriter,
                                       @Value("${vetautet.order.payment-timeout-minutes:15}") long paymentTimeoutMinutes) {
         this.orderDomainService = orderDomainService;
         this.stockReleaseCoordinator = stockReleaseCoordinator;
         this.pendingPayments = pendingPayments;
+        this.orderTransactionalWriter = orderTransactionalWriter;
         this.paymentTimeout = Duration.ofMinutes(paymentTimeoutMinutes);
     }
 
@@ -63,7 +66,7 @@ public class OrderPaymentTimeoutService {
                 schedule(order);
                 return;
             }
-            if (orderDomainService.advanceStatus(orderNumber, OrderStatus.CREATED, OrderStatus.EXPIRED)) {
+            if (orderTransactionalWriter.expireUnpaid(order)) {
                 status = OrderStatus.EXPIRED;
             } else {
                 status = orderDomainService.findByOrderNumber(orderNumber).statusEnum();

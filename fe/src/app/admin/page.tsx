@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Bell, GitBranch, Languages, LayoutDashboard, Users } from "lucide-react";
+import { ArrowRight, Bell, BookOpenText, GitBranch, Languages, LayoutDashboard, Users } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { Spinner } from "@/components/Spinner";
 import { ErrorBanner } from "@/components/ErrorBanner";
@@ -33,6 +33,12 @@ const sections: { href: string; title: MessageKey; description: MessageKey; icon
     title: "admin.home.sections.i18n.title",
     description: "admin.home.sections.i18n.description",
     icon: Languages,
+  },
+  {
+    href: "/admin/knowledge",
+    title: "admin.home.sections.knowledge.title",
+    description: "admin.home.sections.knowledge.description",
+    icon: BookOpenText,
   },
 ];
 

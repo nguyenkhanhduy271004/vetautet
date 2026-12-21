@@ -50,7 +50,7 @@ export class NotificationQueueService implements OnModuleDestroy {
 
   async enqueueOrderEvent(event: OrderEventJob): Promise<string | null> {
     if (!this.boss) throw new Error('pg-boss is not started');
-    // singletonKey: a double-click/retried HTTP call doesn't queue the same event twice.
+    // singletonKey: a Kafka re-delivery (outbox or consumer at-least-once) doesn't queue it twice.
     return this.boss.send(ORDER_EVENT_QUEUE, event, {
       singletonKey: `${event.type}:${event.orderNumber}`,
     });

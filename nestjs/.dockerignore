@@ -6,3 +6,8 @@ node_modules
 .gitignore
 dist
 *.tsbuildinfo
+
+# knowledge base documents are data, not docs
+!knowledge/**/*.md
+# downloaded embedding models
+.cache

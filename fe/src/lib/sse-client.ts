@@ -1,13 +1,10 @@
 import { API_BASE_URL, getAccessToken, refreshAccessToken } from "@/lib/api-client";
 import { getActiveLocale } from "@/i18n/active-locale";
+import { createSseParser, type SseMessage } from "@/lib/sse-parser";
 
 export type SseStatus = "connecting" | "open" | "reconnecting" | "closed";
 
-export interface SseMessage {
-  event: string;
-  data: string;
-  id?: string;
-}
+export type { SseMessage };
 
 export interface AuthedSseOptions {
   onMessage: (message: SseMessage) => void;
@@ -46,10 +43,13 @@ export function connectAuthedSse(path: string, options: AuthedSseOptions): () =>
   const readStream = async (body: ReadableStream<Uint8Array>, abort: AbortController) => {
     const reader = body.getReader();
     const decoder = new TextDecoder();
-    let buffer = "";
-    let event = "message";
-    let data: string[] = [];
-    let id: string | undefined;
+    const feed = createSseParser(
+      (message) => {
+        if (message.id !== undefined) lastEventId = message.id;
+        onMessage(message);
+      },
+      (ms) => (retryMs = ms),
+    );
     let watchdog = setTimeout(() => abort.abort(), idleTimeoutMs);
 
     try {
@@ -58,31 +58,7 @@ export function connectAuthedSse(path: string, options: AuthedSseOptions): () =>
         if (done) return;
         clearTimeout(watchdog);
         watchdog = setTimeout(() => abort.abort(), idleTimeoutMs);
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split(/\r\n|\r|\n/);
-        buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          if (line === "") {
-            if (data.length) {
-              if (id !== undefined) lastEventId = id;
-              onMessage({ event, data: data.join("\n"), id });
-            }
-            event = "message";
-            data = [];
-            id = undefined;
-            continue;
-          }
-          if (line.startsWith(":")) continue; // comment
-          const colon = line.indexOf(":");
-          const field = colon === -1 ? line : line.slice(0, colon);
-          let val = colon === -1 ? "" : line.slice(colon + 1);
-          if (val.startsWith(" ")) val = val.slice(1);
-          if (field === "event") event = val;
-          else if (field === "data") data.push(val);
-          else if (field === "id") id = val;
-          else if (field === "retry" && /^\d+$/.test(val)) retryMs = Number(val);
-        }
+        feed(decoder.decode(value, { stream: true }));
       }
     } finally {
       clearTimeout(watchdog);

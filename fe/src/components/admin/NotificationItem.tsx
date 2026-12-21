@@ -1,15 +1,18 @@
 "use client";
 
-import { CreditCard, ShoppingCart } from "lucide-react";
-import type { AdminNotification } from "@/types/api";
+import { CircleCheck, CircleX, Clock, CreditCard, ShoppingCart, type LucideIcon } from "lucide-react";
+import type { AdminNotification, AdminNotificationType } from "@/types/api";
 import { useFormat } from "@/i18n/use-format";
 import { cn } from "@/components/ui/cn";
 import { useI18n } from "@/i18n/i18n-provider";
 
-const typeIcon = {
-  ORDER_PLACED: ShoppingCart,
-  ORDER_PAYMENT_SUBMITTED: CreditCard,
-} as const;
+const typeStyle: Record<AdminNotificationType, { icon: LucideIcon; tone: string }> = {
+  ORDER_PLACED: { icon: ShoppingCart, tone: "bg-accent-light text-accent-hover" },
+  ORDER_PAYMENT_SUBMITTED: { icon: CreditCard, tone: "bg-accent-light text-accent-hover" },
+  ORDER_PAID: { icon: CircleCheck, tone: "bg-success-light text-success" },
+  ORDER_CANCELLED: { icon: CircleX, tone: "bg-danger-light text-danger" },
+  ORDER_EXPIRED: { icon: Clock, tone: "bg-warning-light text-warning" },
+};
 
 export function NotificationItem({
   notification,
@@ -24,7 +27,7 @@ export function NotificationItem({
 }) {
   const { t, intlLocale } = useI18n();
   const { formatRelativeTime } = useFormat();
-  const Icon = typeIcon[notification.type] ?? ShoppingCart;
+  const { icon: Icon, tone } = typeStyle[notification.type] ?? typeStyle.ORDER_PLACED;
   return (
     <button
       type="button"
@@ -38,7 +41,7 @@ export function NotificationItem({
       <span
         className={cn(
           "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
-          notification.type === "ORDER_PLACED" ? "bg-accent-light text-accent-hover" : "bg-success-light text-success",
+          tone,
         )}
       >
         <Icon className="h-4 w-4" strokeWidth={1.75} />

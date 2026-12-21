@@ -1,6 +1,8 @@
 package com.vetautet.ddd.application.saga;
 
 import com.vetautet.ddd.application.messaging.OrderContext;
+import com.vetautet.ddd.application.messaging.OrderEvent;
+import com.vetautet.ddd.application.messaging.OrderEventPublisher;
 import com.vetautet.ddd.application.service.order.StockReleaseCoordinator;
 import com.vetautet.ddd.domain.messaging.MessageTopics;
 import com.vetautet.ddd.domain.model.entity.SagaInstance;
@@ -36,6 +38,7 @@ class OrderSagaCoordinatorTest {
     @Mock SagaDomainService sagaDomainService;
     @Mock OrderDomainService orderDomainService;
     @Mock StockReleaseCoordinator stockReleaseCoordinator;
+    @Mock OrderEventPublisher orderEvents;
 
     private OrderSagaCoordinator coordinator;
     private final OrderContext context = new OrderContext()
@@ -43,20 +46,35 @@ class OrderSagaCoordinatorTest {
 
     @BeforeEach
     void setUp() {
-        coordinator = new OrderSagaCoordinator(publisher, sagaDomainService, orderDomainService, stockReleaseCoordinator);
+        coordinator = new OrderSagaCoordinator(publisher, sagaDomainService, orderDomainService, stockReleaseCoordinator,
+                orderEvents);
     }
 
     @Test
     void successfulPaymentMovesTheOrderToPaidAndCommandsInventory() {
         SagaInstance saga = saga(SagaStep.PAYMENT, SagaStatus.RUNNING);
         when(sagaDomainService.advance(saga, SagaStep.INVENTORY, SagaStatus.RUNNING, null)).thenReturn(true);
+        when(orderDomainService.advanceStatus(ORDER, OrderStatus.PAYMENT_PROCESSING, OrderStatus.PAID)).thenReturn(true);
 
         receive(saga, reply(SagaStep.PAYMENT, false, true));
 
-        verify(orderDomainService).advanceStatus(ORDER, OrderStatus.PAYMENT_PROCESSING, OrderStatus.PAID);
         SagaEvent command = enqueuedOn(MessageTopics.COMMAND_INVENTORY);
         assertThat(command.getStep()).isEqualTo(SagaStep.INVENTORY);
         assertThat(command.isCompensate()).isFalse();
+        OrderEvent paid = publishedOrderEvent();
+        assertThat(paid.getType()).isEqualTo(OrderEvent.Type.ORDER_PAID);
+        assertThat(paid.getUserId()).isEqualTo(7L);
+        assertThat(paid.getTotalAmount()).isEqualTo("10");
+    }
+
+    @Test
+    void paymentReplyThatFindsTheOrderAlreadyMovedPublishesNoPaidEvent() {
+        SagaInstance saga = saga(SagaStep.PAYMENT, SagaStatus.RUNNING);
+        when(orderDomainService.advanceStatus(ORDER, OrderStatus.PAYMENT_PROCESSING, OrderStatus.PAID)).thenReturn(false);
+
+        receive(saga, reply(SagaStep.PAYMENT, false, true));
+
+        verifyNoInteractions(orderEvents);
     }
 
     @Test
@@ -134,6 +152,9 @@ class OrderSagaCoordinatorTest {
         verify(stockReleaseCoordinator).release(100L, 7L, 2, ORDER);
         verify(orderDomainService).forceStatus(ORDER, OrderStatus.CANCELLED);
         verify(publisher, never()).enqueue(anyString(), any());
+        OrderEvent cancelled = publishedOrderEvent();
+        assertThat(cancelled.getType()).isEqualTo(OrderEvent.Type.ORDER_CANCELLED);
+        assertThat(cancelled.getReason()).isEqualTo("declined");
     }
 
     private SagaInstance saga(SagaStep step, SagaStatus status) {
@@ -149,6 +170,12 @@ class OrderSagaCoordinatorTest {
         when(publisher.decode("payload")).thenReturn(reply);
         when(sagaDomainService.findByOrderNumber(ORDER)).thenReturn(saga);
         coordinator.onReply("payload");
+    }
+
+    private OrderEvent publishedOrderEvent() {
+        ArgumentCaptor<OrderEvent> captor = ArgumentCaptor.forClass(OrderEvent.class);
+        verify(orderEvents).enqueue(captor.capture());
+        return captor.getValue();
     }
 
     private SagaEvent enqueuedOn(String topic) {

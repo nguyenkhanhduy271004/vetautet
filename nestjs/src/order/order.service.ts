@@ -5,36 +5,24 @@ import { JavaOrderClientService } from '../grpc/java-order-client.service.js';
 import type { PlaceOrderRequestWire, PlaceOrderResponseWire } from '../grpc/interfaces/order.interface.js';
 import type { Locale } from '../i18n/i18n.constants.js';
 import { I18nService } from '../i18n/i18n.service.js';
-import { AdminNotificationType } from '../notification/notification.constants.js';
-import { NotificationService } from '../notification/notification.service.js';
 import { PayOrderDto } from './dto/pay-order.dto.js';
 import { PlaceOrderDto } from './dto/place-order.dto.js';
 
 /**
  * Order use cases of the gateway: forwards to the Java order service with the caller's verified
- * identity, tells admins about accepted orders, and localizes Java's business-failure messages.
+ * identity and localizes Java's business-failure messages. Admin notifications are not sent from
+ * here: Java publishes order events itself (outbox -> Kafka), see OrderEventsConsumer.
  * Controllers stay HTTP-only (routing, guards, DTO validation).
  */
 @Injectable()
 export class OrderService {
   constructor(
     private readonly javaOrderClient: JavaOrderClientService,
-    private readonly notifications: NotificationService,
     private readonly i18n: I18nService,
   ) {}
 
   async placeOrder(user: AuthenticatedUser, dto: PlaceOrderDto, locale: Locale): Promise<PlaceOrderResponseWire> {
     const result = await this.javaOrderClient.placeOrder(this.toPlaceOrderRequest(user.sub, dto));
-    if (result.accepted && result.orderNumber) {
-      this.notifications.publishOrderEvent({
-        type: AdminNotificationType.ORDER_PLACED,
-        orderNumber: result.orderNumber,
-        userId: user.sub,
-        username: user.username,
-        quantity: dto.quantity,
-        paymentMethod: dto.paymentMethod,
-      });
-    }
     return this.localizeResult(result, locale);
   }
 
@@ -49,15 +37,6 @@ export class OrderService {
       userId: user.sub,
       paymentMethod: dto.paymentMethod,
     });
-    if (result.accepted) {
-      this.notifications.publishOrderEvent({
-        type: AdminNotificationType.ORDER_PAYMENT_SUBMITTED,
-        orderNumber,
-        userId: user.sub,
-        username: user.username,
-        paymentMethod: dto.paymentMethod,
-      });
-    }
     return this.localizeResult(result, locale);
   }
 

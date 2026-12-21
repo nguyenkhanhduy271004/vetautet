@@ -1,6 +1,8 @@
 package com.vetautet.ddd.application.saga;
 
 import com.vetautet.ddd.application.messaging.OrderContext;
+import com.vetautet.ddd.application.messaging.OrderEvent;
+import com.vetautet.ddd.application.messaging.OrderEventPublisher;
 import com.vetautet.ddd.domain.model.entity.SagaInstance;
 import com.vetautet.ddd.domain.model.enums.OrderStatus;
 import com.vetautet.ddd.domain.model.enums.SagaStatus;
@@ -22,15 +24,18 @@ public class OrderSagaCoordinator {
     private final SagaDomainService sagaDomainService;
     private final OrderDomainService orderDomainService;
     private final StockReleaseCoordinator stockReleaseCoordinator;
+    private final OrderEventPublisher orderEventPublisher;
 
     public OrderSagaCoordinator(SagaEventPublisher sagaEventPublisher,
                                 SagaDomainService sagaDomainService,
                                 OrderDomainService orderDomainService,
-                                StockReleaseCoordinator stockReleaseCoordinator) {
+                                StockReleaseCoordinator stockReleaseCoordinator,
+                                OrderEventPublisher orderEventPublisher) {
         this.sagaEventPublisher = sagaEventPublisher;
         this.sagaDomainService = sagaDomainService;
         this.orderDomainService = orderDomainService;
         this.stockReleaseCoordinator = stockReleaseCoordinator;
+        this.orderEventPublisher = orderEventPublisher;
     }
 
     @KafkaListener(
@@ -71,7 +76,7 @@ public class OrderSagaCoordinator {
     }
 
     private void onStepSucceeded(SagaInstance saga, SagaEvent reply) {
-        applyOrderStatusFor(reply.getStep(), reply.getOrderNumber());
+        applyOrderStatusFor(reply);
 
         SagaStep next = reply.getStep().next();
         if (next == SagaStep.DONE) {
@@ -130,15 +135,22 @@ public class OrderSagaCoordinator {
         orderDomainService.forceStatus(reply.getOrderNumber(), OrderStatus.CANCELLED);
 
         if (sagaDomainService.advance(saga, SagaStep.ORDER, SagaStatus.COMPENSATED, saga.getLastError())) {
+            OrderEvent cancelled = OrderEvent.of(OrderEvent.Type.ORDER_CANCELLED, reply.getOrderNumber(), context);
+            orderEventPublisher.enqueue(cancelled != null ? cancelled.setReason(saga.getLastError()) : null);
             log.info("Saga for order {} fully compensated - order cancelled and stock returned",
                     reply.getOrderNumber());
         }
     }
 
-    private void applyOrderStatusFor(SagaStep completed, String orderNumber) {
-        switch (completed) {
-            case PAYMENT -> orderDomainService.advanceStatus(
-                    orderNumber, OrderStatus.PAYMENT_PROCESSING, OrderStatus.PAID);
+    private void applyOrderStatusFor(SagaEvent reply) {
+        String orderNumber = reply.getOrderNumber();
+        switch (reply.getStep()) {
+            case PAYMENT -> {
+                if (orderDomainService.advanceStatus(orderNumber, OrderStatus.PAYMENT_PROCESSING, OrderStatus.PAID)) {
+                    orderEventPublisher.enqueue(
+                            OrderEvent.of(OrderEvent.Type.ORDER_PAID, orderNumber, reply.getContext()));
+                }
+            }
             case INVENTORY -> orderDomainService.advanceStatus(
                     orderNumber, OrderStatus.PAID, OrderStatus.INVENTORY_CONFIRMED);
             case SHIPPING -> orderDomainService.advanceStatus(

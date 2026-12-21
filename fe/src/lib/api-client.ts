@@ -159,6 +159,19 @@ export interface ApiFetchOptions extends RequestInit {
  * {statusCode, message, error} body on any non-2xx response.
  */
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
+  const res = await apiFetchResponse(path, options);
+
+  if (res.status === 204) {
+    return undefined as T;
+  }
+
+  const text = await res.text();
+  if (!text) return undefined as T;
+  return JSON.parse(text) as T;
+}
+
+/** Like apiFetch, but hands back the successful Response unread (for streamed bodies). */
+export async function apiFetchResponse(path: string, options: ApiFetchOptions = {}): Promise<Response> {
   const { skipAuth, ...rest } = options;
   const token = skipAuth ? null : getAccessToken();
 
@@ -187,14 +200,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
     const body = await parseErrorBody(res);
     throw new ApiError(body);
   }
-
-  if (res.status === 204) {
-    return undefined as T;
-  }
-
-  const text = await res.text();
-  if (!text) return undefined as T;
-  return JSON.parse(text) as T;
+  return res;
 }
 
 export function apiGet<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {

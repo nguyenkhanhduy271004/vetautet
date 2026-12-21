@@ -1,6 +1,6 @@
 // Load + correctness test of the full user path: HTTP -> NestJS gateway (JWT, validation, i18n)
 // -> gRPC -> Java order service -> Redis/MySQL/Kafka saga, plus the admin notification pipeline
-// (pg-boss -> admin_notification -> pg_notify).
+// (Java outbox -> Kafka vetautet.order.events -> pg-boss -> admin_notification -> pg_notify).
 //
 // Needs: Java app on :1122 (short payment timeout, see ../booking/README.md), NestJS on :3000,
 // the docker containers pre-event-mysql, pre-event-redis and vetautet-postgres-notify.
@@ -236,7 +236,7 @@ const stranger = await request('POST', `/orders/${unpaid[0].orderNumber}/pay`, {
 check(stranger.body?.failureCode === 'ORDER_NOT_FOUND', "paying another user's order is rejected");
 
 // ---------------------------------------------------------------------------------------------
-phase('Admin notifications', 'pg-boss -> admin_notification: one row per placed order and per payment');
+phase('Admin notifications', 'Java outbox -> Kafka -> pg-boss -> admin_notification: one row per placed order and per payment');
 const wanted = [...accepted.map((o) => `ORDER_PLACED:${o.orderNumber}`),
   ...toPay.map((o) => `ORDER_PAYMENT_SUBMITTED:${o.orderNumber}`)];
 let notified = 0;
@@ -275,6 +275,30 @@ const redisStock = Number(redis('GET', `ticket:stock:item:{${item}}`));
 const stockExpected = opts.stock - completed.length;
 check(dbStock === stockExpected, `MySQL stock == ${stockExpected} (got ${dbStock})`);
 check(redisStock === stockExpected, `Redis stock == ${stockExpected} (got ${redisStock}): expired/cancelled tickets returned`);
+
+// ---------------------------------------------------------------------------------------------
+phase('Lifecycle notifications', 'every outcome Java decides (paid / cancelled / expired) reaches the admin exactly once');
+const outcomeKeys = (type, status) => all.filter((o) => statuses[o] === status).map((o) => `${type}:${o}`);
+const lifecycle = {
+  ORDER_PAID: outcomeKeys('ORDER_PAID', 'COMPLETED'),
+  ORDER_CANCELLED: outcomeKeys('ORDER_CANCELLED', 'CANCELLED'),
+  ORDER_EXPIRED: outcomeKeys('ORDER_EXPIRED', 'EXPIRED'),
+};
+const countOf = (type) => Number(pg(`SELECT COUNT(*) FROM admin_notification WHERE type='${type}' AND data->>'orderNumber' IN (${quoteList(all)})`));
+const matched = (keys) => (keys.length ? Number(pg(`SELECT COUNT(*) FROM admin_notification WHERE event_key IN (${quoteList(keys)})`)) : 0);
+for (let tries = 0; tries < 30; tries++) {
+  if (Object.entries(lifecycle).every(([, keys]) => matched(keys) === keys.length)) break;
+  await sleep(1000);
+}
+for (const [type, keys] of Object.entries(lifecycle)) {
+  const got = matched(keys);
+  metric(type, `${got}/${keys.length}`);
+  check(got === keys.length, `${type} for every such order (${got}/${keys.length})`);
+}
+// Paid-then-compensated orders legitimately get ORDER_PAID too, so PAID is checked as a lower bound only.
+check(countOf('ORDER_CANCELLED') === lifecycle.ORDER_CANCELLED.length, 'no ORDER_CANCELLED for an order that was not cancelled');
+check(countOf('ORDER_EXPIRED') === lifecycle.ORDER_EXPIRED.length, 'no ORDER_EXPIRED for an order that did not expire');
+check(matched(outcomeKeys('ORDER_PAID', 'EXPIRED')) === 0, 'no ORDER_PAID for an expired order');
 
 // ---------------------------------------------------------------------------------------------
 const out = `benchmark/reports/gateway-${runTag}`;

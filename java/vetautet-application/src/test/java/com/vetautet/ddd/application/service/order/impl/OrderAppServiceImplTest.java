@@ -96,7 +96,7 @@ class OrderAppServiceImplTest {
 
         assertThat(result.isAccepted()).isTrue();
         assertThat(result.getOrderNumber()).isNotBlank();
-        verify(orderTransactionalWriter).persistOrder(any(), anyList());
+        verify(orderTransactionalWriter).persistOrder(any(), anyList(), any());
         verify(stockReservation, never()).releaseSeats(anyLong(), anyLong(), anyList(), anyString());
         verify(idempotencyStore).rememberResult(eq(USER_ID), eq(KEY), anyString());
     }
@@ -107,7 +107,7 @@ class OrderAppServiceImplTest {
         when(trainTripDomainService.getTripRouteInfo(TRIP_ID)).thenReturn(TRIP);
         when(stockReservation.reserveSeats(TICKET_ITEM_ID, USER_ID, 1, 10))
                 .thenReturn(new SeatReserveResult(StockReserveResult.RESERVED, List.of("A1")));
-        doThrow(new IllegalStateException("db down")).when(orderTransactionalWriter).persistOrder(any(), anyList());
+        doThrow(new IllegalStateException("db down")).when(orderTransactionalWriter).persistOrder(any(), anyList(), any());
 
         assertThatThrownBy(() -> service.placeOrder(command(null))).hasMessage("db down");
 
@@ -127,7 +127,7 @@ class OrderAppServiceImplTest {
 
         verify(stockReservation).releaseSeats(eq(TICKET_ITEM_ID), eq(USER_ID), eq(List.of("B2")), anyString());
         verify(idempotencyStore).release(USER_ID, KEY);
-        verify(orderTransactionalWriter, never()).persistOrder(any(), anyList());
+        verify(orderTransactionalWriter, never()).persistOrder(any(), anyList(), any());
     }
 
     @Test
@@ -162,7 +162,7 @@ class OrderAppServiceImplTest {
 
         assertThat(result.getFailureCode()).isEqualTo("SOLD_OUT");
         verify(idempotencyStore).release(USER_ID, KEY);
-        verify(orderTransactionalWriter, never()).persistOrder(any(), anyList());
+        verify(orderTransactionalWriter, never()).persistOrder(any(), anyList(), any());
     }
 
     @Test

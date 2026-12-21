@@ -2,7 +2,7 @@
 
 Measures and checks the path a real user takes: HTTP -> NestJS gateway (JWT, validation, i18n)
 -> gRPC -> Java order service -> Redis / MySQL / Kafka saga, plus the admin notification pipeline
-(pg-boss -> `admin_notification` -> pg_notify -> SSE). `../booking/` covers Java alone over HTTP.
+(Java outbox -> Kafka `vetautet.order.events` -> pg-boss -> `admin_notification` -> pg_notify -> SSE). `../booking/` covers Java alone over HTTP.
 
 ```bash
 node benchmark/gateway/gateway_load.mjs --users 1000 --orders-per-user 3 --stock 2000
@@ -33,6 +33,7 @@ Node 18+ only, no npm packages.
 | Booking flood | N users arrive within N x `--ramp-ms` ms, `--orders-per-user` bookings each: accepted == stock exactly, every order number unique, MySQL rows == accepted (no ghost/lost orders), Redis stock consistent |
 | Payment | 60% of orders pay at once: all accepted; paying another user's order is rejected |
 | Admin notifications | exactly one `admin_notification` row per placed order and per payment |
+| Lifecycle notifications | after settlement, exactly one `ORDER_PAID` / `ORDER_CANCELLED` / `ORDER_EXPIRED` per order that ended that way |
 | Settlement | paid -> COMPLETED/CANCELLED, unpaid -> EXPIRED; one payment per order; captured == completed; MySQL and Redis stock == initial - completed |
 
 The client retries once a request that died on a reused keep-alive socket (Node's documented

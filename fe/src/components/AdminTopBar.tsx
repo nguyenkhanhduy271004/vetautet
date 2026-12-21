@@ -18,6 +18,7 @@ const adminTabs: { href: string; label: MessageKey; exact: boolean }[] = [
   { href: "/admin/saga", label: "admin.tabs.saga", exact: false },
   { href: "/admin/notifications", label: "admin.tabs.notifications", exact: false },
   { href: "/admin/i18n", label: "admin.tabs.i18n", exact: false },
+  { href: "/admin/knowledge", label: "admin.tabs.knowledge", exact: false },
 ];
 
 export function AdminTopBar() {

@@ -25,6 +25,7 @@ Hệ thống chịu được lượng truy cập lớn lúc mở bán vé Tết.
 - [Tính năng nổi bật](#tính-năng-nổi-bật)
 - [Giao diện mobile](#giao-diện-mobile)
 - [Giao diện web](#giao-diện-web)
+- [Trợ lý chatbot](#trợ-lý-chatbot)
 - [Kiến trúc](#kiến-trúc)
 - [Cấu trúc thư mục](#cấu-trúc-thư-mục)
 - [Chạy dự án](#chạy-dự-án)
@@ -41,6 +42,7 @@ Hệ thống chịu được lượng truy cập lớn lúc mở bán vé Tết.
 | 💳 | **Thanh toán đa kênh** | VNPAY/QR, MoMo, thẻ ATM/Visa/Master, tiền mặt. Tiến trình Saga hiển thị 5 bước: Tạo đơn → Thanh toán → Giữ chỗ → Phát hành → Hoàn tất |
 | 🎫 | **Vé điện tử QR** | Mỗi hành khách một mã QR. Có thể chia sẻ vé và theo dõi mã vận đơn nếu nhận vé qua bưu điện |
 | 📱 | **Ứng dụng mobile** | React Native (Expo) cho Android, iOS và web, giao diện thiết kế riêng cho mùa Tết |
+| 🤖 | **Trợ lý chatbot (Graph RAG)** | Trả lời về chính sách, tra chuyến và chỗ trống trực tiếp, xem đơn của chính khách. Truy hồi trên đồ thị tri thức trong Postgres với embedding chạy local |
 | 🛠️ | **Trang quản trị** | Theo dõi Saga, tồn kho, quản lý người dùng, thông báo realtime (SSE) và chỉnh sửa bản dịch i18n |
 | 🌐 | **Song ngữ** | Tiếng Việt / English trên web và trong thông báo lỗi của API |
 
@@ -85,6 +87,43 @@ Hệ thống chịu được lượng truy cập lớn lúc mở bán vé Tết.
   </tr>
 </table>
 
+## Trợ lý chatbot
+
+Khách hỏi bằng tiếng Việt tự nhiên trong khung chat ở góc màn hình. Trợ lý dùng **Gemini** với
+function calling và tự chọn nguồn để trả lời:
+
+- **Chính sách** (trả vé, đổi vé, hành lý, ưu đãi, vé Tết…): tìm trên **đồ thị tri thức** (Graph RAG)
+  dựng từ tài liệu chính sách, rồi chỉ trả lời theo những đoạn tìm được.
+- **Chuyến, giá và chỗ trống**: tra trực tiếp hệ thống vé (Java, qua gRPC), nên số chỗ là số thật tại lúc hỏi.
+- **Đơn hàng của khách**: chỉ đọc đơn của chính người đang đăng nhập (lấy từ JWT, không theo lời model).
+
+Trợ lý không tự đặt, huỷ hay hoàn vé, và không bao giờ hỏi mật khẩu, OTP hay số thẻ.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/chatbot-policy.png"/><p align="center"><b>Hỏi chính sách:</b> trả lời từ đồ thị tri thức</p></td>
+    <td width="50%"><img src="docs/screenshots/chatbot-trips.png"/><p align="center"><b>Hỏi chuyến:</b> giá và chỗ trống lấy trực tiếp</p></td>
+  </tr>
+</table>
+
+### Quản trị kho tri thức
+
+Admin quản lý dữ liệu của trợ lý ở `/admin/knowledge`:
+
+- Thêm, sửa (hoặc tải file `.md`), nạp lại và xoá tài liệu chính sách.
+- Mỗi tài liệu được chia đoạn, trích thực thể và quan hệ bằng Gemini, rồi tính embedding.
+- Dữ liệu vé (ga, tuyến, tàu, giờ chạy, khoảng giá) tự đồng bộ từ Java **mỗi giờ**, hoặc bấm "Đồng bộ dữ liệu vé".
+- Ô **Thử truy hồi** cho thấy trợ lý sẽ lấy những đoạn, thực thể và quan hệ nào cho một câu hỏi.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/admin-knowledge.png"/><p align="center"><b>Danh sách tài liệu</b> và trạng thái nạp</p></td>
+    <td width="50%"><img src="docs/screenshots/admin-knowledge-retrieval.png"/><p align="center"><b>Thử truy hồi:</b> đoạn, thực thể và quan hệ trong đồ thị</p></td>
+  </tr>
+</table>
+
+Chi tiết kỹ thuật ở mục [Chi tiết kỹ thuật](#chi-tiết-kỹ-thuật) bên dưới.
+
 ## Kiến trúc
 
 ```mermaid
@@ -113,6 +152,7 @@ flowchart LR
   JAVA --- MYSQL
   JAVA --- REDIS
   JAVA <--> KAFKA
+  KAFKA -- vetautet.order.events --> GW
 ```
 
 - **Web và mobile** chỉ nói chuyện với **NestJS** qua REST/JSON, xác thực bằng JWT access token và refresh token xoay vòng.
@@ -196,22 +236,70 @@ Mã ga có trong dữ liệu: `SGN`, `HAN`, `DAD`, `HUE`, `NTR`.
    ```
    rồi đăng xuất và đăng nhập lại (vai trò nằm trong JWT), sau đó vào `/admin`.
 
+### 5. Thử chatbot
+
+1. Lấy API key Gemini ở [Google AI Studio](https://aistudio.google.com/apikey) và thêm vào `.env` ở thư mục gốc
+   (khi chạy NestJS ngoài Docker thì đặt trong `nestjs/.env.dev`). Không commit file này.
+   ```bash
+   GEMINI_API_KEY=<key>
+   ```
+2. Khởi động lại `nestjs`. Lần đầu NestJS tải model embedding (khoảng 120 MB) và tự nạp bộ chính sách mẫu.
+3. Đăng nhập bằng tài khoản thường, bấm **"Hỏi trợ lý"** ở góc phải dưới, thử hỏi
+   "Trả vé Tết mất phí bao nhiêu?" hoặc "Có chuyến Sài Gòn đi Hà Nội ngày 04/02/2027 không?".
+
 ## Chi tiết kỹ thuật
 
 <details>
-<summary><b>Thông báo realtime cho admin (pg-boss + pg_notify + SSE)</b></summary>
+<summary><b>Trợ lý chatbot: Graph RAG + Gemini function calling</b></summary>
 
 ```
-POST /orders, /orders/:n/pay (nestjs) ──pg-boss send──► queue admin-notification.order-event   (postgres-notify)
-                                                          │ worker: enrich via gRPC getOrder, retry w/ backoff, DLQ
+FE widget ──POST /chat/conversations/:id/messages (SSE)──► nestjs ChatService ◄──stream──► Gemini (function calling)
+                                                              │  model gọi tool, nestjs chạy rồi gửi kết quả lại
+             ┌────────────────────────┬──────────────────────┼───────────────────────┐
+     search_knowledge          search_trips / price_calendar  my_orders / get_order   list_stations
+   (đồ thị tri thức, RAM)        (gRPC Java, chỗ trống live)   (gRPC, chỉ đơn của user)
+
+Kho tri thức (schema kg trong postgres-notify), quản lý ở /admin/knowledge:
+  tài liệu chính sách (.md) ─chia đoạn─► Gemini trích thực thể/quan hệ (cache theo hash đoạn) ─┐
+  dữ liệu vé từ Java (ga, tuyến, tàu, giờ, hạng ghế, khoảng giá; mỗi giờ) ─dựng đồ thị trực tiếp─┤
+                                                     embedding multilingual-e5-small (local, ONNX)
+                                                                                              ▼
+                                         kg.chunk / kg.entity / kg.relation ──► GraphIndex trong RAM
+  Truy hồi: thực thể gần câu hỏi → lan 1 bước theo quan hệ → xếp hạng đoạn (vector + đồ thị + từ khoá)
+```
+
+- NestJS tự chạy vòng lặp: gửi hội thoại cho Gemini, chạy tool model yêu cầu, gửi kết quả lại tới khi có
+  câu trả lời. Lịch sử hội thoại lưu trong Postgres (`chat.message`).
+- Cấu hình trong `nestjs/.env.dev`: `GEMINI_API_KEY`, `GEMINI_MODEL` (mặc định `gemini-3.5-flash-lite`),
+  `GEMINI_FALLBACK_MODEL` (dùng khi model chính báo quá tải).
+- Tool đơn hàng lấy user từ JWT, không từ câu chữ của model, nên không thể xem đơn người khác.
+- `npm run kg:eval` đo truy hồi trên bộ câu hỏi mẫu (không cần DB hay API key). Hiện tại: Graph RAG
+  đúng ở vị trí đầu 86%, top 4 là 100%; chỉ tìm theo vector là 74% và 91%.
+- Chi tiết cách viết tài liệu: [nestjs/knowledge/README.md](nestjs/knowledge/README.md).
+
+</details>
+
+<details>
+<summary><b>Thông báo realtime cho admin (Kafka + pg-boss + pg_notify + SSE)</b></summary>
+
+```
+java: đổi trạng thái đơn + INSERT outbox (cùng transaction) ──OutboxDispatcher──► Kafka vetautet.order.events
+                                                          │ nestjs consumer group vetautet-admin-notifier
+                                                          ▼ (commit offset sau khi pg-boss nhận job)
+                                    pg-boss queue admin-notification.order-event   (postgres-notify)
+                                                          │ worker: tra username, retry w/ backoff, DLQ
                                                           ▼
                         INSERT admin_notification ──AFTER INSERT trigger──► pg_notify('admin_notification')
                                                                               │ LISTEN (every nestjs replica)
 FE /admin (bell, toast, /admin/notifications) ◄── SSE GET /admin/notifications/stream ◄── RxJS Subject
 ```
 
-- Code: `nestjs/src/notification/`, phía FE `fe/src/lib/sse-client.ts`, `fe/src/context/admin-notifications-context.tsx`, `fe/src/components/admin/`.
-- Postgres chạy dưới tên `postgres-notify` (cổng host 5433); nestjs đọc `NOTIFY_DATABASE_URL`. Nếu Postgres tắt, gateway vẫn khởi động và thử lại pipeline ở nền.
+- Sự kiện: `ORDER_PLACED`, `ORDER_PAYMENT_SUBMITTED`, `ORDER_PAID`, `ORDER_CANCELLED` (kèm lý do, sau khi saga bồi hoàn), `ORDER_EXPIRED` (quá hạn thanh toán). Java phát chúng ở đúng nơi trạng thái thay đổi (`OrderTransactionalWriter`, `OrderSagaCoordinator`) qua outbox, nên không mất sự kiện khi một service chết giữa chừng.
+- Kafka và outbox giao *ít nhất một lần*; trùng lặp bị chặn bởi `singletonKey` của pg-boss và `event_key = TYPE:orderNumber` của bảng `admin_notification`.
+- Kafka dùng một consumer group cho mọi replica nestjs (mỗi sự kiện vào hàng đợi một lần); `pg_notify` mới là bước phát tới SSE của *mọi* replica.
+- Java nén Kafka bằng LZ4; nestjs đăng ký codec LZ4 (`kafka-lz4.codec.ts`) vì kafkajs không tự đọc được. Địa chỉ broker: `KAFKA_BROKERS`.
+- Code: `java/.../application/messaging/OrderEvent*.java`, `nestjs/src/notification/`, phía FE `fe/src/lib/sse-client.ts`, `fe/src/context/admin-notifications-context.tsx`, `fe/src/components/admin/`.
+- Postgres chạy dưới tên `postgres-notify` (cổng host 5433); nestjs đọc `NOTIFY_DATABASE_URL`. Nếu Postgres hoặc Kafka tắt, gateway vẫn khởi động và thử lại pipeline ở nền.
 - Luồng SSE được đọc bằng `fetch` (không dùng `EventSource`) để gửi JWT trong header `Authorization`. Khi kết nối lại, client gửi `Last-Event-ID` và server phát lại các thông báo bị lỡ.
 - Trạng thái đã đọc dùng chung cho mọi admin (một hộp thư) và đồng bộ trực tiếp giữa các tab.
 - REST: `GET /admin/notifications?limit&beforeId&unreadOnly`, `GET /admin/notifications/unread-count`, `PATCH /admin/notifications/:id/read`, `POST /admin/notifications/read-all` (chỉ ADMIN).

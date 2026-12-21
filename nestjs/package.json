@@ -19,11 +19,14 @@
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
-    "test:e2e": "vitest run --config ./vitest.config.e2e.ts"
+    "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
+    "kg:eval": "nest build && node scripts/kg-eval.mjs"
   },
   "dependencies": {
+    "@google/genai": "^3.12.0",
     "@grpc/grpc-js": "^1.12.2",
     "@grpc/proto-loader": "^0.7.13",
+    "@huggingface/transformers": "^3.8.1",
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.0.0",
     "@nestjs/core": "^12.0.1",
@@ -39,6 +42,8 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "dayjs": "^1.11.23",
+    "kafkajs": "^2.2.4",
+    "lz4-napi": "^2.10.0",
     "multer": "^2.5.0",
     "mysql2": "^3.24.6",
     "passport": "^0.7.0",

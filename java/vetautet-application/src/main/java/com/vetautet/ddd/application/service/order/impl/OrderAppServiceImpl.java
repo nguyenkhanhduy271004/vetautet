@@ -293,7 +293,8 @@ public class OrderAppServiceImpl implements OrderAppService {
             totalAmount = unitPrice.multiply(BigDecimal.valueOf(command.getQuantity()));
             order = buildOrder(command, orderNumber, totalAmount);
             orderTransactionalWriter.persistOrder(order,
-                    buildItems(command, orderNumber, unitPrice, ticketItem, assignedSeats, tripRouteInfo));
+                    buildItems(command, orderNumber, unitPrice, ticketItem, assignedSeats, tripRouteInfo),
+                    command.getPaymentMethod());
         } catch (RuntimeException e) {
             // No order row means nothing will ever expire it, so the Redis stock must be returned here.
             log.error("Failed to persist order {} - returning reserved stock", orderNumber, e);

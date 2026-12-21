@@ -29,6 +29,16 @@ export const I18N_SEED: Record<string, { vi: string; en: string }> = {
     en: 'The avatar must be a JPG, PNG, WEBP or GIF image',
   },
 
+  // --- chat ---
+  'chat.conversation_not_found': { vi: 'Không tìm thấy cuộc trò chuyện', en: 'Conversation not found' },
+  'chat.turn_in_progress': { vi: 'Trợ lý đang trả lời tin nhắn trước, vui lòng đợi', en: 'The assistant is still answering your previous message' },
+  'chat.not_configured': { vi: 'Trợ lý chưa được cấu hình', en: 'The assistant is not configured' },
+
+  // --- knowledge ---
+  'knowledge.source_not_found': { vi: 'Không tìm thấy tài liệu', en: 'Document not found' },
+  'knowledge.empty_document': { vi: 'Tài liệu cần ít nhất một mục có nội dung', en: 'The document needs at least one section with content' },
+  'knowledge.not_ready': { vi: 'Kho tri thức đang tải, thử lại sau ít giây', en: 'The knowledge base is still loading, try again shortly' },
+
   // --- order ---
   'order.forbidden': { vi: 'Bạn không có quyền xem đơn hàng này', en: 'You do not have access to this order' },
   'order.not_found': { vi: 'Không tìm thấy đơn hàng', en: 'Order not found' },
@@ -66,6 +76,13 @@ export const I18N_SEED: Record<string, { vi: string; en: string }> = {
   'notification.ORDER_PAYMENT_SUBMITTED.title': { vi: 'Thanh toán đơn #{orderNumber}', en: 'Payment for order #{orderNumber}' },
   'notification.ORDER_PAYMENT_SUBMITTED.message': { vi: '{username} đã gửi thanh toán qua {paymentMethod}{amount}', en: '{username} submitted a {paymentMethod} payment{amount}' },
   'notification.ORDER_PAYMENT_SUBMITTED.messageNoMethod': { vi: '{username} đã gửi thanh toán{amount}', en: '{username} submitted a payment{amount}' },
+  'notification.ORDER_PAID.title': { vi: 'Đã thanh toán đơn #{orderNumber}', en: 'Order #{orderNumber} paid' },
+  'notification.ORDER_PAID.message': { vi: '{username} đã thanh toán {quantity} vé{amount}', en: '{username} paid for {quantity} ticket(s){amount}' },
+  'notification.ORDER_CANCELLED.title': { vi: 'Đơn #{orderNumber} bị huỷ', en: 'Order #{orderNumber} cancelled' },
+  'notification.ORDER_CANCELLED.message': { vi: 'Đơn của {username} bị huỷ, đã hoàn {quantity} vé: {reason}', en: "{username}'s order was cancelled and {quantity} ticket(s) returned: {reason}" },
+  'notification.ORDER_CANCELLED.messageNoReason': { vi: 'Đơn của {username} bị huỷ, đã hoàn {quantity} vé', en: "{username}'s order was cancelled and {quantity} ticket(s) returned" },
+  'notification.ORDER_EXPIRED.title': { vi: 'Đơn #{orderNumber} hết hạn thanh toán', en: 'Order #{orderNumber} expired' },
+  'notification.ORDER_EXPIRED.message': { vi: '{username} không thanh toán kịp, đã hoàn {quantity} vé{amount}', en: '{username} did not pay in time; {quantity} ticket(s) returned{amount}' },
 
   // --- validation ---
   'validation.failed': { vi: 'Dữ liệu không hợp lệ', en: 'Validation failed' },

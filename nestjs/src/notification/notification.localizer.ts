@@ -22,12 +22,15 @@ export class NotificationLocalizer {
       username: String(data.username ?? ''),
       quantity: data.quantity !== undefined && data.quantity !== null ? String(data.quantity) : '?',
       paymentMethod: data.paymentMethod ? String(data.paymentMethod) : '',
+      reason: data.reason ? String(data.reason) : '',
       amount,
     };
-    const messageKey =
-      type === AdminNotificationType.ORDER_PAYMENT_SUBMITTED && !args.paymentMethod
-        ? `notification.${type}.messageNoMethod`
-        : `notification.${type}.message`;
+    let messageKey = `notification.${type}.message`;
+    if (type === AdminNotificationType.ORDER_PAYMENT_SUBMITTED && !args.paymentMethod) {
+      messageKey = `notification.${type}.messageNoMethod`;
+    } else if (type === AdminNotificationType.ORDER_CANCELLED && !args.reason) {
+      messageKey = `notification.${type}.messageNoReason`;
+    }
     return {
       title: this.i18n.t(`notification.${type}.title`, locale, args),
       message: this.i18n.t(messageKey, locale, args),

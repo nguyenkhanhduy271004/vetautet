@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { GrpcModule } from '../grpc/grpc.module.js';
+import { UserModule } from '../user/user.module.js';
 import { NotificationLocalizer } from './notification.localizer.js';
 import { NotificationListenerService } from './notification-listener.service.js';
 import { NotificationQueueService } from './notification-queue.service.js';
@@ -7,10 +7,11 @@ import { NotificationController } from './notification.controller.js';
 import { NotificationRepository } from './notification.repository.js';
 import { NotificationService } from './notification.service.js';
 import { OrderEventWorker } from './order-event.worker.js';
+import { OrderEventsConsumer } from './order-events.consumer.js';
 import { pgPoolProvider } from './pg-pool.provider.js';
 
 @Module({
-  imports: [GrpcModule],
+  imports: [UserModule],
   controllers: [NotificationController],
   providers: [
     pgPoolProvider,
@@ -18,9 +19,9 @@ import { pgPoolProvider } from './pg-pool.provider.js';
     NotificationQueueService,
     NotificationListenerService,
     OrderEventWorker,
+    OrderEventsConsumer,
     NotificationLocalizer,
     NotificationService,
   ],
-  exports: [NotificationService],
 })
 export class NotificationModule {}

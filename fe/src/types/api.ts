@@ -131,7 +131,12 @@ export interface SagaStockResponse {
 
 // --- Admin notifications (SSE) ---
 
-export type AdminNotificationType = "ORDER_PLACED" | "ORDER_PAYMENT_SUBMITTED";
+export type AdminNotificationType =
+  | "ORDER_PLACED"
+  | "ORDER_PAYMENT_SUBMITTED"
+  | "ORDER_PAID"
+  | "ORDER_CANCELLED"
+  | "ORDER_EXPIRED";
 
 export interface AdminNotification {
   id: number;
@@ -252,3 +257,77 @@ export interface I18nMessageUpdateRequest {
 export interface I18nReloadResponse {
   count: number;
 }
+
+// --- Chatbot knowledge base (admin) ---
+
+export type KnowledgeSourceKind = "policy" | "catalog";
+export type KnowledgeSourceStatus = "pending" | "ingesting" | "ready" | "failed";
+
+export interface KnowledgeSourceSummary {
+  id: string;
+  kind: KnowledgeSourceKind;
+  title: string;
+  status: KnowledgeSourceStatus;
+  error: string | null;
+  chunkCount: number;
+  entityCount: number;
+  updatedAt: string;
+  ingestedAt: string | null;
+  size: number;
+}
+
+export interface KnowledgeSource extends Omit<KnowledgeSourceSummary, "size"> {
+  content: string;
+}
+
+export interface KnowledgeIndexStats {
+  ready: boolean;
+  chunks: number;
+  entities: number;
+  relations: number;
+}
+
+export interface KnowledgeSourceListResponse {
+  sources: KnowledgeSourceSummary[];
+  index: KnowledgeIndexStats;
+}
+
+export interface KnowledgeRetrievedChunk {
+  chunkId: string;
+  sourceId: string;
+  sourceTitle: string;
+  heading: string;
+  content: string;
+  score: number;
+  via: string[];
+}
+
+export interface KnowledgeRetrievalResult {
+  query: string;
+  chunks: KnowledgeRetrievedChunk[];
+  facts: { source: string; type: string; target: string; description: string }[];
+  entities: { name: string; type: string; score: number }[];
+}
+
+// --- Support chatbot ---
+
+export interface ChatConversation {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChatHistoryMessage {
+  id: string;
+  role: "user" | "assistant";
+  text: string;
+  at: string | null;
+}
+
+export type ChatStreamEvent =
+  | { type: "delta"; messageId: string; text: string }
+  | { type: "message"; messageId: string; text: string }
+  | { type: "tool"; callId: string; name: string; status: "running" | "done" | "error" }
+  | { type: "done" }
+  | { type: "error"; code: "refusal" | "failed" | "timeout"; message: string };

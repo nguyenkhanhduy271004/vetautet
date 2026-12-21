@@ -1,13 +1,18 @@
 import { AdminNotificationType } from './notification.constants.js';
 
-/** Payload of a pg-boss job: what the HTTP request knew when the event happened. */
+/**
+ * An order lifecycle event as Java publishes it on Kafka (OrderEvent.java), and the payload of the
+ * pg-boss job it becomes. totalAmount is a decimal string so money never passes through a float.
+ */
 export interface OrderEventJob {
+  eventId: string;
   type: AdminNotificationType;
   orderNumber: string;
   userId: number;
-  username: string;
   quantity?: number;
-  paymentMethod?: string;
+  totalAmount?: string | null;
+  paymentMethod?: string | null;
+  reason?: string | null;
   occurredAt: string;
 }
 

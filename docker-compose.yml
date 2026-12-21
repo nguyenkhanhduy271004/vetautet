@@ -229,16 +229,24 @@ services:
       JWT_REFRESH_EXPIRES_DAYS: "7"
       JAVA_GRPC_URL: java:6565
       NOTIFY_DATABASE_URL: postgres://vetautet:vetautet@postgres-notify:5432/vetautet_notify
+      KAFKA_BROKERS: kafka:9092
+      # Chatbot (Gemini): set GEMINI_API_KEY in the shell or a root .env, never in this file
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      KG_MODEL_CACHE: /app/.cache/models
       VETAUTET_ADMIN_TOKEN: ${VETAUTET_ADMIN_TOKEN:-dev-admin-token}
       LOGSTASH_HOST: logstash
       LOGSTASH_PORT: "5044"
     ports:
       - "3002:3000" # host 3000 collided with an unrelated process already running on this machine
       - "50051:50051"
+    volumes:
+      - nestjs-models:/app/.cache/models # the embedding model (~120 MB) downloads once
     depends_on:
       - mysql-auth
       - java
       - postgres-notify
+      - kafka
     networks:
       - vetautet-network
 
@@ -257,5 +265,6 @@ services:
       - vetautet-network
 
 volumes:
+  nestjs-models:
   mysql-auth-data:
   postgres-notify-data:

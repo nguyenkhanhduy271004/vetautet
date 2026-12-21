@@ -18,33 +18,28 @@ function makeService(placeResult: Record<string, unknown>, order: Record<string,
     placeOrder: vi.fn().mockResolvedValue(placeResult),
     getOrder: vi.fn().mockResolvedValue(order),
   };
-  const notifications = { publishOrderEvent: vi.fn() };
   const i18n = {
     has: vi.fn((key: string) => key === 'order.failure.SOLD_OUT'),
     t: vi.fn(() => 'Hết vé'),
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const service = new OrderService(client as any, notifications as any, i18n as any);
-  return { service, client, notifications };
+  const service = new OrderService(client as any, i18n as any);
+  return { service, client };
 }
 
 describe('OrderService', () => {
-  it('notifies admins only for accepted orders and maps optional fields to wire defaults', async () => {
-    const { service, client, notifications } = makeService({ accepted: true, orderNumber: 'ORD1' });
+  it('forwards the caller as the order owner and maps optional fields to wire defaults', async () => {
+    const { service, client } = makeService({ accepted: true, orderNumber: 'ORD1' });
     await service.placeOrder(user, dto, 'vi');
     expect(client.placeOrder).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 1, terminalId: '', orderNotes: '' }),
     );
-    expect(notifications.publishOrderEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ orderNumber: 'ORD1', username: 'alice' }),
-    );
   });
 
-  it('localizes a rejected order and does not notify', async () => {
-    const { service, notifications } = makeService({ accepted: false, failureCode: 'SOLD_OUT', message: 'sold out' });
+  it('localizes a rejected order', async () => {
+    const { service } = makeService({ accepted: false, failureCode: 'SOLD_OUT', message: 'sold out' });
     const result = await service.placeOrder(user, dto, 'vi');
     expect(result.message).toBe('Hết vé');
-    expect(notifications.publishOrderEvent).not.toHaveBeenCalled();
   });
 
   it("forbids reading another user's order but lets admins through", async () => {

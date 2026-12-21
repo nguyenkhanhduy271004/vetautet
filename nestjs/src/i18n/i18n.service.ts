@@ -82,7 +82,11 @@ export class I18nService implements OnModuleInit, OnModuleDestroy {
     const rows = Object.entries(I18N_SEED).flatMap(([key, values]) =>
       SUPPORTED_LOCALES.map((locale) => ({ key, locale, value: values[locale] })),
     );
-    await this.repository.createQueryBuilder().insert().into(I18nMessage).values(rows).orIgnore().execute();
+    await this.repository.createQueryBuilder().insert().into(I18nMessage).values(rows).orIgnore()
+      // INSERT IGNORE skips existing rows, so the generated ids cannot be mapped back onto `rows`;
+      // without this TypeORM throws after the insert already succeeded.
+      .updateEntity(false)
+      .execute();
   }
 
   async reload(): Promise<number> {
