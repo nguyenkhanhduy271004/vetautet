@@ -1,15 +1,12 @@
-name: fe CI/CD
+name: fe CI
 
 on:
   pull_request:
-    paths: ['fe/**', 'proto/**', '.github/workflows/fe.yml']
+    paths: ['fe/**', 'proto/**', '.github/workflows/fe.yml', '.github/workflows/_build-push-ecr.yml']
   push:
     branches: [develop, 'release/**', main]
     tags: ['v*']
-    paths: ['fe/**', 'proto/**', '.github/workflows/fe.yml']
-
-env:
-  IMAGE_NAME: ghcr.io/${{ github.repository_owner }}/vetautet-fe
+    paths: ['fe/**', 'proto/**', '.github/workflows/fe.yml', '.github/workflows/_build-push-ecr.yml']
 
 jobs:
   lint-and-build:
@@ -29,73 +26,18 @@ jobs:
       - run: npm test --if-present
       - run: npm run build
 
-  determine-environment:
-    needs: lint-and-build
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    outputs:
-      environments: ${{ steps.pick.outputs.environments }}
-    steps:
-      - id: pick
-        run: |
-          if [[ "${{ github.ref }}" == refs/tags/v* || "${{ github.ref }}" == "refs/heads/main" ]]; then
-            echo 'environments=["prod"]' >> "$GITHUB_OUTPUT"
-          elif [[ "${{ github.ref }}" == refs/heads/release/* ]]; then
-            echo 'environments=["uat"]' >> "$GITHUB_OUTPUT"
-          elif [[ "${{ github.ref }}" == "refs/heads/develop" ]]; then
-            echo 'environments=["dev","test"]' >> "$GITHUB_OUTPUT"
-          else
-            echo 'environments=[]' >> "$GITHUB_OUTPUT"
-          fi
-
+  # CI ends here: on a push (not a PR) the tested commit is built and pushed to ECR.
+  # Skipped until the AWS side exists - set the repo variables AWS_ROLE_ARN and AWS_REGION
+  # (see infra/aws/README.md). Deploying the image (CD) is a later step.
   build-and-push:
-    needs: determine-environment
-    if: needs.determine-environment.outputs.environments != '[]'
-    runs-on: ubuntu-latest
+    needs: lint-and-build
+    if: github.event_name == 'push' && vars.AWS_ROLE_ARN != ''
     permissions:
       contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
-        with:
-          context: fe
-          push: true
-          tags: |
-            ${{ env.IMAGE_NAME }}:${{ github.sha }}
-            ${{ env.IMAGE_NAME }}:latest
-
-  deploy:
-    needs: [determine-environment, build-and-push]
-    if: needs.determine-environment.outputs.environments != '[]'
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        environment: ${{ fromJson(needs.determine-environment.outputs.environments) }}
-    environment: ${{ matrix.environment }}
-    # secrets can't be read in a step's `if:`, so expose the one we test as an env var
-    env:
-      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-    steps:
-      # No deploy target configured yet for this environment -> skip instead of failing. Add
-      # DEPLOY_HOST/DEPLOY_USER/DEPLOY_SSH_KEY as secrets on the "${{ matrix.environment }}"
-      # GitHub Environment once a real host exists, and this step starts actually deploying.
-      - name: Deploy over SSH (docker compose pull + up)
-        if: ${{ env.DEPLOY_HOST != '' }}
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.DEPLOY_HOST }}
-          username: ${{ secrets.DEPLOY_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          script: |
-            cd ${{ secrets.DEPLOY_PATH || '~/vetautet' }}
-            docker compose -f docker-compose.yml -f docker-compose.${{ matrix.environment }}.yml pull fe
-            docker compose -f docker-compose.yml -f docker-compose.${{ matrix.environment }}.yml up -d fe
-      - name: No deploy target configured
-        if: ${{ env.DEPLOY_HOST == '' }}
-        run: echo "Skipping deploy to ${{ matrix.environment }} - no DEPLOY_HOST secret set for this GitHub Environment yet."
+      id-token: write
+    uses: ./.github/workflows/_build-push-ecr.yml
+    with:
+      service: fe
+      # NEXT_PUBLIC_* is baked into the JS bundle at build time, so the API URL is a build arg
+      build-args: |
+        NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || 'http://localhost:3002' }}
