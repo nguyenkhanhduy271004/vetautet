@@ -8,8 +8,7 @@ terraform {
     }
   }
 
-  # State is local (terraform.tfstate in this folder, gitignored) for now.
-  # Moving it to S3 so CI and teammates share it is a later lesson.
+  # State backend: see backend.tf
 }
 
 provider "aws" {

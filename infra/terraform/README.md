@@ -2,8 +2,9 @@
 
 ```
 infra/terraform/
-└── ci/          ECR, GitHub OIDC provider, IAM role cho CI   (đang dùng)
-    (sau này: network/, data/, app/ cho phần CD)
+├── bootstrap/   S3 bucket chứa state của mọi config khác (state của chính nó để local)
+└── ci/          ECR, GitHub OIDC provider, IAM role cho CI   (state: s3://vetautet-tfstate-231266553307/ci/)
+    (sau này: network/, app/ cho phần CD)
 ```
 
 ## Cài công cụ (Windows, làm 1 lần)
@@ -44,6 +45,8 @@ terraform apply
 | **resource** | thứ Terraform tạo và quản lý (`aws_ecr_repository`…) |
 | **data** | thứ chỉ đọc (`aws_caller_identity` lấy account ID) |
 | **for_each** | 1 khối code, 3 repo ECR, từ `var.services` |
-| **state** | `terraform.tfstate`: Terraform ghi nhớ tài nguyên nào ứng với code nào. Hiện để local (gitignored). Bài sau chuyển lên S3 |
+| **state** | Terraform ghi nhớ tài nguyên nào ứng với code nào. `ci/` lưu state trên S3 (có versioning nên quay lại bản cũ được). `bootstrap/` để local |
+| **backend** | nơi lưu state (`backend.tf`). Đổi backend thì chạy `terraform init -migrate-state` |
+| **lock** | `use_lockfile = true`: khi một người đang `apply`, người khác (hoặc CI) phải chờ |
 | **import** | nhận tài nguyên đã có vào state thay vì tạo mới |
 | **plan / apply** | xem trước, rồi mới thực hiện |
