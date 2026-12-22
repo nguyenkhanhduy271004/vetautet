@@ -28,7 +28,7 @@ jobs:
 
   # CI ends here: on a push (not a PR) the tested commit is built and pushed to ECR.
   # Skipped until the AWS side exists - set the repo variables AWS_ROLE_ARN and AWS_REGION
-  # (see infra/aws/README.md). Deploying the image (CD) is a later step.
+  # (see infra/terraform/README.md). Deploying the image (CD) is a later step.
   build-and-push:
     needs: lint-and-build
     if: github.event_name == 'push' && vars.AWS_ROLE_ARN != ''

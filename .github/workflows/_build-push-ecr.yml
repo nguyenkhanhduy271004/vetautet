@@ -3,7 +3,7 @@
 #
 # Auth is GitHub OIDC: GitHub hands this job a short-lived token, AWS trades it for temporary
 # credentials of the role in vars.AWS_ROLE_ARN. No AWS access key is stored in GitHub.
-# The role, the ECR repos and the OIDC trust are created by infra/aws/ci-bootstrap.yml.
+# The role, the ECR repos and the OIDC trust are defined in infra/terraform/ci.
 name: build and push to ECR
 
 on:
