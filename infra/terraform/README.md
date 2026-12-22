@@ -4,8 +4,9 @@
 infra/terraform/
 ├── bootstrap/   S3 bucket chứa state của mọi config khác (state của chính nó để local)
 ├── ci/          ECR, GitHub OIDC provider, IAM role cho CI   (state: s3://…/ci/)
-└── network/     VPC 10.20.0.0/16, 2 subnet public + 2 private (2 AZ), IGW, route table   (state: s3://…/network/)
-    (sau này: app/ cho EC2)
+├── network/     VPC 10.20.0.0/16, 2 subnet public + 2 private (2 AZ), IGW, route table   (state: s3://…/network/)
+└── app/         EC2 vetautet-app (m7i-flex.large, AL2023), IAM role + instance profile, security group 80/443   (state: s3://…/app/)
+                 đọc VPC/subnet từ state của network/ qua terraform_remote_state
 ```
 
 ## Cài công cụ (Windows, làm 1 lần)

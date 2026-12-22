@@ -1,0 +1,35 @@
+# Role the EC2 instance runs as: AWS hands the box short-lived credentials for it, so no
+# access key ever sits on the disk.
+data "aws_iam_policy_document" "ec2_trust" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "Service"
+      identifiers = ["ec2.amazonaws.com"]
+    }
+  }
+}
+
+resource "aws_iam_role" "ec2" {
+  name               = "vetautet-ec2"
+  description        = "EC2 app server: pull images from ECR, SSM access"
+  assume_role_policy = data.aws_iam_policy_document.ec2_trust.json
+}
+
+# Session Manager shell + Run Command (how CI will deploy), instead of SSH on port 22
+resource "aws_iam_role_policy_attachment" "ssm" {
+  role       = aws_iam_role.ec2.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
+# Pull images only - the server never needs to push or delete
+resource "aws_iam_role_policy_attachment" "ecr_read" {
+  role       = aws_iam_role.ec2.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
+}
+
+# The wrapper that attaches a role to an instance (the console creates it silently).
+resource "aws_iam_instance_profile" "ec2" {
+  name = "vetautet-ec2"
+  role = aws_iam_role.ec2.name
+}
