@@ -1,0 +1,147 @@
+# Production stack on the EC2 box (infra/terraform/app). Unlike the root docker-compose.yml,
+# nothing is built here: every app image is pulled from ECR by the commit SHA CI built it from.
+#
+# Run only through deploy.sh, which supplies two env files:
+#   .env.tags     JAVA_TAG / NESTJS_TAG / FE_TAG - which image each service runs
+#   .env.secrets  passwords and keys, fetched from SSM Parameter Store /vetautet/prod/*
+# Neither file is in git.
+name: vetautet
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  # ---- Reverse proxy: the only container reachable from outside (security group: 80/443) ----
+  caddy:
+    <<: *restart
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [fe, nestjs]
+
+  # ---- Apps ----
+  fe:
+    <<: *restart
+    image: ${REGISTRY}/vetautet-fe:${FE_TAG}
+
+  nestjs:
+    <<: *restart
+    image: ${REGISTRY}/vetautet-nestjs:${NESTJS_TAG}
+    environment:
+      NODE_ENV: prod
+      PORT: "3000"
+      GRPC_SERVER_PORT: "50051"
+      DB_HOST: mysql-auth
+      DB_PORT: "3306"
+      DB_USERNAME: vetautet
+      DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      DB_NAME: vetautet_auth
+      # No TypeORM migrations exist yet, so the schema is created/updated from the entities.
+      DB_SYNCHRONIZE: "true"
+      DB_LOGGING: "false"
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_ACCESS_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_DAYS: "7"
+      JAVA_GRPC_URL: java:6565
+      NOTIFY_DATABASE_URL: postgres://vetautet:${NOTIFY_DB_PASSWORD}@postgres-notify:5432/vetautet_notify
+      KAFKA_BROKERS: kafka:9092
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GEMINI_MODEL: gemini-3.5-flash-lite
+      KG_MODEL_CACHE: /app/.cache/models
+      VETAUTET_ADMIN_TOKEN: ${VETAUTET_ADMIN_TOKEN}
+    volumes:
+      - nestjs-models:/app/.cache/models # embedding model (~120 MB) downloads once
+      - nestjs-uploads:/app/uploads
+    depends_on: [mysql-auth, postgres-notify, kafka]
+
+  java:
+    <<: *restart
+    image: ${REGISTRY}/vetautet-java:${JAVA_TAG}
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/vetautet?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&rewriteBatchedStatements=true
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      GRPC_SERVER_PORT: "6565"
+      NEST_GRPC_ADDRESS: static://nestjs:50051
+      VETAUTET_ADMIN_TOKEN: ${VETAUTET_ADMIN_TOKEN}
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=25
+    depends_on: [mysql, redis, kafka]
+
+  # ---- Data (no ports published: reachable only on this compose network) ----
+  mysql:
+    <<: *restart
+    image: mysql:8.0
+    command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci', '--skip-character-set-client-handshake']
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: vetautet
+      TZ: Asia/Ho_Chi_Minh
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # schema + seed data, applied only when the volume is empty (first start)
+      - ../java/environment/mysql/init:/docker-entrypoint-initdb.d:ro
+
+  mysql-auth:
+    <<: *restart
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: vetautet_auth
+      MYSQL_USER: vetautet
+      MYSQL_PASSWORD: ${AUTH_DB_PASSWORD}
+    volumes:
+      - mysql-auth-data:/var/lib/mysql
+
+  postgres-notify:
+    <<: *restart
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: vetautet
+      POSTGRES_PASSWORD: ${NOTIFY_DB_PASSWORD}
+      POSTGRES_DB: vetautet_notify
+    volumes:
+      - postgres-notify-data:/var/lib/postgresql/data
+
+  redis:
+    <<: *restart
+    image: redis:7-alpine
+    volumes:
+      - redis-data:/data
+
+  kafka:
+    <<: *restart
+    image: apache/kafka:3.8.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false" # java declares its topics (KafkaConfig)
+      KAFKA_HEAP_OPTS: -Xmx512m -Xms512m
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+
+volumes:
+  caddy-data:
+  nestjs-models:
+  nestjs-uploads:
+  mysql-data:
+  mysql-auth-data:
+  postgres-notify-data:
+  redis-data:
+  kafka-data:

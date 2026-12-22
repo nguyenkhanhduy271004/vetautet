@@ -3,7 +3,7 @@
 set -euxo pipefail
 
 # Docker engine, started now and on every boot
-dnf install -y docker amazon-ecr-credential-helper
+dnf install -y docker amazon-ecr-credential-helper git
 systemctl enable --now docker
 
 # Docker Compose v2 plugin (not packaged for Amazon Linux 2023)

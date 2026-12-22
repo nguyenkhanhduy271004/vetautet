@@ -1,0 +1,17 @@
+# One public entry point on :80.
+#   /api/*  -> NestJS (prefix stripped: NestJS serves /auth, /orders ... at its root)
+#   rest    -> Next.js
+# The FE is built with NEXT_PUBLIC_API_URL=/api, so the browser calls the same host and port:
+# no CORS, and the server's IP can change (stop/start) without rebuilding the FE.
+# HTTPS: replace ":80" with a domain name and Caddy fetches a Let's Encrypt certificate itself.
+:80 {
+	encode zstd gzip
+
+	handle_path /api/* {
+		reverse_proxy nestjs:3000
+	}
+
+	handle {
+		reverse_proxy fe:3000
+	}
+}

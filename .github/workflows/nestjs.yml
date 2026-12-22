@@ -2,11 +2,12 @@ name: nestjs CI
 
 on:
   pull_request:
-    paths: ['nestjs/**', 'proto/**', '.github/workflows/nestjs.yml', '.github/workflows/_build-push-ecr.yml']
+    paths: ['nestjs/**', 'proto/**', '.github/workflows/nestjs.yml', '.github/workflows/_build-push-ecr.yml', '.github/workflows/_deploy-ec2.yml']
   push:
     branches: [develop, 'release/**', main]
     tags: ['v*']
-    paths: ['nestjs/**', 'proto/**', '.github/workflows/nestjs.yml', '.github/workflows/_build-push-ecr.yml']
+    paths: ['nestjs/**', 'proto/**', '.github/workflows/nestjs.yml', '.github/workflows/_build-push-ecr.yml', '.github/workflows/_deploy-ec2.yml']
+  workflow_dispatch: # "Run workflow" button: rebuild and redeploy without a code change
 
 jobs:
   lint-and-test:
@@ -26,15 +27,26 @@ jobs:
       - run: npm run build
       - run: npm run test
 
-  # CI ends here: on a push (not a PR) the tested commit is built and pushed to ECR.
-  # Skipped until the AWS side exists - set the repo variables AWS_ROLE_ARN and AWS_REGION
-  # (see infra/terraform/README.md). Deploying the image (CD) is a later step.
+  # CI: on a push or manual run (not a PR) the tested commit is built and pushed to ECR.
+  # Skipped until the AWS side exists - repo variables AWS_ROLE_ARN and AWS_REGION
+  # (see infra/terraform/README.md).
   build-and-push:
     needs: lint-and-test
-    if: github.event_name == 'push' && vars.AWS_ROLE_ARN != ''
+    if: github.event_name != 'pull_request' && vars.AWS_ROLE_ARN != ''
     permissions:
       contents: read
       id-token: write
     uses: ./.github/workflows/_build-push-ecr.yml
+    with:
+      service: nestjs
+
+  # CD: main only - the EC2 server switches nestjs to the image just pushed (deploy/deploy.sh).
+  deploy:
+    needs: build-and-push
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/_deploy-ec2.yml
     with:
       service: nestjs

@@ -90,6 +90,37 @@ data "aws_iam_policy_document" "push_to_ecr" {
   }
 }
 
+# CD: after pushing, CI tells the app server to deploy through SSM Run Command - no SSH,
+# no open port. Limited to instances tagged Project=vetautet and the stock shell document.
+data "aws_iam_policy_document" "deploy_via_ssm" {
+  statement {
+    actions   = ["ssm:SendCommand"]
+    resources = ["arn:aws:ec2:${var.region}:${data.aws_caller_identity.current.account_id}:instance/*"]
+    condition {
+      test     = "StringEquals"
+      variable = "ssm:resourceTag/Project"
+      values   = ["vetautet"]
+    }
+  }
+
+  statement {
+    actions   = ["ssm:SendCommand"]
+    resources = ["arn:aws:ssm:${var.region}::document/AWS-RunShellScript"]
+  }
+
+  # Reading results and finding the instance; these actions have no resource-level scoping.
+  statement {
+    actions   = ["ssm:ListCommandInvocations", "ssm:GetCommandInvocation", "ec2:DescribeInstances"]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "deploy_via_ssm" {
+  name   = "deploy-vetautet-via-ssm"
+  role   = aws_iam_role.github_actions.id
+  policy = data.aws_iam_policy_document.deploy_via_ssm.json
+}
+
 resource "aws_iam_role_policy" "push_to_ecr" {
   name   = "push-to-vetautet-ecr"
   role   = aws_iam_role.github_actions.id

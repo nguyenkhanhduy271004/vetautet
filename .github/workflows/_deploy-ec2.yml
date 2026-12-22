@@ -1,0 +1,64 @@
+# Reusable CD job: tell the EC2 app server to run deploy.sh for one service at this commit.
+# Goes through SSM Run Command - the server has no SSH port open and CI holds no SSH key.
+# Permission: the vetautet-github-actions role's deploy-vetautet-via-ssm policy (infra/terraform/ci).
+name: deploy to EC2
+
+on:
+  workflow_call:
+    inputs:
+      service:
+        description: java | nestjs | fe
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Log in to AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Deploy ${{ inputs.service }} @ ${{ github.sha }}
+        env:
+          SERVICE: ${{ inputs.service }}
+          TAG: ${{ github.sha }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          set -euo pipefail
+          IID=$(aws ec2 describe-instances \
+            --filters Name=tag:Name,Values=vetautet-app Name=instance-state-name,Values=running \
+            --query 'Reservations[0].Instances[0].InstanceId' --output text)
+          if [ "$IID" = "None" ] || [ -z "$IID" ]; then
+            # Stopped to save money: not an error. Start it and re-run this job (or deploy.sh) later.
+            echo "::warning::vetautet-app is not running - image pushed, deploy skipped"
+            exit 0
+          fi
+
+          # First deploy on a fresh server clones the repo (public) to get deploy/.
+          SCRIPT="test -d /opt/vetautet/.git || { dnf install -y -q git && git clone --quiet --depth 1 $REPO_URL /opt/vetautet; }
+          bash /opt/vetautet/deploy/deploy.sh $SERVICE $TAG"
+          PARAMS=$(jq -n --arg s "$SCRIPT" '{commands: [$s]}')
+
+          CMD=$(aws ssm send-command --instance-ids "$IID" --document-name AWS-RunShellScript \
+            --comment "deploy $SERVICE $TAG" --timeout-seconds 900 \
+            --parameters "$PARAMS" --query Command.CommandId --output text)
+          echo "SSM command $CMD on $IID"
+
+          STATUS=Pending
+          for _ in $(seq 1 180); do
+            STATUS=$(aws ssm get-command-invocation --command-id "$CMD" --instance-id "$IID" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case "$STATUS" in Pending|InProgress|Delayed) sleep 5 ;; *) break ;; esac
+          done
+
+          aws ssm get-command-invocation --command-id "$CMD" --instance-id "$IID" \
+            --query '[StandardOutputContent, StandardErrorContent]' --output text
+          echo "status: $STATUS"
+          [ "$STATUS" = "Success" ]
