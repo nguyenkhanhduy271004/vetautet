@@ -3,8 +3,9 @@
 ```
 infra/terraform/
 ├── bootstrap/   S3 bucket chứa state của mọi config khác (state của chính nó để local)
-└── ci/          ECR, GitHub OIDC provider, IAM role cho CI   (state: s3://vetautet-tfstate-231266553307/ci/)
-    (sau này: network/, app/ cho phần CD)
+├── ci/          ECR, GitHub OIDC provider, IAM role cho CI   (state: s3://…/ci/)
+└── network/     VPC 10.20.0.0/16, 2 subnet public + 2 private (2 AZ), IGW, route table   (state: s3://…/network/)
+    (sau này: app/ cho EC2)
 ```
 
 ## Cài công cụ (Windows, làm 1 lần)
