@@ -30,7 +30,7 @@ File `ci-bootstrap.yml` tạo:
 Làm trên console:
 
 1. CloudFormation → **Create stack** → *With new resources* → **Upload a template file** → chọn `infra/aws/ci-bootstrap.yml`.
-2. Stack name: `vetautet-ci`. Giữ nguyên tham số. Nếu tài khoản đã có GitHub OIDC provider thì đặt `CreateOidcProvider = false`.
+2. Stack name: `vetautet-ci`. Giữ nguyên tham số. `GitHubSubjectPrefix` phải khớp với tiền tố `sub` trong token OIDC của repo. Repo này dùng *immutable subject* của GitHub (`repo:owner@id/repo@id`) chứ không phải `repo:owner/repo`. Xem giá trị bằng `gh api repos/OWNER/REPO/actions/oidc/customization/sub`, trường `sub_claim_prefix`. Nếu tài khoản đã có GitHub OIDC provider thì đặt `CreateOidcProvider = false`.
 3. Ở bước cuối, tick *I acknowledge that AWS CloudFormation might create IAM resources with custom names* → Submit.
 4. Khi stack báo `CREATE_COMPLETE`, mở tab **Outputs** và copy `RoleArn`.
 

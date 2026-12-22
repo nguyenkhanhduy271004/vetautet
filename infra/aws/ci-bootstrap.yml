@@ -4,10 +4,14 @@ Description: >
   GitHub Actions assumes through OIDC to push to them (no long-lived AWS keys in GitHub).
 
 Parameters:
-  GitHubRepo:
+  GitHubSubjectPrefix:
     Type: String
-    Default: nguyenkhanhduy271004/vetautet
-    Description: owner/repo allowed to assume the role
+    Default: repo:nguyenkhanhduy271004@149454856/vetautet@1502990297
+    Description: >
+      Start of the "sub" claim in this repo's GitHub OIDC tokens. This repo uses GitHub's
+      immutable subject (owner@ownerId/repo@repoId), so a renamed or re-created repo with the same
+      name cannot assume the role. Check it with
+      gh api repos/OWNER/REPO/actions/oidc/customization/sub  (field sub_claim_prefix).
   CreateOidcProvider:
     Type: String
     AllowedValues: ['true', 'false']
@@ -82,10 +86,10 @@ Resources:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
               StringLike:
                 token.actions.githubusercontent.com:sub:
-                  - !Sub repo:${GitHubRepo}:ref:refs/heads/main
-                  - !Sub repo:${GitHubRepo}:ref:refs/heads/develop
-                  - !Sub repo:${GitHubRepo}:ref:refs/heads/release/*
-                  - !Sub repo:${GitHubRepo}:ref:refs/tags/v*
+                  - !Sub ${GitHubSubjectPrefix}:ref:refs/heads/main
+                  - !Sub ${GitHubSubjectPrefix}:ref:refs/heads/develop
+                  - !Sub ${GitHubSubjectPrefix}:ref:refs/heads/release/*
+                  - !Sub ${GitHubSubjectPrefix}:ref:refs/tags/v*
       Policies:
         - PolicyName: push-to-vetautet-ecr
           PolicyDocument:
