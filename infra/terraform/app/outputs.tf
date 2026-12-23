@@ -3,8 +3,8 @@ output "instance_id" {
 }
 
 output "public_ip" {
-  description = "Changes on every stop/start until an Elastic IP is attached"
-  value       = aws_instance.app.public_ip
+  description = "Elastic IP: fixed across stop/start; the DNS records point here"
+  value       = aws_eip.app.public_ip
 }
 
 output "security_group_id" {

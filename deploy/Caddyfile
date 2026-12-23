@@ -1,12 +1,11 @@
-# One public entry point on :80.
-#   /api/*  -> NestJS (prefix stripped: NestJS serves /auth, /orders ... at its root)
-#   rest    -> Next.js
-# The FE is built with NEXT_PUBLIC_API_URL=/api, so the browser calls the same host and port:
-# no CORS, and the server's IP can change (stop/start) without rebuilding the FE.
-# HTTPS: replace ":80" with a domain name and Caddy fetches a Let's Encrypt certificate itself.
-:80 {
+# Caddy obtains and renews the TLS certificates itself (Let's Encrypt, HTTP-01 challenge on :80),
+# and redirects http:// to https://. Certificates are kept in the caddy-data volume.
+# DNS (Mat Bao): A records for duynk.asia and vetautet.duynk.asia -> the Elastic IP.
+
+vetautet.duynk.asia {
 	encode zstd gzip
 
+	# NestJS has no /api prefix; the FE was built with NEXT_PUBLIC_API_URL=/api
 	handle_path /api/* {
 		reverse_proxy nestjs:3000
 	}
@@ -14,4 +13,9 @@
 	handle {
 		reverse_proxy fe:3000
 	}
+}
+
+# Bare domain: reserved for later projects; until then send visitors to this one.
+duynk.asia {
+	redir https://vetautet.duynk.asia{uri}
 }
