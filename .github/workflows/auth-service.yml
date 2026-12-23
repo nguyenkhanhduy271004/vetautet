@@ -1,0 +1,53 @@
+name: auth-service CI
+
+on:
+  pull_request:
+    paths: ['services/auth-service/**', 'proto/**', '.github/workflows/auth-service.yml', '.github/workflows/_build-push-ecr.yml', '.github/workflows/_deploy-ec2.yml']
+  push:
+    branches: [develop, 'release/**', main]
+    tags: ['v*']
+    paths: ['services/auth-service/**', 'proto/**', '.github/workflows/auth-service.yml', '.github/workflows/_build-push-ecr.yml', '.github/workflows/_deploy-ec2.yml']
+  workflow_dispatch: # "Run workflow" button: rebuild and redeploy without a code change
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/auth-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/auth-service/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run test
+
+  # CI: on a push or manual run (not a PR) the tested commit is built and pushed to ECR.
+  # Skipped until the AWS side exists - repo variables AWS_ROLE_ARN and AWS_REGION
+  # (see infra/terraform/README.md).
+  build-and-push:
+    needs: lint-and-test
+    if: github.event_name != 'pull_request' && vars.AWS_ROLE_ARN != ''
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/_build-push-ecr.yml
+    with:
+      service: auth
+      context: services/auth-service
+
+  # CD: main only - the EC2 server switches auth to the image just pushed (deploy/deploy.sh).
+  deploy:
+    needs: build-and-push
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/_deploy-ec2.yml
+    with:
+      service: auth

@@ -1,0 +1,121 @@
+syntax = "proto3";
+
+package vetautet.auth;
+
+option java_multiple_files = true;
+option java_package = "com.vetautet.ddd.grpc.auth";
+option java_outer_classname = "AuthProto";
+
+// Implemented by auth-service, the only owner of accounts, passwords and tokens.
+// Errors carry a translation key (e.g. "auth.invalid_credentials") in the status details.
+
+// Called by the BFF on behalf of someone signing in or out.
+service AuthService {
+  rpc Register (RegisterRequest) returns (Session);
+  rpc Login (LoginRequest) returns (Session);
+  // Rotates the refresh token: the one sent stops working.
+  rpc Refresh (RefreshTokenRequest) returns (Session);
+  rpc Logout (RefreshTokenRequest) returns (LogoutResponse);
+}
+
+// GetUserById and GetUsersByIds are also called by the order service, to confirm a user still
+// exists and is active before committing a reservation.
+service AuthUserService {
+  rpc GetUserById (GetUserByIdRequest) returns (UserInfo);
+  rpc GetUsersByIds (GetUsersByIdsRequest) returns (GetUsersByIdsResponse);
+  rpc GetUserByUsername (GetUserByUsernameRequest) returns (UserInfo);
+
+  rpc GetAccount (GetUserByIdRequest) returns (Account);
+  rpc UpdateEmail (UpdateEmailRequest) returns (Account);
+  rpc UpdateAvatar (UpdateAvatarRequest) returns (Account);
+
+  // The three below need the "x-admin-token" metadata.
+  rpc AdminListAccounts (AdminListAccountsRequest) returns (AccountList);
+  rpc AdminUpdateRole (AdminUpdateRoleRequest) returns (Account);
+  rpc AdminUpdateActive (AdminUpdateActiveRequest) returns (Account);
+}
+
+message RegisterRequest {
+  string username = 1;
+  string password = 2;
+  string email = 3; // empty = none
+}
+
+message LoginRequest {
+  string username = 1;
+  string password = 2;
+}
+
+message RefreshTokenRequest {
+  string refresh_token = 1;
+}
+
+message LogoutResponse {}
+
+message Session {
+  string access_token = 1;
+  string refresh_token = 2;
+  Account user = 3;
+}
+
+message Account {
+  int64 id = 1;
+  string username = 2;
+  string email = 3;       // empty = none
+  string role = 4;        // USER | ADMIN
+  bool active = 5;
+  string avatar_path = 6; // empty = none
+  string created_at = 7;  // ISO 8601, UTC
+  string updated_at = 8;
+}
+
+message AccountList {
+  repeated Account accounts = 1;
+}
+
+message UpdateEmailRequest {
+  int64 user_id = 1;
+  string email = 2; // empty removes it
+}
+
+message UpdateAvatarRequest {
+  int64 user_id = 1;
+  string avatar_path = 2;
+}
+
+message AdminListAccountsRequest {}
+
+message AdminUpdateRoleRequest {
+  int64 user_id = 1;
+  string role = 2;
+}
+
+message AdminUpdateActiveRequest {
+  int64 user_id = 1;
+  bool active = 2;
+}
+
+message GetUserByIdRequest {
+  int64 user_id = 1;
+}
+
+message GetUsersByIdsRequest {
+  repeated int64 user_ids = 1;
+}
+
+message GetUserByUsernameRequest {
+  string username = 1;
+}
+
+message UserInfo {
+  int64 id = 1;
+  string username = 2;
+  string email = 3;
+  string role = 4;
+  bool found = 5;
+  bool active = 6;
+}
+
+message GetUsersByIdsResponse {
+  repeated UserInfo users = 1;
+}

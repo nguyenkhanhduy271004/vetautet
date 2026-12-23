@@ -1,0 +1,56 @@
+name: web CI
+
+on:
+  pull_request:
+    paths: ['apps/web/**', 'proto/**', '.github/workflows/web.yml', '.github/workflows/_build-push-ecr.yml', '.github/workflows/_deploy-ec2.yml']
+  push:
+    branches: [develop, 'release/**', main]
+    tags: ['v*']
+    paths: ['apps/web/**', 'proto/**', '.github/workflows/web.yml', '.github/workflows/_build-push-ecr.yml', '.github/workflows/_deploy-ec2.yml']
+  workflow_dispatch: # "Run workflow" button: rebuild and redeploy without a code change
+
+jobs:
+  lint-and-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test --if-present
+      - run: npm run build
+
+  # CI: on a push or manual run (not a PR) the tested commit is built and pushed to ECR.
+  # Skipped until the AWS side exists - repo variables AWS_ROLE_ARN and AWS_REGION
+  # (see infra/terraform/README.md).
+  build-and-push:
+    needs: lint-and-build
+    if: github.event_name != 'pull_request' && vars.AWS_ROLE_ARN != ''
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/_build-push-ecr.yml
+    with:
+      service: fe
+      context: apps/web
+      # NEXT_PUBLIC_* is baked into the JS bundle at build time, so the API URL is a build arg
+      build-args: |
+        NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || 'http://localhost:3002' }}
+
+  # CD: main only - the EC2 server switches fe to the image just pushed (deploy/deploy.sh).
+  deploy:
+    needs: build-and-push
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/_deploy-ec2.yml
+    with:
+      service: fe

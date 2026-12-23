@@ -1,0 +1,7 @@
+*.md
+.env*
+.git/
+.gitignore
+dist
+node_modules
+*.tsbuildinfo

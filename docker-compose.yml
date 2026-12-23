@@ -3,14 +3,14 @@ networks:
     driver: bridge
 
 services:
-  # ---- Java order service's own infra (unchanged from java/environment/docker-compose-dev.yml,
+  # ---- Java order service's own infra (unchanged from services/order-service/environment/docker-compose-dev.yml,
   #      just relocated so one compose file can bring up the whole platform) ----
   mysql:
     image: mysql:8.0
     container_name: vetautet-java-mysql
     volumes:
-      - ./java/environment/data/db_data:/var/lib/mysql
-      - ./java/environment/mysql/init:/docker-entrypoint-initdb.d/
+      - ./services/order-service/environment/data/db_data:/var/lib/mysql
+      - ./services/order-service/environment/mysql/init:/docker-entrypoint-initdb.d/
     command: [
       '--character-set-server=utf8mb4',
       '--collation-server=utf8mb4_unicode_ci',
@@ -98,7 +98,7 @@ services:
     image: elasticsearch:7.17.25
     container_name: vetautet-elasticsearch
     volumes:
-      - ./java/environment/elk/elasticsearch.yml:/usr/share/elasticsearch/config/elasticsearch.yml
+      - ./services/order-service/environment/elk/elasticsearch.yml:/usr/share/elasticsearch/config/elasticsearch.yml
     ports:
       - "9200:9200"
       - "9300:9300"
@@ -112,8 +112,8 @@ services:
     image: logstash:7.17.25
     container_name: vetautet-logstash
     volumes:
-      - ./java/environment/elk/logstash.yml:/usr/share/logstash/config/logstash.yml
-      - ./java/environment/elk/pipeline:/usr/share/logstash/pipeline
+      - ./services/order-service/environment/elk/logstash.yml:/usr/share/logstash/config/logstash.yml
+      - ./services/order-service/environment/elk/pipeline:/usr/share/logstash/pipeline
     ports:
       - "5044:5044"
       - "5003:5000/tcp"
@@ -130,7 +130,7 @@ services:
     image: kibana:7.17.25
     container_name: vetautet-kibana
     volumes:
-      - ./java/environment/elk/kibana.yml:/usr/share/kibana/config/kibana.yml
+      - ./services/order-service/environment/elk/kibana.yml:/usr/share/kibana/config/kibana.yml
     ports:
       - "5601:5601"
     environment:
@@ -145,8 +145,8 @@ services:
     container_name: vetautet-prometheus
     restart: unless-stopped
     volumes:
-      - ./java/environment/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
-      - ./java/environment/data/prometheus_data:/prometheus
+      - ./services/order-service/environment/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./services/order-service/environment/data/prometheus_data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
@@ -162,7 +162,7 @@ services:
       - GF_SECURITY_ADMIN_PASSWORD=admin
       - GF_USERS_ALLOW_SIGN_UP=false
     volumes:
-      - ./java/environment/grafana-storage:/var/lib/grafana
+      - ./services/order-service/environment/grafana-storage:/var/lib/grafana
     ports:
       - "3030:3000" # remapped: 3000 is the NestJS gateway in this unified stack
     networks:
@@ -184,7 +184,7 @@ services:
   # ---- Application services ----
   java:
     build:
-      context: ./java
+      context: ./services/order-service
       dockerfile: Dockerfile
     container_name: vetautet-java
     environment:
@@ -195,7 +195,7 @@ services:
       REDIS_PORT: "6379"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       GRPC_SERVER_PORT: "6565"
-      NEST_GRPC_ADDRESS: static://nestjs:50051
+      AUTH_GRPC_ADDRESS: static://auth:50051
       VETAUTET_ADMIN_TOKEN: ${VETAUTET_ADMIN_TOKEN:-dev-admin-token}
       LOGSTASH_HOST: logstash
       LOGSTASH_PORT: "5044"
@@ -209,14 +209,13 @@ services:
     networks:
       - vetautet-network
 
-  nestjs:
+  auth:
     build:
-      context: ./nestjs
+      context: ./services/auth-service
       dockerfile: Dockerfile
-    container_name: vetautet-nestjs
+    container_name: vetautet-auth
     environment:
       NODE_ENV: ${NODE_ENV:-dev}
-      PORT: "3000"
       GRPC_SERVER_PORT: "50051"
       DB_HOST: mysql-auth
       DB_PORT: "3306"
@@ -227,6 +226,27 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-access-secret-change-me}
       JWT_ACCESS_EXPIRES_IN: 15m
       JWT_REFRESH_EXPIRES_DAYS: "7"
+      VETAUTET_ADMIN_TOKEN: ${VETAUTET_ADMIN_TOKEN:-dev-admin-token}
+      LOGSTASH_HOST: logstash
+      LOGSTASH_PORT: "5044"
+    ports:
+      - "50051:50051"
+    restart: on-failure # MySQL may still be starting
+    depends_on:
+      - mysql-auth
+    networks:
+      - vetautet-network
+
+  nestjs:
+    build:
+      context: ./apps/bff
+      dockerfile: Dockerfile
+    container_name: vetautet-nestjs
+    environment:
+      NODE_ENV: ${NODE_ENV:-dev}
+      PORT: "3000"
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-access-secret-change-me}
+      AUTH_GRPC_URL: auth:50051
       JAVA_GRPC_URL: java:6565
       NOTIFY_DATABASE_URL: postgres://vetautet:vetautet@postgres-notify:5432/vetautet_notify
       KAFKA_BROKERS: kafka:9092
@@ -239,11 +259,10 @@ services:
       LOGSTASH_PORT: "5044"
     ports:
       - "3002:3000" # host 3000 collided with an unrelated process already running on this machine
-      - "50051:50051"
     volumes:
       - nestjs-models:/app/.cache/models # the embedding model (~120 MB) downloads once
     depends_on:
-      - mysql-auth
+      - auth
       - java
       - postgres-notify
       - kafka
@@ -252,7 +271,7 @@ services:
 
   fe:
     build:
-      context: ./fe
+      context: ./apps/web
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_URL: http://localhost:3002

@@ -46,7 +46,7 @@ terraform apply
 | **provider** | `hashicorp/aws`: plugin nói chuyện với AWS API |
 | **resource** | thứ Terraform tạo và quản lý (`aws_ecr_repository`…) |
 | **data** | thứ chỉ đọc (`aws_caller_identity` lấy account ID) |
-| **for_each** | 1 khối code, 3 repo ECR, từ `var.services` |
+| **for_each** | 1 khối code, 4 repo ECR, từ `var.services` |
 | **state** | Terraform ghi nhớ tài nguyên nào ứng với code nào. `ci/` lưu state trên S3 (có versioning nên quay lại bản cũ được). `bootstrap/` để local |
 | **backend** | nơi lưu state (`backend.tf`). Đổi backend thì chạy `terraform init -migrate-state` |
 | **lock** | `use_lockfile = true`: khi một người đang `apply`, người khác (hoặc CI) phải chờ |

@@ -7,16 +7,16 @@
 Tìm chuyến, chọn ghế, giữ chỗ và thanh toán trong vài bước. Vé điện tử có mã QR cho từng hành khách.
 Hệ thống chịu được lượng truy cập lớn lúc mở bán vé Tết.
 
-![Next.js](https://img.shields.io/badge/Web-Next.js-000000?logo=nextdotjs)
-![React Native](https://img.shields.io/badge/Mobile-React%20Native%20%2F%20Expo-0B3D91?logo=expo)
-![NestJS](https://img.shields.io/badge/Gateway-NestJS-E0234E?logo=nestjs)
-![Spring Boot](https://img.shields.io/badge/Order-Spring%20Boot-6DB33F?logo=springboot)
-![Kafka](https://img.shields.io/badge/Kafka-231F20?logo=apachekafka)
-![Redis](https://img.shields.io/badge/Redis-DC382D?logo=redis&logoColor=white)
-![MySQL](https://img.shields.io/badge/MySQL-4479A1?logo=mysql&logoColor=white)
-![gRPC](https://img.shields.io/badge/gRPC-244c5a)
+<picture><img src="https://img.shields.io/badge/Web-Next.js-000000?logo=nextdotjs" alt="Next.js"/></picture>
+<picture><img src="https://img.shields.io/badge/Mobile-React%20Native%20%2F%20Expo-0B3D91?logo=expo" alt="React Native"/></picture>
+<picture><img src="https://img.shields.io/badge/BFF%20%2B%20Auth-NestJS-E0234E?logo=nestjs" alt="NestJS"/></picture>
+<picture><img src="https://img.shields.io/badge/Order-Spring%20Boot-6DB33F?logo=springboot" alt="Spring Boot"/></picture>
+<picture><img src="https://img.shields.io/badge/Kafka-231F20?logo=apachekafka" alt="Kafka"/></picture>
+<picture><img src="https://img.shields.io/badge/Redis-DC382D?logo=redis&amp;logoColor=white" alt="Redis"/></picture>
+<picture><img src="https://img.shields.io/badge/MySQL-4479A1?logo=mysql&amp;logoColor=white" alt="MySQL"/></picture>
+<picture><img src="https://img.shields.io/badge/gRPC-244c5a" alt="gRPC"/></picture>
 
-![VéTàuTết: web và mobile](docs/screenshots/showcase.png)
+<picture><img src="docs/screenshots/showcase.png" alt="VéTàuTết: web và mobile"/></picture>
 
 </div>
 
@@ -25,6 +25,7 @@ Hệ thống chịu được lượng truy cập lớn lúc mở bán vé Tết.
 - [Tính năng nổi bật](#tính-năng-nổi-bật)
 - [Giao diện mobile](#giao-diện-mobile)
 - [Giao diện web](#giao-diện-web)
+- [Trang quản trị](#trang-quản-trị)
 - [Trợ lý chatbot](#trợ-lý-chatbot)
 - [Kiến trúc](#kiến-trúc)
 - [Cấu trúc thư mục](#cấu-trúc-thư-mục)
@@ -35,61 +36,161 @@ Hệ thống chịu được lượng truy cập lớn lúc mở bán vé Tết.
 
 | | Tính năng | Mô tả |
 |---|---|---|
-| 🔎 | **Tìm chuyến thông minh** | Chọn ga có tìm kiếm không dấu, lịch giá thấp nhất theo ngày, dải giá ±3 ngày, lọc theo hạng ghế, giờ đi, khoảng giá và sắp xếp |
-| 💺 | **Sơ đồ ghế realtime** | Ghế trống/đã đặt lấy trực tiếp từ Redis. Có thể để hệ thống tự xếp chỗ. Ghế vừa bị người khác đặt sẽ được báo ngay |
-| ⏱️ | **Giữ chỗ khi đặt** | Đơn giữ chỗ 15 phút kèm đồng hồ đếm ngược. Hết hạn thì tự hủy và trả ghế. Có idempotency key để không bị trừ tiền 2 lần |
-| ⚡ | **Flash Sale** | Giá vé Flash Sale theo khung giờ mở bán. Tồn kho được nạp sẵn (warm-up) vào Redis để chịu tải lúc cao điểm |
-| 💳 | **Thanh toán đa kênh** | VNPAY/QR, MoMo, thẻ ATM/Visa/Master, tiền mặt. Tiến trình Saga hiển thị 5 bước: Tạo đơn → Thanh toán → Giữ chỗ → Phát hành → Hoàn tất |
+| 🔎 | **Tìm chuyến thông minh** | Chọn ga bằng tìm kiếm không dấu hoặc bản đồ 63 tỉnh thành (chọn tỉnh quê là ra ga gần nhất), lịch giá thấp nhất theo ngày, dải giá ±3 ngày, lọc theo hạng ghế, giờ đi, khoảng giá và sắp xếp |
+| 💺 | **Sơ đồ ghế realtime** | Vẽ theo toa như sơ đồ của đường sắt: ghế đánh số zíc zắc, giường nằm chia khoang và tầng. Ghế trống/đã đặt lấy trực tiếp từ Redis. Có thể để hệ thống tự xếp chỗ. Ghế vừa bị người khác đặt sẽ được báo ngay |
+| ⏱️ | **Giữ chỗ khi đặt** | Đơn giữ chỗ 15 phút kèm đồng hồ đếm ngược. Hết hạn thì tự hủy và trả ghế. Có idempotency key để bấm hai lần vẫn chỉ ra một đơn |
+| ⚡ | **Flash sale và sự kiện** | Admin tạo chương trình, chọn hạng ghế, hẹn giờ. Trang chủ hiện đồng hồ đếm ngược, giá giảm tính ở máy chủ |
+| 💳 | **Thanh toán (giả lập)** | Chọn được VNPAY/QR, MoMo, thẻ, tiền mặt, nhưng **chưa nối cổng thanh toán thật**: hệ thống luôn báo thành công và không trừ tiền. Tiến trình Saga hiển thị 5 bước: Tạo đơn → Thanh toán → Giữ chỗ → Phát hành → Hoàn tất |
 | 🎫 | **Vé điện tử QR** | Mỗi hành khách một mã QR. Có thể chia sẻ vé và theo dõi mã vận đơn nếu nhận vé qua bưu điện |
 | 📱 | **Ứng dụng mobile** | React Native (Expo) cho Android, iOS và web, giao diện thiết kế riêng cho mùa Tết |
 | 🤖 | **Trợ lý chatbot (Graph RAG)** | Trả lời về chính sách, tra chuyến và chỗ trống trực tiếp, xem đơn của chính khách. Truy hồi trên đồ thị tri thức trong Postgres với embedding chạy local |
-| 🛠️ | **Trang quản trị** | Theo dõi Saga, tồn kho, quản lý người dùng, thông báo realtime (SSE) và chỉnh sửa bản dịch i18n |
-| 🌐 | **Song ngữ** | Tiếng Việt / English trên web và trong thông báo lỗi của API |
+| 🛠️ | **Trang quản trị** | Thống kê doanh thu, tra cứu đơn, khuyến mãi, người dùng, thông báo realtime (SSE), kho tri thức chatbot và bản dịch |
+| 🌐 | **Song ngữ** | Tiếng Việt / English trên web, mobile và trong thông báo lỗi của API |
 
 ## Giao diện mobile
 
-![Luồng đặt vé trên mobile](docs/screenshots/mobile-flow.png)
+Bấm vào ảnh để phóng to ngay tại chỗ.
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/mobile-login.png" width="200"/><br/><b>Đăng nhập</b></td>
-    <td align="center"><img src="docs/screenshots/mobile-home.png" width="200"/><br/><b>Trang chủ</b></td>
-    <td align="center"><img src="docs/screenshots/mobile-calendar.png" width="200"/><br/><b>Lịch giá vé</b></td>
-    <td align="center"><img src="docs/screenshots/mobile-results.png" width="200"/><br/><b>Kết quả tìm kiếm</b></td>
+    <td align="center" valign="top"><details><summary><picture><img src="docs/screenshots/mobile-login.png" width="190" alt=""/></picture><br/><b>Đăng nhập</b></summary><picture><img src="docs/screenshots/mobile-login.png" width="390" alt=""/></picture></details></td>
+    <td align="center" valign="top"><details><summary><picture><img src="docs/screenshots/mobile-home.png" width="190" alt=""/></picture><br/><b>Trang chủ</b></summary><picture><img src="docs/screenshots/mobile-home.png" width="390" alt=""/></picture></details></td>
+    <td align="center" valign="top"><details><summary><picture><img src="docs/screenshots/mobile-calendar.png" width="190" alt=""/></picture><br/><b>Lịch giá vé</b></summary><picture><img src="docs/screenshots/mobile-calendar.png" width="390" alt=""/></picture></details></td>
+    <td align="center" valign="top"><details><summary><picture><img src="docs/screenshots/mobile-results.png" width="190" alt=""/></picture><br/><b>Kết quả tìm kiếm</b></summary><picture><img src="docs/screenshots/mobile-results.png" width="390" alt=""/></picture></details></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/mobile-seat.png" width="200"/><br/><b>Chọn ghế</b></td>
-    <td align="center"><img src="docs/screenshots/mobile-passengers.png" width="200"/><br/><b>Thông tin hành khách</b></td>
-    <td align="center"><img src="docs/screenshots/mobile-payment.png" width="200"/><br/><b>Thanh toán, giữ chỗ</b></td>
-    <td align="center"><img src="docs/screenshots/mobile-ticket.png" width="200"/><br/><b>Vé điện tử QR</b></td>
+    <td align="center" valign="top"><details><summary><picture><img src="docs/screenshots/mobile-seat.png" width="190" alt=""/></picture><br/><b>Chọn ghế</b></summary><picture><img src="docs/screenshots/mobile-seat.png" width="390" alt=""/></picture></details></td>
+    <td align="center" valign="top"><details><summary><picture><img src="docs/screenshots/mobile-passengers.png" width="190" alt=""/></picture><br/><b>Hành khách</b></summary><picture><img src="docs/screenshots/mobile-passengers.png" width="390" alt=""/></picture></details></td>
+    <td align="center" valign="top"><details><summary><picture><img src="docs/screenshots/mobile-payment.png" width="190" alt=""/></picture><br/><b>Thanh toán, giữ chỗ</b></summary><picture><img src="docs/screenshots/mobile-payment.png" width="390" alt=""/></picture></details></td>
+    <td align="center" valign="top"><details><summary><picture><img src="docs/screenshots/mobile-ticket.png" width="190" alt=""/></picture><br/><b>Vé điện tử QR</b></summary><picture><img src="docs/screenshots/mobile-ticket.png" width="390" alt=""/></picture></details></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/mobile-orders.png" width="200"/><br/><b>Vé của tôi</b></td>
-    <td align="center"><img src="docs/screenshots/mobile-account.png" width="200"/><br/><b>Tài khoản</b></td>
-    <td></td><td></td>
+    <td align="center" valign="top"><details><summary><picture><img src="docs/screenshots/mobile-orders.png" width="190" alt=""/></picture><br/><b>Vé của tôi</b></summary><picture><img src="docs/screenshots/mobile-orders.png" width="390" alt=""/></picture></details></td>
+    <td align="center" valign="top"><details><summary><picture><img src="docs/screenshots/mobile-account.png" width="190" alt=""/></picture><br/><b>Tài khoản</b></summary><picture><img src="docs/screenshots/mobile-account.png" width="390" alt=""/></picture></details></td>
   </tr>
 </table>
 
 ## Giao diện web
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/web-home.png"/><p align="center"><b>Trang chủ:</b> tìm chuyến và gợi ý tuyến</p></td>
-    <td width="50%"><img src="docs/screenshots/web-results.png"/><p align="center"><b>Kết quả:</b> lịch giá theo ngày, bộ lọc, sắp xếp</p></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/web-seat.png"/><p align="center"><b>Chọn ghế:</b> sơ đồ toa và tóm tắt đặt vé</p></td>
-    <td width="50%"><img src="docs/screenshots/web-checkout.png"/><p align="center"><b>Thanh toán:</b> tiến trình Saga và chi tiết vé</p></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/web-orders.png"/><p align="center"><b>Đơn hàng của tôi</b></p></td>
-    <td></td>
-  </tr>
-</table>
+Bấm vào từng dòng để mở ảnh.
+
+<details open>
+<summary><b>Trang chủ</b>: tìm chuyến và khuyến mãi đang chạy</summary>
+<br/>
+
+<picture><img src="docs/screenshots/web-home.png" alt=""/></picture>
+
+</details>
+
+<details>
+<summary><b>Bản đồ 63 tỉnh thành</b>: chọn tỉnh quê để ra ga gần nhất</summary>
+<br/>
+
+<picture><img src="docs/screenshots/web-map.png" alt=""/></picture>
+
+</details>
+
+<details>
+<summary><b>Kết quả</b>: lịch giá theo ngày, bộ lọc, sắp xếp</summary>
+<br/>
+
+<picture><img src="docs/screenshots/web-results.png" alt=""/></picture>
+
+</details>
+
+<details>
+<summary><b>Chọn ghế</b>: sơ đồ toa và tóm tắt đặt vé</summary>
+<br/>
+
+<picture><img src="docs/screenshots/web-seat.png" alt=""/></picture>
+
+</details>
+
+<details>
+<summary><b>Đơn hàng</b>: tiến trình Saga và chi tiết vé</summary>
+<br/>
+
+<picture><img src="docs/screenshots/web-checkout.png" alt=""/></picture>
+
+</details>
+
+<details>
+<summary><b>Đơn hàng của tôi</b>: trạng thái và lịch sử đặt vé</summary>
+<br/>
+
+<picture><img src="docs/screenshots/web-orders.png" alt=""/></picture>
+
+</details>
+
+## Trang quản trị
+
+Vào `/admin` bằng tài khoản có vai trò ADMIN. Bấm vào từng dòng để mở ảnh.
+
+<details open>
+<summary><b>Tổng quan</b>: doanh thu, vé bán, tỷ lệ thanh toán so với kỳ trước, biểu đồ theo ngày và theo tuyến, cảnh báo đơn đã thu tiền nhưng chưa có vé</summary>
+<br/>
+
+<picture><img src="docs/screenshots/admin-dashboard.png" alt=""/></picture>
+
+</details>
+
+<details>
+<summary><b>Đơn hàng</b>: tìm theo mã đơn, tên khách, số giấy tờ, tên đăng nhập; lọc theo ngày và trạng thái</summary>
+<br/>
+
+<picture><img src="docs/screenshots/admin-orders.png" alt=""/></picture>
+
+</details>
+
+<details>
+<summary><b>Khuyến mãi</b>: flash sale và sự kiện đặc biệt</summary>
+<br/>
+
+<picture><img src="docs/screenshots/admin-promotions.png" alt=""/></picture>
+
+</details>
+
+<details>
+<summary><b>Tạo, sửa khuyến mãi</b>: chọn hạng ghế, hẹn giờ, xem trước giá sau giảm, công bố hoặc gỡ xuống</summary>
+<br/>
+
+<picture><img src="docs/screenshots/admin-promotion-edit.png" alt=""/></picture>
+
+</details>
+
+<details>
+<summary><b>Người dùng</b>: đổi vai trò, khoá hoặc mở tài khoản</summary>
+<br/>
+
+<picture><img src="docs/screenshots/admin-users.png" alt=""/></picture>
+
+</details>
+
+<details>
+<summary><b>Thông báo</b>: đơn mới và thanh toán hiện ngay khi phát sinh</summary>
+<br/>
+
+<picture><img src="docs/screenshots/admin-notifications.png" alt=""/></picture>
+
+</details>
+
+<details>
+<summary><b>Ngôn ngữ</b>: sửa thông báo của máy chủ, tiếng Việt và tiếng Anh</summary>
+<br/>
+
+<picture><img src="docs/screenshots/admin-i18n.png" alt=""/></picture>
+
+</details>
+
+Giá giảm được tính ở Order service lúc tìm chuyến và lúc đặt vé, giá gốc trong DB không đổi.
+
+Các trang này cần `VETAUTET_ADMIN_TOKEN` giống nhau ở BFF, auth-service và order-service, nếu không sẽ báo 403.
+DB đã có từ trước cần chạy `services/order-service/environment/mysql/migrations/004_promotion.sql` **trước** khi chạy order-service bản mới.
 
 ## Trợ lý chatbot
 
-Khách hỏi bằng tiếng Việt tự nhiên trong khung chat ở góc màn hình. Trợ lý dùng **Gemini** với
+Khách hỏi bằng tiếng Việt tự nhiên trong khung chat ở góc màn hình (web) hoặc tab **Trợ lý** (mobile),
+không cần đăng nhập. Trợ lý dùng **Gemini** với
 function calling và tự chọn nguồn để trả lời:
 
 - **Chính sách** (trả vé, đổi vé, hành lý, ưu đãi, vé Tết…): tìm trên **đồ thị tri thức** (Graph RAG)
@@ -99,12 +200,21 @@ function calling và tự chọn nguồn để trả lời:
 
 Trợ lý không tự đặt, huỷ hay hoàn vé, và không bao giờ hỏi mật khẩu, OTP hay số thẻ.
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/chatbot-policy.png"/><p align="center"><b>Hỏi chính sách:</b> trả lời từ đồ thị tri thức</p></td>
-    <td width="50%"><img src="docs/screenshots/chatbot-trips.png"/><p align="center"><b>Hỏi chuyến:</b> giá và chỗ trống lấy trực tiếp</p></td>
-  </tr>
-</table>
+<details>
+<summary><b>Hỏi chính sách</b>: trả lời từ đồ thị tri thức</summary>
+<br/>
+
+<picture><img src="docs/screenshots/chatbot-policy.png" alt=""/></picture>
+
+</details>
+
+<details>
+<summary><b>Hỏi chuyến</b>: giá và chỗ trống lấy trực tiếp</summary>
+<br/>
+
+<picture><img src="docs/screenshots/chatbot-trips.png" alt=""/></picture>
+
+</details>
 
 ### Quản trị kho tri thức
 
@@ -115,12 +225,21 @@ Admin quản lý dữ liệu của trợ lý ở `/admin/knowledge`:
 - Dữ liệu vé (ga, tuyến, tàu, giờ chạy, khoảng giá) tự đồng bộ từ Java **mỗi giờ**, hoặc bấm "Đồng bộ dữ liệu vé".
 - Ô **Thử truy hồi** cho thấy trợ lý sẽ lấy những đoạn, thực thể và quan hệ nào cho một câu hỏi.
 
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/admin-knowledge.png"/><p align="center"><b>Danh sách tài liệu</b> và trạng thái nạp</p></td>
-    <td width="50%"><img src="docs/screenshots/admin-knowledge-retrieval.png"/><p align="center"><b>Thử truy hồi:</b> đoạn, thực thể và quan hệ trong đồ thị</p></td>
-  </tr>
-</table>
+<details>
+<summary><b>Danh sách tài liệu</b>: trạng thái nạp của từng tài liệu</summary>
+<br/>
+
+<picture><img src="docs/screenshots/admin-knowledge.png" alt=""/></picture>
+
+</details>
+
+<details>
+<summary><b>Thử truy hồi</b>: đoạn, thực thể và quan hệ trong đồ thị</summary>
+<br/>
+
+<picture><img src="docs/screenshots/admin-knowledge-retrieval.png" alt=""/></picture>
+
+</details>
 
 Chi tiết kỹ thuật ở mục [Chi tiết kỹ thuật](#chi-tiết-kỹ-thuật) bên dưới.
 
@@ -132,17 +251,21 @@ flowchart LR
     WEB["Web<br/>Next.js"]
     MOB["Mobile<br/>React Native / Expo"]
   end
-  WEB -- REST + JWT --> GW
-  MOB -- REST + JWT --> GW
-  subgraph Gateway
-    GW["NestJS API gateway<br/>Auth · JWT · i18n · SSE"]
-    AUTHDB[(mysql-auth)]
-    PG[(postgres-notify<br/>pg-boss)]
+  WEB -- REST + JWT --> BFF
+  MOB -- REST + JWT --> BFF
+  subgraph "BFF"
+    BFF["NestJS<br/>REST · kiểm tra JWT · i18n · chatbot · SSE"]
+    PG[(Postgres<br/>thông báo · chatbot · bản dịch)]
   end
-  GW --- AUTHDB
-  GW --- PG
-  GW -- gRPC order.proto --> JAVA
-  JAVA -- gRPC auth.proto --> GW
+  subgraph "Auth service"
+    AUTH["NestJS<br/>tài khoản · mật khẩu · cấp token"]
+    AUTHDB[(MySQL<br/>vetautet_auth)]
+  end
+  BFF --- PG
+  AUTH --- AUTHDB
+  BFF -- gRPC auth.proto --> AUTH
+  BFF -- gRPC order.proto --> JAVA
+  JAVA -- gRPC auth.proto --> AUTH
   subgraph "Order service"
     JAVA["Spring Boot<br/>DDD · Saga"]
     MYSQL[(MySQL<br/>bảng đơn theo tháng)]
@@ -152,15 +275,16 @@ flowchart LR
   JAVA --- MYSQL
   JAVA --- REDIS
   JAVA <--> KAFKA
-  KAFKA -- vetautet.order.events --> GW
+  KAFKA -- vetautet.order.events --> BFF
 ```
 
-- **Web và mobile** chỉ nói chuyện với **NestJS** qua REST/JSON, xác thực bằng JWT access token và refresh token xoay vòng.
-- **NestJS** là nơi duy nhất giữ thông tin đăng nhập và vai trò người dùng (DB `mysql-auth`). Nó xác thực JWT rồi chuyển `userId`/vai trò đã kiểm tra sang Java, nên Java không phải tin `userId` do client gửi lên.
-- **NestJS → Java** qua **gRPC** (`proto/order.proto`) cho mọi thao tác vé và đơn hàng.
-- **Java → NestJS** qua **gRPC** (`proto/auth.proto`): trước khi chốt giữ chỗ, Java hỏi lại xem người dùng còn tồn tại và còn hoạt động không. Đây là lớp bảo vệ bổ sung; nếu NestJS tạm thời không trả lời thì Java vẫn cho qua, vì yêu cầu đã được xác thực trước khi tới Java.
+- **Web và mobile** chỉ gọi **BFF** (backend for frontend) qua REST/JSON. BFF không giữ tài khoản hay đơn hàng: nó kiểm tra JWT, gọi các service bên trong qua gRPC và gộp dữ liệu theo màn hình, ví dụ `GET /home` trả cả ga và khuyến mãi trong một lần gọi.
+- **Auth service** là nơi duy nhất giữ tài khoản, mật khẩu, vai trò và refresh token. Nó cấp access token (15 phút) và refresh token xoay vòng. BFF tự kiểm tra chữ ký token nên không phải gọi sang đây ở mỗi request.
+- **Order service** hỏi auth-service xem người mua còn hoạt động không trước khi giữ chỗ. Nếu auth-service không trả lời thì đơn vẫn được nhận, vì BFF đã kiểm tra token trước đó.
+- **Khi auth-service dừng**: không đăng nhập hay đăng ký được (báo lỗi 503 rõ ràng), còn tìm chuyến và đặt vé của người đã đăng nhập vẫn chạy.
+- Mỗi service có database riêng, không service nào đọc bảng của service khác.
 - **Java** xử lý đơn theo **Saga** qua Kafka (thanh toán → giữ chỗ → phát hành vé). Tồn kho và ghế nằm trong Redis để chịu tải Flash Sale. Đơn hàng được lưu vào bảng tách theo tháng.
-- Log của NestJS và Java cùng đẩy về **ELK** (Logstash TCP 5044). Chỉ số đẩy về **Prometheus/Grafana**. **Dozzle** xem log container trực tiếp.
+- Log của các service cùng đẩy về **ELK** (Logstash TCP 5044). Chỉ số đẩy về **Prometheus/Grafana**. **Dozzle** xem log container trực tiếp.
 
 ## Cấu trúc thư mục
 
@@ -168,17 +292,24 @@ Toàn bộ dự án nằm trong **một repo duy nhất** (monorepo):
 
 ```
 vetautet/
-  fe/       Web khách hàng + trang quản trị (Next.js)
-  nestjs/   Auth + API gateway (NestJS)
-  java/     Order service: DDD + Saga/Kafka/Redis (Spring Boot, Maven multi-module)
-  mobile/   Ứng dụng khách hàng (React Native / Expo Router)
-  proto/    File .proto gốc (được chép vào nestjs/ và java/ để mỗi bên build độc lập)
-  docs/     Ảnh chụp giao diện cho README
-  .github/workflows/   CI riêng cho từng phần, chỉ chạy khi thư mục tương ứng thay đổi
+  apps/
+    web/                    Web khách hàng + trang quản trị (Next.js)
+    mobile/                 Ứng dụng khách hàng (React Native / Expo Router)
+    bff/                    Backend cho web và mobile: REST, chatbot, thông báo, bản dịch (NestJS)
+  services/
+    auth-service/           Tài khoản, đăng nhập, vai trò, cấp token (NestJS, chỉ gRPC)
+    order-service/          Vé, đơn hàng, khuyến mãi: DDD + Saga/Kafka/Redis (Spring Boot, Maven multi-module)
+  proto/                    File .proto gốc, chép vào từng service để mỗi bên build độc lập
+  deploy/                   Chạy trên EC2: compose, Caddy, script deploy
+  infra/terraform/          Hạ tầng AWS
+  docs/                     Ảnh chụp giao diện cho README
+  .github/workflows/        CI riêng cho từng phần, chỉ chạy khi thư mục tương ứng thay đổi
   docker-compose.yml (+ .dev/.test/.uat/.prod)   Dựng toàn bộ hệ thống ở máy local
 ```
 
-Lịch sử commit của các repo cũ `vetautet-fe`, `vetautet-nestjs`, `vetautet-java` được giữ nguyên khi gộp, nên `git log -- fe/` vẫn xem được toàn bộ quá trình phát triển.
+Tên khi deploy: web là `fe`, BFF là `nestjs`, order-service là `java`, auth-service là `auth` (tên ECR repo và service trong `deploy/docker-compose.yml`).
+
+Lịch sử commit của các repo cũ `vetautet-fe`, `vetautet-nestjs`, `vetautet-java` được giữ nguyên khi gộp. Xem lịch sử một file từ trước khi đổi thư mục bằng `git log --follow <file>`.
 
 ## Chạy dự án
 
@@ -196,7 +327,7 @@ Lần đầu build khá lâu (Maven + npm). Sau đó:
 | Dịch vụ | URL |
 |---|---|
 | Web | http://localhost:3001 |
-| NestJS API (gateway) | http://localhost:3002 |
+| BFF (API cho web và mobile) | http://localhost:3002 |
 | Java API (gọi thẳng, bỏ qua xác thực, chỉ để debug) | http://localhost:1122 |
 | Kibana | http://localhost:5601 |
 | Dozzle (log container) | http://localhost:9999 |
@@ -206,20 +337,20 @@ Lần đầu build khá lâu (Maven + npm). Sau đó:
 ### 2. Mobile
 
 ```bash
-cd mobile
+cd apps/mobile
 npm install
 npx expo start          # bấm a (Android), i (iOS), w (web) hoặc quét QR bằng Expo Go
 ```
 
 App tự gọi API ở cổng 3002 trên máy đang chạy Metro. Muốn chỉ định địa chỉ khác thì đặt `EXPO_PUBLIC_API_URL`.
-Chi tiết xem [mobile/README.md](mobile/README.md).
+Chi tiết xem [apps/mobile/README.md](apps/mobile/README.md).
 
 ### 3. Dữ liệu mẫu dịp Tết
 
 DB dev chỉ có vài chuyến cuối tháng 11/2026. Chạy script sau để thêm chuyến 03–06/02/2027:
 
 ```bash
-docker exec -i vetautet-java-mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" vetautet' < mobile/scripts/seed-tet-trips.sql
+docker exec -i vetautet-java-mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" vetautet' < apps/mobile/scripts/seed-tet-trips.sql
 ```
 
 Mã ga có trong dữ liệu: `SGN`, `HAN`, `DAD`, `HUE`, `NTR`.
@@ -239,12 +370,12 @@ Mã ga có trong dữ liệu: `SGN`, `HAN`, `DAD`, `HUE`, `NTR`.
 ### 5. Thử chatbot
 
 1. Lấy API key Gemini ở [Google AI Studio](https://aistudio.google.com/apikey) và thêm vào `.env` ở thư mục gốc
-   (khi chạy NestJS ngoài Docker thì đặt trong `nestjs/.env.dev`). Không commit file này.
+   (khi chạy NestJS ngoài Docker thì đặt trong `apps/bff/.env.dev`). Không commit file này.
    ```bash
    GEMINI_API_KEY=<key>
    ```
 2. Khởi động lại `nestjs`. Lần đầu NestJS tải model embedding (khoảng 120 MB) và tự nạp bộ chính sách mẫu.
-3. Đăng nhập bằng tài khoản thường, bấm **"Hỏi trợ lý"** ở góc phải dưới, thử hỏi
+3. Bấm **"Hỏi trợ lý"** ở góc phải dưới, thử hỏi
    "Trả vé Tết mất phí bao nhiêu?" hoặc "Có chuyến Sài Gòn đi Hà Nội ngày 04/02/2027 không?".
 
 ## Chi tiết kỹ thuật
@@ -270,12 +401,14 @@ Kho tri thức (schema kg trong postgres-notify), quản lý ở /admin/knowledg
 
 - NestJS tự chạy vòng lặp: gửi hội thoại cho Gemini, chạy tool model yêu cầu, gửi kết quả lại tới khi có
   câu trả lời. Lịch sử hội thoại lưu trong Postgres (`chat.message`).
-- Cấu hình trong `nestjs/.env.dev`: `GEMINI_API_KEY`, `GEMINI_MODEL` (mặc định `gemini-3.5-flash-lite`),
+- Cấu hình trong `apps/bff/.env.dev`: `GEMINI_API_KEY`, `GEMINI_MODEL` (mặc định `gemini-3.5-flash-lite`),
   `GEMINI_FALLBACK_MODEL` (dùng khi model chính báo quá tải).
 - Tool đơn hàng lấy user từ JWT, không từ câu chữ của model, nên không thể xem đơn người khác.
+- API chat nhận cả khách chưa đăng nhập: không có tool đơn hàng, giới hạn 30 câu hỏi mỗi 10 phút cho mỗi IP
+  (`CHAT_GUEST_LIMIT`).
 - `npm run kg:eval` đo truy hồi trên bộ câu hỏi mẫu (không cần DB hay API key). Hiện tại: Graph RAG
   đúng ở vị trí đầu 86%, top 4 là 100%; chỉ tìm theo vector là 74% và 91%.
-- Chi tiết cách viết tài liệu: [nestjs/knowledge/README.md](nestjs/knowledge/README.md).
+- Chi tiết cách viết tài liệu: [apps/bff/knowledge/README.md](apps/bff/knowledge/README.md).
 
 </details>
 
@@ -298,7 +431,7 @@ FE /admin (bell, toast, /admin/notifications) ◄── SSE GET /admin/notificat
 - Kafka và outbox giao *ít nhất một lần*; trùng lặp bị chặn bởi `singletonKey` của pg-boss và `event_key = TYPE:orderNumber` của bảng `admin_notification`.
 - Kafka dùng một consumer group cho mọi replica nestjs (mỗi sự kiện vào hàng đợi một lần); `pg_notify` mới là bước phát tới SSE của *mọi* replica.
 - Java nén Kafka bằng LZ4; nestjs đăng ký codec LZ4 (`kafka-lz4.codec.ts`) vì kafkajs không tự đọc được. Địa chỉ broker: `KAFKA_BROKERS`.
-- Code: `java/.../application/messaging/OrderEvent*.java`, `nestjs/src/notification/`, phía FE `fe/src/lib/sse-client.ts`, `fe/src/context/admin-notifications-context.tsx`, `fe/src/components/admin/`.
+- Code: `services/order-service/.../application/messaging/OrderEvent*.java`, `apps/bff/src/notification/`, phía FE `apps/web/src/lib/sse-client.ts`, `apps/web/src/context/admin-notifications-context.tsx`, `apps/web/src/components/admin/`.
 - Postgres chạy dưới tên `postgres-notify` (cổng host 5433); nestjs đọc `NOTIFY_DATABASE_URL`. Nếu Postgres hoặc Kafka tắt, gateway vẫn khởi động và thử lại pipeline ở nền.
 - Luồng SSE được đọc bằng `fetch` (không dùng `EventSource`) để gửi JWT trong header `Authorization`. Khi kết nối lại, client gửi `Last-Event-ID` và server phát lại các thông báo bị lỡ.
 - Trạng thái đã đọc dùng chung cho mọi admin (một hộp thư) và đồng bộ trực tiếp giữa các tab.
@@ -313,14 +446,14 @@ FE /admin (bell, toast, /admin/notifications) ◄── SSE GET /admin/notificat
 <details>
 <summary><b>i18n (Tiếng Việt / English)</b></summary>
 
-- **Backend (nestjs)**: chuỗi dịch nằm trong bảng `i18n_message` (`msg_key`, `locale`, `value`) của `mysql-auth`. Giá trị mặc định trong `nestjs/src/i18n/i18n.seed.ts` chỉ được thêm khi còn thiếu, nên bản đã sửa không bị ghi đè khi khởi động lại. Chuỗi được đọc từ cache trong bộ nhớ (nạp lại mỗi 60 giây và sau mỗi lần sửa).
+- **Backend (BFF)**: chuỗi dịch nằm trong bảng `i18n_message` (`msg_key`, `locale`, `value`) trong Postgres của BFF. Giá trị mặc định trong `apps/bff/src/i18n/i18n.seed.ts` chỉ được thêm khi còn thiếu, nên bản đã sửa không bị ghi đè khi khởi động lại. Chuỗi được đọc từ cache trong bộ nhớ (nạp lại mỗi 60 giây và sau mỗi lần sửa).
   - Ngôn ngữ của mỗi request: `?lang=en` > `X-Lang` > `Accept-Language` > `vi`.
   - Ném key thay vì câu chữ: `throw new NotFoundException('user.not_found')`, hoặc `new AppException(HttpStatus.BAD_REQUEST, 'user.username_taken', { username })` khi cần tham số. `I18nExceptionFilter` trả về `{ statusCode, error, code, message, errors? }`, trong đó `message` đã dịch và `code` là key cố định.
   - Validation: thêm `V` vào decorator của class-validator (`@MinLength(8, V)`) để có thông báo như "Mật khẩu phải có ít nhất 8 ký tự".
   - Lỗi nghiệp vụ của Java (`failureCode`) map sang `order.failure.<CODE>`; mã trạng thái gRPC map sang `grpc.*`.
   - API/UI quản trị: `GET /admin/i18n/messages?q=`, `PUT /admin/i18n/messages/:key`, `POST /admin/i18n/reload`, trang `/admin/i18n`.
-- **Web**: từ điển có kiểu ở `fe/src/i18n/messages/{vi,en}/<namespace>.ts` (vi là bản gốc; en được kiểm tra kiểu theo vi nên thiếu key sẽ lỗi build). Nút chuyển VI/EN lưu cookie, và mọi API call đều gửi `Accept-Language`.
-- **Mobile**: hiện chỉ có tiếng Việt.
+- **Web**: từ điển có kiểu ở `apps/web/src/i18n/messages/{vi,en}/<namespace>.ts` (vi là bản gốc; en được kiểm tra kiểu theo vi nên thiếu key sẽ lỗi build). Nút chuyển VI/EN lưu cookie, và mọi API call đều gửi `Accept-Language`.
+- **Mobile**: tiếng Việt và tiếng Anh, từ điển ở `apps/mobile/src/lib/messages.ts`.
 </details>
 
 <details>
@@ -328,20 +461,20 @@ FE /admin (bell, toast, /admin/notifications) ◄── SSE GET /admin/notificat
 
 `docker compose -f docker-compose.yml -f docker-compose.<env>.yml up -d` với `dev` / `test` / `uat` / `prod`.
 
-Mỗi phần có workflow riêng trong `.github/workflows/` (`fe.yml`, `nestjs.yml`, `java.yml`, `mobile.yml`), build và test ở mọi push và PR có sửa thư mục của phần đó:
-- Push lên `develop` deploy **dev + test**.
-- `release/*` deploy **uat**.
-- `main` hoặc tag `v*` deploy **prod**.
+Mỗi phần có workflow riêng trong `.github/workflows/` (`web.yml`, `bff.yml`, `auth-service.yml`, `order-service.yml`, `mobile.yml`), build và test ở PR và push có sửa thư mục của phần đó:
+- Push lên `develop`, `release/*`, `main` hoặc tag `v*`: build image và đẩy lên Amazon ECR (đăng nhập AWS bằng OIDC, không lưu khoá).
+- Push lên `main`: máy EC2 chuyển sang image vừa đẩy, ra lệnh qua SSM nên không mở cổng SSH. Xem [deploy/README.md](deploy/README.md).
 
-Riêng mobile chỉ chạy typecheck và lint. Deploy chạy bằng cách SSH vào một máy đã có sẵn repo này rồi chạy `docker compose pull/up` ở đó. Bước này tự bỏ qua cho đến khi bạn đặt các secret `DEPLOY_HOST`/`DEPLOY_USER`/`DEPLOY_SSH_KEY` trên GitHub Environment.
+Riêng mobile chỉ chạy typecheck và lint. Hạ tầng AWS nằm ở [infra/terraform](infra/terraform/README.md).
 </details>
 
 <details>
 <summary><b>Những chỗ đơn giản hoá có chủ đích</b></summary>
 
-- `proto/*.proto` được chép vào `nestjs/src/grpc/proto/` và `java/vetautet-controller/src/main/proto/` thay vì dùng chung qua registry. Khi đổi contract, phải tự cập nhật cả hai bản.
+- `proto/*.proto` được chép vào từng service (`apps/bff`, `services/auth-service`, `services/order-service`) thay vì dùng chung qua registry. Khi đổi contract phải cập nhật mọi bản.
+- **Thanh toán là giả lập** (`SimulatedPaymentGateway`): luôn thành công, không trừ tiền, chưa nối VNPAY hay MoMo. Muốn nối thật thì viết thêm một lớp `PaymentGateway`, kèm trang chuyển hướng và IPN của cổng thanh toán.
 - Web lưu refresh token trong `localStorage`, không dùng httpOnly cookie. Đủ cho phạm vi dự án, chưa đạt chuẩn production. Mobile lưu token trong SecureStore.
-- `uat`/`prod` đặt `DB_SYNCHRONIZE=false` cho nestjs nhưng dự án chưa có migration TypeORM. Cần thêm migration trước khi triển khai thật.
-- Trang quản trị chỉ hiển thị những gì Java service đã có sẵn (Saga, tồn kho, bảo trì bảng theo tháng) cộng với quản lý người dùng bên nestjs. Không có truy vấn "liệt kê mọi đơn hàng" cho admin.
+- `uat`/`prod` đặt `DB_SYNCHRONIZE=false` cho auth-service nhưng dự án chưa có migration TypeORM. Cần thêm migration trước khi triển khai thật.
+- Khuyến mãi chưa giới hạn số vé bán theo từng chương trình và chưa thống kê doanh số riêng của từng chương trình. Chưa có màn hình tạo chuyến tàu.
 - `orderDate`/`paymentDeadline` được trả về dạng giờ không kèm múi giờ (theo múi giờ của JVM). Mobile tự suy ra độ lệch để hiển thị hạn giữ chỗ đúng giờ.
 </details>

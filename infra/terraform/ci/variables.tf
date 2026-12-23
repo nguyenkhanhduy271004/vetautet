@@ -7,7 +7,7 @@ variable "region" {
 variable "services" {
   description = "One ECR repository vetautet-<name> per service image CI builds"
   type        = set(string)
-  default     = ["java", "nestjs", "fe"]
+  default     = ["java", "auth", "nestjs", "fe"]
 }
 
 variable "github_subject_prefix" {

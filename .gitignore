@@ -1,12 +1,9 @@
 # Local runtime data/logs of the java service
-/java/logs/
-/java/environment/data/
+/services/order-service/logs/
+/services/order-service/environment/data/
 
 # Backups of the old per-service .git folders (from before the monorepo merge)
 /.old-git/
-/fe/.git/
-/nestjs/.git/
-/java/.git/
 
 # Local secrets - copy .env.example to .env
 .env

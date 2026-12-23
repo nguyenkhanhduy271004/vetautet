@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.vetautet.ddd.infrastructure.persistence.mapper.PromotionSqlMapper">
+
+    <sql id="promotion">
+        SELECT p.id, p.kind, p.name, p.description, p.discount_percent AS discountPercent,
+               p.starts_at AS startsAt, p.ends_at AS endsAt, p.published,
+               (SELECT COUNT(*) FROM promotion_item pi WHERE pi.promotion_id = p.id) AS itemCount
+        FROM promotion p
+    </sql>
+
+    <!-- regularPrice is what the seat class sells at outside promotions. -->
+    <sql id="itemColumns">
+        ti.id AS ticketItemId, tt.id AS tripId, tt.train_name AS trainName, tt.departure_time AS departureTime,
+        os.code AS originCode, os.name AS originName, ds.code AS destinationCode, ds.name AS destinationName,
+        ti.seat_class AS seatClass, ti.price_flash AS regularPrice
+    </sql>
+
+    <sql id="itemJoins">
+        JOIN train_trip tt ON tt.id = ti.trip_id
+        JOIN route r ON r.id = tt.route_id
+        JOIN station os ON os.id = r.origin_station_id
+        JOIN station ds ON ds.id = r.destination_station_id
+    </sql>
+
+    <select id="findAll" resultType="com.vetautet.ddd.domain.model.entity.Promotion">
+        <include refid="promotion"/>
+        ORDER BY p.starts_at DESC, p.id DESC
+    </select>
+
+    <select id="findPublic" resultType="com.vetautet.ddd.domain.model.entity.Promotion">
+        <include refid="promotion"/>
+        WHERE p.published = 1 AND p.ends_at &gt; #{now} AND p.starts_at &lt; #{startingBefore}
+        ORDER BY p.ends_at, p.id
+    </select>
+
+    <select id="findById" resultType="com.vetautet.ddd.domain.model.entity.Promotion">
+        <include refid="promotion"/>
+        WHERE p.id = #{id}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO promotion (kind, name, description, discount_percent, starts_at, ends_at, published)
+        VALUES (#{kind}, #{name}, #{description}, #{discountPercent}, #{startsAt}, #{endsAt}, 0)
+    </insert>
+
+    <update id="update">
+        UPDATE promotion
+        SET kind = #{kind}, name = #{name}, description = #{description}, discount_percent = #{discountPercent},
+            starts_at = #{startsAt}, ends_at = #{endsAt}
+        WHERE id = #{id}
+    </update>
+
+    <update id="setPublished">
+        UPDATE promotion SET published = #{published} WHERE id = #{id}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM promotion WHERE id = #{id}
+    </delete>
+
+    <delete id="deleteItems">
+        DELETE FROM promotion_item WHERE promotion_id = #{promotionId}
+    </delete>
+
+    <insert id="insertItems">
+        INSERT INTO promotion_item (promotion_id, ticket_item_id, sale_price) VALUES
+        <foreach collection="items" item="item" separator=",">
+            (#{promotionId}, #{item.ticketItemId}, #{item.salePrice})
+        </foreach>
+    </insert>
+
+    <select id="findItems" resultType="com.vetautet.ddd.domain.model.valueobject.PromotionItem">
+        SELECT <include refid="itemColumns"/>, pi.sale_price AS salePrice
+        FROM promotion_item pi
+        JOIN ticket_item ti ON ti.id = pi.ticket_item_id
+        <include refid="itemJoins"/>
+        WHERE pi.promotion_id = #{promotionId}
+        <if test="departingAfter != null">AND tt.departure_time &gt; #{departingAfter} AND tt.status = 1</if>
+        ORDER BY tt.departure_time, ti.id
+    </select>
+
+    <select id="findSellableItems" resultType="com.vetautet.ddd.domain.model.valueobject.PromotionItem">
+        SELECT <include refid="itemColumns"/>
+        FROM ticket_item ti
+        <include refid="itemJoins"/>
+        WHERE tt.status = 1 AND ti.status = 1 AND tt.departure_time &gt; #{departingAfter}
+        ORDER BY tt.departure_time, ti.id
+        LIMIT 1000
+    </select>
+
+    <select id="findRunningSales" resultType="com.vetautet.ddd.domain.model.valueobject.RunningSale">
+        SELECT pi.ticket_item_id AS ticketItemId, pi.sale_price AS salePrice, p.name AS promotionName, p.ends_at AS endsAt
+        FROM promotion_item pi
+        JOIN promotion p ON p.id = pi.promotion_id
+        WHERE p.published = 1 AND p.starts_at &lt;= #{now} AND p.ends_at &gt; #{now}
+          AND pi.ticket_item_id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+</mapper>

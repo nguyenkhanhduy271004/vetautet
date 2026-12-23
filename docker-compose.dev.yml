@@ -1,6 +1,9 @@
 services:
-  nestjs:
+  auth:
     environment:
       NODE_ENV: dev
       DB_SYNCHRONIZE: "true"
       DB_LOGGING: "true"
+  nestjs:
+    environment:
+      NODE_ENV: dev

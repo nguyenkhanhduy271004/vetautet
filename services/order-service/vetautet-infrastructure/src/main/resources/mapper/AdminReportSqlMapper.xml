@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- Order status codes: 1-4 and 7 are live after payment, 0 is awaiting payment, 5/6/8 are closed without a ticket.
+     payment_transaction.status 1 = captured. saga_instance.status 0 = running, 2 = compensating, 4 = failed. -->
+<mapper namespace="com.vetautet.ddd.infrastructure.persistence.mapper.AdminReportSqlMapper">
+
+    <!-- The orders of the period, across the monthly tables it touches. -->
+    <sql id="orders">
+        (
+        <foreach collection="months" item="month" separator=" UNION ALL ">
+            SELECT order_number, user_id, ticket_item_id, quantity, total_amount, order_date, status
+            FROM `ticket_order_${month}`
+            WHERE order_date &gt;= #{from} AND order_date &lt; #{to}
+        </foreach>
+        ) o
+    </sql>
+
+    <sql id="needsAttention">
+        (
+            (p.status = 1 AND o.status IN (5, 6, 8))
+            OR g.status = 4
+            OR (g.status IN (0, 2) AND o.order_date &lt; #{f.stuckBefore})
+        )
+    </sql>
+
+    <select id="totals" resultType="com.vetautet.ddd.domain.model.valueobject.SalesTotals">
+        SELECT COALESCE(SUM(CASE WHEN p.status = 1 THEN o.total_amount END), 0) AS revenue,
+               COUNT(CASE WHEN p.status = 1 THEN 1 END)                         AS paidOrders,
+               COALESCE(SUM(CASE WHEN p.status = 1 THEN o.quantity END), 0)     AS ticketsSold,
+               COUNT(*)                                                         AS placedOrders
+        FROM <include refid="orders"/>
+        LEFT JOIN payment_transaction p ON p.order_number = o.order_number
+    </select>
+
+    <select id="dailySales" resultType="com.vetautet.ddd.domain.model.valueobject.DailySales">
+        SELECT DATE(o.order_date)  AS date,
+               SUM(o.total_amount) AS revenue,
+               COUNT(*)            AS paidOrders,
+               SUM(o.quantity)     AS ticketsSold
+        FROM <include refid="orders"/>
+        JOIN payment_transaction p ON p.order_number = o.order_number AND p.status = 1
+        GROUP BY DATE(o.order_date)
+        ORDER BY DATE(o.order_date)
+    </select>
+
+    <select id="statusCounts" resultType="com.vetautet.ddd.domain.model.valueobject.OrderStatusCount">
+        SELECT o.status AS status, COUNT(*) AS total
+        FROM <include refid="orders"/>
+        GROUP BY o.status
+    </select>
+
+    <!-- LEFT JOINs keep flash-sale items that have no trip: they fall into one group with NULL codes. -->
+    <select id="routeSales" resultType="com.vetautet.ddd.domain.model.valueobject.RouteSales">
+        SELECT os.code             AS originCode,
+               os.name             AS originName,
+               ds.code             AS destinationCode,
+               ds.name             AS destinationName,
+               SUM(o.total_amount) AS revenue,
+               SUM(o.quantity)     AS ticketsSold
+        FROM <include refid="orders"/>
+        JOIN payment_transaction p ON p.order_number = o.order_number AND p.status = 1
+        LEFT JOIN ticket_item ti ON ti.id = o.ticket_item_id
+        LEFT JOIN train_trip tt ON tt.id = ti.trip_id
+        LEFT JOIN route r ON r.id = tt.route_id
+        LEFT JOIN station os ON os.id = r.origin_station_id
+        LEFT JOIN station ds ON ds.id = r.destination_station_id
+        GROUP BY os.code, os.name, ds.code, ds.name
+        ORDER BY revenue DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- Seats are counted from live orders, not from ticket_item.stock_available, which is synced later. -->
+    <select id="upcomingTrips" resultType="com.vetautet.ddd.domain.model.valueobject.TripOccupancy">
+        SELECT tt.id             AS tripId,
+               tt.train_name     AS trainName,
+               tt.departure_time AS departureTime,
+               os.name           AS originName,
+               ds.name           AS destinationName,
+               (SELECT COALESCE(SUM(ti.stock_initial), 0) FROM ticket_item ti WHERE ti.trip_id = tt.id) AS seatsTotal,
+               <if test="months.isEmpty()">0</if>
+               <foreach collection="months" item="month" separator=" + ">
+                   (SELECT COALESCE(SUM(o.quantity), 0)
+                    FROM `ticket_order_${month}` o
+                    JOIN ticket_item ti ON ti.id = o.ticket_item_id
+                    WHERE ti.trip_id = tt.id AND o.status IN (0, 1, 2, 3, 4, 7))
+               </foreach> AS seatsHeld
+        FROM train_trip tt
+        JOIN route r ON r.id = tt.route_id
+        JOIN station os ON os.id = r.origin_station_id
+        JOIN station ds ON ds.id = r.destination_station_id
+        WHERE tt.status = 1 AND tt.departure_time &gt;= #{departingAfter}
+        ORDER BY tt.departure_time
+        LIMIT #{limit}
+    </select>
+
+    <select id="attention" resultType="com.vetautet.ddd.domain.model.valueobject.OrderAttention">
+        SELECT COUNT(CASE WHEN p.status = 1 AND o.status IN (5, 6, 8) THEN 1 END)                     AS paidWithoutTicket,
+               COUNT(CASE WHEN g.status = 4 THEN 1 END)                                              AS compensationFailed,
+               COUNT(CASE WHEN g.status IN (0, 2) AND o.order_date &lt; #{stuckBefore} THEN 1 END) AS stuck
+        FROM <include refid="orders"/>
+        LEFT JOIN payment_transaction p ON p.order_number = o.order_number
+        LEFT JOIN saga_instance g ON g.order_number = o.order_number
+    </select>
+
+    <sql id="orderFilters">
+        <where>
+            o.order_date &gt;= #{f.from} AND o.order_date &lt; #{f.to}
+            <if test="f.status != null">AND o.status = #{f.status}</if>
+            <if test="f.needsAttention">AND <include refid="needsAttention"/></if>
+            <if test="f.keyword != null">
+                AND (
+                    o.order_number LIKE CONCAT(#{f.keyword}, '%')
+                    OR EXISTS (
+                        SELECT 1 FROM `ticket_order_details_${month}` d
+                        WHERE d.order_number = o.order_number
+                          AND (d.passenger_id = #{f.keyword} OR LOCATE(#{f.keyword}, d.passenger_name) &gt; 0)
+                    )
+                    <if test="f.userId != null">OR o.user_id = #{f.userId}</if>
+                )
+            </if>
+        </where>
+    </sql>
+
+    <sql id="orderJoins">
+        FROM `ticket_order_${month}` o
+        LEFT JOIN payment_transaction p ON p.order_number = o.order_number
+        LEFT JOIN saga_instance g ON g.order_number = o.order_number
+    </sql>
+
+    <select id="countOrders" resultType="long">
+        SELECT SUM(c.total) FROM (
+        <foreach collection="months" item="month" separator=" UNION ALL ">
+            SELECT COUNT(*) AS total <include refid="orderJoins"/> <include refid="orderFilters"/>
+        </foreach>
+        ) c
+    </select>
+
+    <!-- Each month returns at most offset + limit rows, so the outer sort never sees the whole table. -->
+    <select id="findOrders" resultType="com.vetautet.ddd.domain.model.valueobject.AdminOrderRow">
+        SELECT x.order_number AS orderNumber, x.user_id AS userId, x.quantity AS quantity,
+               x.total_amount AS totalAmount, x.order_date AS orderDate, x.status AS status,
+               x.payment_status AS paymentStatus, x.payment_method AS paymentMethod, x.saga_status AS sagaStatus,
+               ti.name AS ticketName, tt.train_name AS trainName, tt.departure_time AS departureTime,
+               os.name AS originName, ds.name AS destinationName
+        FROM (
+            SELECT m.* FROM (
+            <foreach collection="months" item="month" separator=" UNION ALL ">
+                (SELECT o.order_number, o.user_id, o.ticket_item_id, o.quantity, o.total_amount, o.order_date, o.status,
+                        p.status AS payment_status, p.payment_method, g.status AS saga_status
+                <include refid="orderJoins"/>
+                <include refid="orderFilters"/>
+                ORDER BY o.order_date DESC, o.order_number DESC
+                LIMIT ${f.offset + f.limit})
+            </foreach>
+            ) m
+            ORDER BY m.order_date DESC, m.order_number DESC
+            LIMIT #{f.limit} OFFSET #{f.offset}
+        ) x
+        LEFT JOIN ticket_item ti ON ti.id = x.ticket_item_id
+        LEFT JOIN train_trip tt ON tt.id = ti.trip_id
+        LEFT JOIN route r ON r.id = tt.route_id
+        LEFT JOIN station os ON os.id = r.origin_station_id
+        LEFT JOIN station ds ON ds.id = r.destination_station_id
+        ORDER BY x.order_date DESC, x.order_number DESC
+    </select>
+
+</mapper>
