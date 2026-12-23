@@ -1,0 +1,51 @@
+name: order-service CI
+
+on:
+  pull_request:
+    paths: ['services/order-service/**', 'proto/**', '.github/workflows/order-service.yml', '.github/workflows/_build-push-ecr.yml', '.github/workflows/_deploy-ec2.yml']
+  push:
+    branches: [develop, 'release/**', main]
+    tags: ['v*']
+    paths: ['services/order-service/**', 'proto/**', '.github/workflows/order-service.yml', '.github/workflows/_build-push-ecr.yml', '.github/workflows/_deploy-ec2.yml']
+  workflow_dispatch: # "Run workflow" button: rebuild and redeploy without a code change
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/order-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: services/order-service/**/pom.xml
+      - run: mvn -B -q test
+
+  # CI: on a push or manual run (not a PR) the tested commit is built and pushed to ECR.
+  # Skipped until the AWS side exists - repo variables AWS_ROLE_ARN and AWS_REGION
+  # (see infra/terraform/README.md).
+  build-and-push:
+    needs: test
+    if: github.event_name != 'pull_request' && vars.AWS_ROLE_ARN != ''
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/_build-push-ecr.yml
+    with:
+      service: java
+      context: services/order-service
+
+  # CD: main only - the EC2 server switches java to the image just pushed (deploy/deploy.sh).
+  deploy:
+    needs: build-and-push
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/_deploy-ec2.yml
+    with:
+      service: java

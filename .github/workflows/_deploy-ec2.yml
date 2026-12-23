@@ -7,7 +7,7 @@ on:
   workflow_call:
     inputs:
       service:
-        description: java | nestjs | fe
+        description: java | auth | nestjs | fe
         type: string
         required: true
 

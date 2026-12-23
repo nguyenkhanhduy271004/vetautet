@@ -1,6 +1,6 @@
 #!/bin/bash
 # One-time setup of a fresh RDS MySQL (run on the EC2 box as root, before the first deploy):
-#   - database vetautet_auth + user vetautet for NestJS (TypeORM creates the tables itself)
+#   - database vetautet_auth + user vetautet for auth-service (TypeORM creates the tables itself)
 #   - schema + seed data of the Java order service in database vetautet
 # Not part of deploy.sh: the seed SQL inserts rows and must run exactly once.
 set -euo pipefail
@@ -21,7 +21,7 @@ echo "init-rds: vetautet_auth + user vetautet ready"
 if [ "$(mysql -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='vetautet'")" -gt 0 ]; then
   echo "init-rds: database vetautet already has tables, seed skipped"
 else
-  mysql < "$(dirname "$0")/../java/environment/mysql/init/ticket_init.sql"
+  mysql < "$(dirname "$0")/../services/order-service/environment/mysql/init/ticket_init.sql"
   echo "init-rds: vetautet schema + seed loaded"
 fi
 mysql -e "SELECT table_schema, COUNT(*) tables FROM information_schema.tables WHERE table_schema IN ('vetautet','vetautet_auth') GROUP BY 1"

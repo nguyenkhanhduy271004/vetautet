@@ -1,9 +1,13 @@
 services:
-  nestjs:
+  auth:
     restart: always
     environment:
       NODE_ENV: prod
       DB_SYNCHRONIZE: "false" # see docker-compose.uat.yml - same caveat applies here
+  nestjs:
+    restart: always
+    environment:
+      NODE_ENV: prod
   java:
     restart: always
   fe:

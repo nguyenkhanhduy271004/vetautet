@@ -1,5 +1,5 @@
 services:
-  nestjs:
+  auth:
     restart: unless-stopped
     environment:
       NODE_ENV: uat
@@ -8,5 +8,9 @@ services:
       # tables silently never get created; flip it back to "true" until migrations exist, or add
       # them before relying on this.
       DB_SYNCHRONIZE: "false"
+  nestjs:
+    restart: unless-stopped
+    environment:
+      NODE_ENV: uat
   java:
     restart: unless-stopped

@@ -2,7 +2,7 @@
 # nothing is built here: every app image is pulled from ECR by the commit SHA CI built it from.
 #
 # Run only through deploy.sh, which supplies two env files:
-#   .env.tags     JAVA_TAG / NESTJS_TAG / FE_TAG - which image each service runs
+#   .env.tags     JAVA_TAG / AUTH_TAG / NESTJS_TAG / FE_TAG - which image each service runs
 #   .env.secrets  passwords and keys, fetched from SSM Parameter Store /vetautet/prod/*
 # Neither file is in git.
 #
@@ -31,12 +31,11 @@ services:
     <<: *restart
     image: ${REGISTRY}/vetautet-fe:${FE_TAG}
 
-  nestjs:
+  auth:
     <<: *restart
-    image: ${REGISTRY}/vetautet-nestjs:${NESTJS_TAG}
+    image: ${REGISTRY}/vetautet-auth:${AUTH_TAG}
     environment:
       NODE_ENV: prod
-      PORT: "3000"
       GRPC_SERVER_PORT: "50051"
       DB_HOST: ${MYSQL_HOST}
       DB_PORT: "3306"
@@ -49,6 +48,16 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       JWT_ACCESS_EXPIRES_IN: 15m
       JWT_REFRESH_EXPIRES_DAYS: "7"
+      VETAUTET_ADMIN_TOKEN: ${VETAUTET_ADMIN_TOKEN}
+
+  nestjs:
+    <<: *restart
+    image: ${REGISTRY}/vetautet-nestjs:${NESTJS_TAG}
+    environment:
+      NODE_ENV: prod
+      PORT: "3000"
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET} # checks the tokens auth issues
+      AUTH_GRPC_URL: auth:50051
       JAVA_GRPC_URL: java:6565
       # RDS Postgres refuses unencrypted connections (rds.force_ssl=1). no-verify = encrypt but
       # don't check the certificate chain; the traffic never leaves the VPC.
@@ -61,7 +70,7 @@ services:
     volumes:
       - nestjs-models:/app/.cache/models # embedding model (~120 MB) downloads once
       - nestjs-uploads:/app/uploads
-    depends_on: [kafka]
+    depends_on: [auth, kafka]
 
   java:
     <<: *restart
@@ -74,7 +83,7 @@ services:
       REDIS_PORT: "6379"
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       GRPC_SERVER_PORT: "6565"
-      NEST_GRPC_ADDRESS: static://nestjs:50051
+      AUTH_GRPC_ADDRESS: static://auth:50051
       VETAUTET_ADMIN_TOKEN: ${VETAUTET_ADMIN_TOKEN}
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=25
     depends_on: [redis, kafka]

@@ -21,6 +21,14 @@ service OrderService {
   rpc AdminGetSaga (AdminGetSagaRequest) returns (AdminSagaInfo);
   rpc AdminGetStock (AdminGetStockRequest) returns (AdminStockInfo);
   rpc AdminEnsurePartitions (Empty) returns (AdminEnsurePartitionsResponse);
+  rpc AdminGetOverview (AdminOverviewRequest) returns (AdminOverviewResponse);
+  rpc AdminListOrders (AdminListOrdersRequest) returns (AdminListOrdersResponse);
+  rpc AdminListPromotions (Empty) returns (AdminListPromotionsResponse);
+  rpc AdminGetPromotion (PromotionId) returns (PromotionInfo);
+  rpc AdminSavePromotion (AdminSavePromotionRequest) returns (PromotionInfo);
+  rpc AdminPublishPromotion (AdminPublishPromotionRequest) returns (PromotionInfo);
+  rpc AdminDeletePromotion (PromotionId) returns (Empty);
+  rpc AdminListSellableItems (Empty) returns (AdminListSellableItemsResponse);
 
   // Real route/schedule catalog: search trips by origin/destination/date, with filters, sort and
   // pagination, plus a cheapest-price-per-day calendar strip. Ticket items found this way carry
@@ -33,6 +41,8 @@ service OrderService {
   rpc GetTrip (GetTripRequest) returns (TripSearchResult);
   rpc GetPriceCalendar (PriceCalendarRequest) returns (PriceCalendarResponse);
   rpc GetSeatMap (GetSeatMapRequest) returns (SeatMapResponse);
+  // Running and soon-to-start promotions, with the trips that can still be booked.
+  rpc ListPromotions (Empty) returns (ListPromotionsResponse);
 }
 
 message Empty {}
@@ -206,8 +216,10 @@ message SeatClassOption {
   int64 ticket_item_id = 1;
   string seat_class = 2;
   int64 price_original = 3;
-  int64 price_flash = 4;
+  int64 price_flash = 4; // what a customer pays right now, a running promotion included
   int32 stock_available = 5;
+  string promotion_name = 6; // empty outside promotions
+  string promotion_ends_at = 7;
 }
 
 message TripSearchResult {
@@ -260,4 +272,162 @@ message SeatInfo {
 
 message SeatMapResponse {
   repeated SeatInfo seats = 1;
+}
+
+// ---- Back office: sales figures and order search. Money is in whole VND. ----
+
+message AdminOverviewRequest {
+  string from = 1; // yyyy-MM-dd, inclusive
+  string to = 2;   // yyyy-MM-dd, inclusive
+}
+
+message AdminSalesTotals {
+  int64 revenue = 1; // captured payments only
+  int64 paid_orders = 2;
+  int64 tickets_sold = 3;
+  int64 placed_orders = 4;
+}
+
+message AdminDailySales {
+  string date = 1;
+  int64 revenue = 2;
+  int64 paid_orders = 3;
+  int64 tickets_sold = 4;
+}
+
+message AdminStatusCount {
+  string status = 1;
+  int64 total = 2;
+}
+
+// Empty codes: tickets that belong to no train trip (flash-sale items).
+message AdminRouteSales {
+  string origin_code = 1;
+  string origin_name = 2;
+  string destination_code = 3;
+  string destination_name = 4;
+  int64 revenue = 5;
+  int64 tickets_sold = 6;
+}
+
+message AdminTripOccupancy {
+  int64 trip_id = 1;
+  string train_name = 2;
+  string departure_time = 3;
+  string origin_name = 4;
+  string destination_name = 5;
+  int32 seats_total = 6;
+  int32 seats_held = 7;
+}
+
+message AdminOrderAttention {
+  int64 paid_without_ticket = 1;
+  int64 compensation_failed = 2;
+  int64 stuck = 3;
+}
+
+message AdminOverviewResponse {
+  AdminSalesTotals current = 1;
+  AdminSalesTotals previous = 2; // the period of the same length right before
+  repeated AdminDailySales daily = 3;
+  repeated AdminStatusCount statuses = 4;
+  repeated AdminRouteSales routes = 5;
+  repeated AdminTripOccupancy upcoming_trips = 6;
+  AdminOrderAttention attention = 7; // recent months, not limited to the requested period
+}
+
+message AdminListOrdersRequest {
+  string from = 1; // yyyy-MM-dd; empty = recent months
+  string to = 2;   // yyyy-MM-dd; empty = today
+  string status = 3; // OrderStatus name; empty = any
+  bool needs_attention = 4;
+  string keyword = 5; // order number prefix, passenger name or passenger id
+  int64 user_id = 6; // also match this buyer when keyword is set; 0 = none
+  int32 page = 7;
+  int32 limit = 8;
+}
+
+message AdminOrderSummary {
+  string order_number = 1;
+  int64 user_id = 2;
+  int32 quantity = 3;
+  int64 total_amount = 4;
+  string order_date = 5;
+  string status = 6;
+  string payment_status = 7;
+  string payment_method = 8;
+  string saga_status = 9;
+  string ticket_name = 10;
+  string train_name = 11;
+  string departure_time = 12;
+  string origin_name = 13;
+  string destination_name = 14;
+}
+
+message AdminListOrdersResponse {
+  repeated AdminOrderSummary orders = 1;
+  int64 total = 2;
+  int32 page = 3;
+  int32 limit = 4;
+}
+
+// ---- Promotions: flash sales and special events. Times are Vietnam local, yyyy-MM-ddTHH:mm:ss. ----
+
+message PromotionId {
+  int64 id = 1;
+}
+
+message PromotionItemInfo {
+  int64 ticket_item_id = 1;
+  int64 trip_id = 2;
+  string train_name = 3;
+  string departure_time = 4;
+  string origin_code = 5;
+  string origin_name = 6;
+  string destination_code = 7;
+  string destination_name = 8;
+  string seat_class = 9;
+  int64 regular_price = 10;
+  int64 sale_price = 11; // 0 when not part of a promotion
+}
+
+message PromotionInfo {
+  int64 id = 1; // 0 = no such promotion
+  string kind = 2; // FLASH_SALE / SPECIAL_EVENT
+  string name = 3;
+  string description = 4;
+  int32 discount_percent = 5; // 0 = announcement without a discount
+  string starts_at = 6;
+  string ends_at = 7; // exclusive
+  bool published = 8;
+  int32 item_count = 9;
+  repeated PromotionItemInfo items = 10; // not filled in by AdminListPromotions
+}
+
+message AdminListPromotionsResponse {
+  repeated PromotionInfo promotions = 1;
+}
+
+message ListPromotionsResponse {
+  repeated PromotionInfo promotions = 1;
+}
+
+message AdminSavePromotionRequest {
+  int64 id = 1; // 0 = create
+  string kind = 2;
+  string name = 3;
+  string description = 4;
+  int32 discount_percent = 5;
+  string starts_at = 6;
+  string ends_at = 7;
+  repeated int64 ticket_item_ids = 8;
+}
+
+message AdminPublishPromotionRequest {
+  int64 id = 1;
+  bool published = 2;
+}
+
+message AdminListSellableItemsResponse {
+  repeated PromotionItemInfo items = 1;
 }

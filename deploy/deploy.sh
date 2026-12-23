@@ -9,7 +9,7 @@ REPO_DIR=/opt/vetautet
 REGION=ap-south-1
 PARAM_PATH=/vetautet/prod
 
-# The three service workflows can finish at the same moment: one deploy at a time.
+# The service workflows can finish at the same moment: one deploy at a time.
 exec 9>/var/lock/vetautet-deploy.lock
 flock 9
 
@@ -30,12 +30,19 @@ while [ $# -ge 2 ]; do
   shift 2
 done
 
-# A service never deployed on this box yet (fresh server) starts on its newest image in ECR.
-for svc in java nestjs fe; do
+# A service never deployed on this box yet (fresh server, or a new service) starts on its newest
+# image in ECR. A new service's first image may still be building in its own workflow: wait for it.
+for svc in java auth nestjs fe; do
   var="$(echo "$svc" | tr '[:lower:]' '[:upper:]')_TAG"
   if ! grep -q "^$var=" .env.tags; then
-    tag=$(aws ecr describe-images --region "$REGION" --repository-name "vetautet-$svc" \
-      --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text)
+    for _ in $(seq 1 40); do
+      tag=$(aws ecr describe-images --region "$REGION" --repository-name "vetautet-$svc" \
+        --query 'sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]' --output text 2>/dev/null) || tag=None
+      [ "$tag" != None ] && [ -n "$tag" ] && break
+      echo "deploy: no image for $svc in ECR yet, waiting"
+      sleep 15
+    done
+    [ "$tag" != None ] && [ -n "$tag" ] || { echo "deploy: vetautet-$svc has no image in ECR" >&2; exit 1; }
     echo "deploy: $svc has no tag yet, using newest image $tag"
     echo "$var=$tag" >> .env.tags
   fi
