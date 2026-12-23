@@ -5,6 +5,9 @@
 #   .env.tags     JAVA_TAG / NESTJS_TAG / FE_TAG - which image each service runs
 #   .env.secrets  passwords and keys, fetched from SSM Parameter Store /vetautet/prod/*
 # Neither file is in git.
+#
+# MySQL and Postgres are RDS (infra/terraform/data); their addresses arrive as MYSQL_HOST and
+# POSTGRES_HOST from Parameter Store like the secrets. Redis and Kafka still run here.
 name: vetautet
 
 x-restart: &restart
@@ -35,7 +38,7 @@ services:
       NODE_ENV: prod
       PORT: "3000"
       GRPC_SERVER_PORT: "50051"
-      DB_HOST: mysql-auth
+      DB_HOST: ${MYSQL_HOST}
       DB_PORT: "3306"
       DB_USERNAME: vetautet
       DB_PASSWORD: ${AUTH_DB_PASSWORD}
@@ -47,7 +50,9 @@ services:
       JWT_ACCESS_EXPIRES_IN: 15m
       JWT_REFRESH_EXPIRES_DAYS: "7"
       JAVA_GRPC_URL: java:6565
-      NOTIFY_DATABASE_URL: postgres://vetautet:${NOTIFY_DB_PASSWORD}@postgres-notify:5432/vetautet_notify
+      # RDS Postgres refuses unencrypted connections (rds.force_ssl=1). no-verify = encrypt but
+      # don't check the certificate chain; the traffic never leaves the VPC.
+      NOTIFY_DATABASE_URL: postgres://vetautet:${NOTIFY_DB_PASSWORD}@${POSTGRES_HOST}:5432/vetautet_notify?sslmode=no-verify
       KAFKA_BROKERS: kafka:9092
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       GEMINI_MODEL: gemini-3.5-flash-lite
@@ -56,14 +61,14 @@ services:
     volumes:
       - nestjs-models:/app/.cache/models # embedding model (~120 MB) downloads once
       - nestjs-uploads:/app/uploads
-    depends_on: [mysql-auth, postgres-notify, kafka]
+    depends_on: [kafka]
 
   java:
     <<: *restart
     image: ${REGISTRY}/vetautet-java:${JAVA_TAG}
     environment:
-      DB_URL: jdbc:mysql://mysql:3306/vetautet?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&rewriteBatchedStatements=true
-      DB_USERNAME: root
+      DB_URL: jdbc:mysql://${MYSQL_HOST}:3306/vetautet?sslMode=REQUIRED&serverTimezone=Asia/Ho_Chi_Minh&rewriteBatchedStatements=true
+      DB_USERNAME: admin # RDS master user
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       REDIS_HOST: redis
       REDIS_PORT: "6379"
@@ -72,43 +77,9 @@ services:
       NEST_GRPC_ADDRESS: static://nestjs:50051
       VETAUTET_ADMIN_TOKEN: ${VETAUTET_ADMIN_TOKEN}
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=25
-    depends_on: [mysql, redis, kafka]
+    depends_on: [redis, kafka]
 
   # ---- Data (no ports published: reachable only on this compose network) ----
-  mysql:
-    <<: *restart
-    image: mysql:8.0
-    command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_unicode_ci', '--skip-character-set-client-handshake']
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: vetautet
-      TZ: Asia/Ho_Chi_Minh
-    volumes:
-      - mysql-data:/var/lib/mysql
-      # schema + seed data, applied only when the volume is empty (first start)
-      - ../java/environment/mysql/init:/docker-entrypoint-initdb.d:ro
-
-  mysql-auth:
-    <<: *restart
-    image: mysql:8.0
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: vetautet_auth
-      MYSQL_USER: vetautet
-      MYSQL_PASSWORD: ${AUTH_DB_PASSWORD}
-    volumes:
-      - mysql-auth-data:/var/lib/mysql
-
-  postgres-notify:
-    <<: *restart
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_USER: vetautet
-      POSTGRES_PASSWORD: ${NOTIFY_DB_PASSWORD}
-      POSTGRES_DB: vetautet_notify
-    volumes:
-      - postgres-notify-data:/var/lib/postgresql/data
-
   redis:
     <<: *restart
     image: redis:7-alpine
@@ -140,8 +111,5 @@ volumes:
   caddy-data:
   nestjs-models:
   nestjs-uploads:
-  mysql-data:
-  mysql-auth-data:
-  postgres-notify-data:
   redis-data:
   kafka-data:

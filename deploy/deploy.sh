@@ -47,7 +47,7 @@ aws ssm get-parameters-by-path --region "$REGION" --path "$PARAM_PATH" --with-de
   --query 'Parameters[].[Name,Value]' --output text \
   | awk -F'\t' '{ n = $1; sub(/.*\//, "", n); print n "=" $2 }' > .env.secrets.new
 mv .env.secrets.new .env.secrets
-for name in JWT_ACCESS_SECRET VETAUTET_ADMIN_TOKEN GEMINI_API_KEY MYSQL_ROOT_PASSWORD AUTH_DB_PASSWORD NOTIFY_DB_PASSWORD; do
+for name in JWT_ACCESS_SECRET VETAUTET_ADMIN_TOKEN GEMINI_API_KEY MYSQL_ROOT_PASSWORD AUTH_DB_PASSWORD NOTIFY_DB_PASSWORD MYSQL_HOST POSTGRES_HOST; do
   grep -q "^$name=." .env.secrets || { echo "deploy: missing SSM parameter $PARAM_PATH/$name" >&2; exit 1; }
 done
 
