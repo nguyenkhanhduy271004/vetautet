@@ -10,7 +10,8 @@ ARG NEXT_PUBLIC_API_URL=http://localhost:3000
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 
 COPY . .
-RUN npm run build
+# public/ holds only optional static files; git drops it when empty, and the runtime stage copies it
+RUN mkdir -p public && npm run build
 
 FROM node:22-alpine AS runtime
 WORKDIR /app
