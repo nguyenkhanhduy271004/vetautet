@@ -24,6 +24,10 @@ function setup() {
     getOrder: vi.fn(),
     listUserOrders: vi.fn(async () => ({ orders: [order(7)] })),
     searchTrips: vi.fn(async () => ({ trips: [] })),
+    listStations: vi.fn(async () => ({ stations: [{ code: 'SGN', name: 'Sài Gòn' }, { code: 'HAN', name: 'Hà Nội' }, { code: 'NTR', name: 'Nha Trang' }] })),
+    getPriceCalendar: vi.fn(async (_origin: string, _destination: string, month: string) => ({
+      entries: month === '2099-02' ? ['05', '13', '14'].map((d) => ({ date: `2099-02-${d}`, lowestPrice: 855000 })) : [],
+    })),
   } as unknown as JavaOrderClientService;
   const knowledge = {
     search: vi.fn(async () => ({
@@ -70,5 +74,22 @@ describe('ChatToolsService', () => {
     await expect(tools.run('search_trips', { origin_code: 'sgn', destination_code: 'HAN', date: '04/02/2027' }, user)).rejects.toThrow(/date/);
     expect(java.searchTrips).not.toHaveBeenCalled();
     expect(await tools.run('search_trips', { origin_code: 'sgn', destination_code: 'han', date: '2027-02-04' }, user)).toContain('Không có chuyến SGN → HAN');
+  });
+
+  it('corrects a guessed station code instead of reporting no trains', async () => {
+    const { tools } = setup();
+    await expect(tools.run('search_trips', { origin_code: 'SGN', destination_code: 'NHA', date: '2099-05-02' }, undefined)).rejects.toThrow(/NHA.*NTR = Nha Trang/);
+    await expect(tools.run('price_calendar', { origin_code: 'SGN', destination_code: 'NHA', month: '2099-05' }, undefined)).rejects.toThrow(/NTR = Nha Trang/);
+  });
+
+  it('suggests the closest days, and the date with day and month swapped, when a day has no trains', async () => {
+    const { tools, java } = setup();
+    const search = () => tools.run('search_trips', { origin_code: 'SGN', destination_code: 'HAN', date: '2099-05-02' }, undefined);
+    const text = await search();
+    expect(text).toContain('gần nhất có chuyến: 2099-02-05 (giá thấp nhất 855000đ), 2099-02-13');
+    expect(text).toMatch(/viết nhầm.*2099-02-05/);
+
+    vi.mocked(java.getPriceCalendar).mockRejectedValue(new Error('down'));
+    expect(await search()).toBe('Không có chuyến SGN → HAN ngày 2099-05-02.');
   });
 });

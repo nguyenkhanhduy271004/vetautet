@@ -3,11 +3,12 @@
 import { ArrowLeftRight, Calendar, MapPin, Search } from "lucide-react";
 import type { Station } from "@/types/api";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { DateField } from "@/components/DateField";
 import { Label } from "@/components/ui/Label";
 import { Select } from "@/components/ui/Select";
 import { cn } from "@/components/ui/cn";
 import { useI18n } from "@/i18n/i18n-provider";
+import { isoDay } from "@/lib/date-range";
 
 interface TripSearchFormProps {
   stations: Station[] | null;
@@ -124,13 +125,13 @@ export function TripSearchForm({
           <Calendar className="h-4 w-4" strokeWidth={1.5} />
           {t("trips.search.date")}
         </Label>
-        <Input
+        <DateField
           id={`search-date-${variant}`}
-          type="date"
-          min={minDate}
+          min={minDate ?? isoDay(new Date())}
           value={date}
-          onChange={(e) => onDateChange(e.target.value)}
-          required
+          origin={origin}
+          destination={destination}
+          onChange={onDateChange}
           className={cn(isHero && "h-12 text-base font-medium")}
         />
       </div>

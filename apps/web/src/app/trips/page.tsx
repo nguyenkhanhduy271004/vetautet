@@ -16,6 +16,7 @@ import type {
 import { useFormat } from "@/i18n/use-format";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { BookingStepper } from "@/components/BookingStepper";
+import { NearestDays } from "@/components/NearestDays";
 import { TripSearchForm } from "@/components/TripSearchForm";
 import { TripResultCard } from "@/components/TripResultCard";
 import { SkeletonCard } from "@/components/ui/Skeleton";
@@ -82,7 +83,7 @@ function TripsPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t, intlLocale } = useI18n();
-  const { formatDayMonth, formatVnd } = useFormat();
+  const { formatDay, formatDayMonth, formatVnd } = useFormat();
 
   const origin = searchParams.get("origin") ?? "";
   const destination = searchParams.get("destination") ?? "";
@@ -372,7 +373,7 @@ function TripsPageInner() {
                               : "text-foreground",
                       )}
                     >
-                      {noTrips ? t("trips.calendar.soldOut") : formatVnd(entry.lowestPrice)}
+                      {noTrips ? t("trips.calendar.noTrips") : formatVnd(entry.lowestPrice)}
                     </span>
                   </button>
                 );
@@ -538,7 +539,7 @@ function TripsPageInner() {
                   <span>{destinationLabel}</span>
                 </h1>
                 <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
-                  {t("trips.results.departureDate")} <strong className="text-foreground">{formatDayMonth(date)}</strong>{" "}
+                  {t("trips.results.departureDate")} <strong className="text-foreground">{formatDay(date)}</strong>{" "}
                   &middot; {t("trips.results.foundPrefix")} <strong className="text-primary">{total}</strong>{" "}
                   {t("trips.results.foundSuffix")}
                 </p>
@@ -590,13 +591,15 @@ function TripsPageInner() {
               <EmptyState
                 icon={TrainFront}
                 title={t("trips.results.emptyTitle")}
-                description={t("trips.results.emptyDescription")}
+                description={t(hasActiveFilters ? "trips.results.emptyFiltered" : "trips.results.emptyDay", { date: formatDay(date) })}
                 action={
                   hasActiveFilters ? (
                     <Button variant="outline" size="sm" onClick={clearFilters}>
                       {t("trips.filters.clearAll")}
                     </Button>
-                  ) : undefined
+                  ) : (
+                    <NearestDays origin={origin} destination={destination} date={date} onPick={setSearchDate} />
+                  )
                 }
               />
             )}
