@@ -39,6 +39,14 @@ export function formatDayMonth(iso: string | null | undefined, locale: Locale): 
   return d.toLocaleDateString(INTL_LOCALE[locale], { day: "2-digit", month: "2-digit" });
 }
 
+/** A calendar day (yyyy-MM-dd) with its year, never ambiguous: "05/02/2027", in English "5 Feb 2027". */
+export function formatDay(iso: string | null | undefined, locale: Locale): string {
+  if (!iso) return "-";
+  const [year, month, day] = iso.slice(0, 10).split("-");
+  if (locale === "vi") return `${day}/${month}/${year}`;
+  return new Date(Number(year), Number(month) - 1, Number(day)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
 /** Computes a human-readable duration (e.g. "2h 15m") between two ISO timestamps. */
 export function formatDuration(startIso: string, endIso: string, locale: Locale): string {
   const start = new Date(startIso).getTime();

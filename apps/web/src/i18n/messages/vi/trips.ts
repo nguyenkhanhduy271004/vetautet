@@ -11,6 +11,9 @@ const trips = {
     swapAria: "Đổi chiều ga đi và ga đến",
     submit: "Tìm chuyến tàu",
     searchAgain: "Tìm lại",
+    prevMonth: "Tháng trước",
+    nextMonth: "Tháng sau",
+    fareHint: "Giá thấp nhất mỗi ngày, k = nghìn đồng",
   },
   timeOfDay: {
     MORNING: "Buổi sáng",
@@ -39,7 +42,7 @@ const trips = {
   calendar: {
     title: "Lịch giá vé thấp nhất theo ngày",
     hint: "Chọn ngày khác để đổi lịch tìm kiếm",
-    soldOut: "Hết vé",
+    noTrips: "Không có chuyến",
   },
   filters: {
     toggle: "Bộ lọc tìm kiếm",
@@ -61,7 +64,11 @@ const trips = {
     foundPrefix: "Tìm thấy",
     foundSuffix: "chuyến tàu",
     emptyTitle: "Không tìm thấy chuyến tàu phù hợp",
-    emptyDescription: "Hãy thử chọn ngày khởi hành khác trên lịch giá hoặc xóa bớt bộ lọc.",
+    emptyDay: "Ngày {date} chưa có chuyến nào trên tuyến này.",
+    emptyFiltered: "Không có chuyến ngày {date} khớp bộ lọc. Hãy xóa bớt bộ lọc.",
+    didYouMean: "Có phải bạn muốn tìm ngày này?",
+    nearestDays: "Các ngày gần nhất có chuyến:",
+    fromPrice: "từ {price}",
     prevPage: "Trang trước",
     nextPage: "Trang sau",
     page: "Trang",

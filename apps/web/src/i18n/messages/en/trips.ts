@@ -12,6 +12,9 @@ const trips: typeof vi = {
     swapAria: "Swap departure and arrival stations",
     submit: "Search trains",
     searchAgain: "Search again",
+    prevMonth: "Previous month",
+    nextMonth: "Next month",
+    fareHint: "Lowest fare per day, k = thousand VND",
   },
   timeOfDay: {
     MORNING: "Morning",
@@ -40,7 +43,7 @@ const trips: typeof vi = {
   calendar: {
     title: "Lowest fares by date",
     hint: "Pick another date to change your search",
-    soldOut: "Sold out",
+    noTrips: "No trains",
   },
   filters: {
     toggle: "Search filters",
@@ -62,7 +65,11 @@ const trips: typeof vi = {
     foundPrefix: "",
     foundSuffix: "trains found",
     emptyTitle: "No matching trains found",
-    emptyDescription: "Try another date on the fare calendar or remove some filters.",
+    emptyDay: "No trains on this route on {date}.",
+    emptyFiltered: "No trains on {date} match your filters. Try clearing some.",
+    didYouMean: "Did you mean this date?",
+    nearestDays: "Closest days with trains:",
+    fromPrice: "from {price}",
     prevPage: "Previous",
     nextPage: "Next",
     page: "Page",

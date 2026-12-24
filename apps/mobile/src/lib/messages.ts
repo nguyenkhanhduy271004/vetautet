@@ -88,7 +88,7 @@ export const MESSAGES = {
   },
   "trips.noneOnDay": { vi: "Không có tàu ngày {day}", en: "No trains on {day}" },
   "trips.nearDays": { vi: "Các ngày gần nhất có tàu:", en: "Closest days with trains:" },
-  "trips.noDays": { vi: "Tuyến này chưa mở bán trong 3 tháng tới.", en: "This route has no trains on sale in the next 3 months." },
+  "trips.noDays": { vi: "Tuyến này chưa có chuyến nào quanh ngày này.", en: "This route has no trains around this date." },
   "trips.clearAll": { vi: "Xóa tất cả bộ lọc", en: "Clear all filters" },
   "trips.sheetTitle": { vi: "Bộ lọc chuyến tàu", en: "Filter trains" },
   "trips.clear": { vi: "Xóa lọc", en: "Clear" },

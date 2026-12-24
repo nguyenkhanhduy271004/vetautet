@@ -7,14 +7,18 @@ import { colors } from "@/lib/theme";
 import type { PriceCalendarResponse } from "@/lib/types";
 import { Button, Text } from "./ui";
 
-const MONTHS_AHEAD = 3;
+const MONTHS_BEFORE = 5;
+const MONTHS_AFTER = 2;
 const MAX_DAYS = 3;
 
-function monthsFrom(date: string): string[] {
-  const [y, m] = date.split("-").map(Number);
-  return Array.from({ length: MONTHS_AHEAD }, (_, i) => {
-    const month = m - 1 + i;
-    return `${y + Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, "0")}`;
+/** The months to look through, before and after `date`; months that are over are left out. */
+function monthsAround(date: string, today: string): string[] {
+  const index = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
+  const first = Math.max(index(today), index(date) - MONTHS_BEFORE);
+  const last = Math.max(first, index(date) + MONTHS_AFTER);
+  return Array.from({ length: last - first + 1 }, (_, i) => {
+    const month = first + i;
+    return `${Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, "0")}`;
   });
 }
 
@@ -28,7 +32,7 @@ export function NearestDays({ origin, destination, date, onPick }: { origin: str
     let cancelled = false;
     const today = todayIso();
     const gap = (d: string) => Math.abs(Date.parse(d) - Date.parse(date));
-    Promise.all(monthsFrom(date).map((month) => api.get<PriceCalendarResponse>(`/trips/search/price-calendar${qs({ origin, destination, month })}`)))
+    Promise.all(monthsAround(date, today).map((month) => api.get<PriceCalendarResponse>(`/trips/search/price-calendar${qs({ origin, destination, month })}`)))
       .then((months) => {
         const days = months
           .flatMap((m) => m.entries ?? [])

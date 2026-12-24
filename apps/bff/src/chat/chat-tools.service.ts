@@ -10,6 +10,19 @@ export class ToolInputError extends Error {}
 const STATION_CODE = /^[A-Z]{2,5}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH = /^\d{4}-\d{2}$/;
+const MONTHS_BEFORE = 5;
+const MONTHS_AFTER = 2;
+
+/** The months (YYYY-MM) to look through for trains close to `date`; months that are over are left out. */
+function monthsAround(date: string, today: string): string[] {
+  const index = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
+  const first = Math.max(index(today), index(date) - MONTHS_BEFORE);
+  const last = Math.max(first, index(date) + MONTHS_AFTER);
+  return Array.from({ length: last - first + 1 }, (_, i) => {
+    const month = first + i;
+    return `${Math.floor(month / 12)}-${String((month % 12) + 1).padStart(2, '0')}`;
+  });
+}
 
 /**
  * Runs the agent's tools. Every call is on behalf of whoever owns the conversation: the order
@@ -68,7 +81,10 @@ export class ChatToolsService {
       timeOfDay: '',
       sort: '',
     });
-    if (!trips?.length) return `Không có chuyến ${origin} → ${destination} ngày ${date}.`;
+    if (!trips?.length) {
+      await this.assertStations(origin, destination);
+      return `Không có chuyến ${origin} → ${destination} ngày ${date}. ${await this.otherDays(origin, destination, date)}`.trim();
+    }
     return JSON.stringify(
       trips.map((t) => ({
         train: t.trainName,
@@ -86,10 +102,54 @@ export class ChatToolsService {
     );
   }
 
+  /** Java answers an unknown station with "no trips", and the model likes to guess codes (NHA for Nha Trang). */
+  private async assertStations(...codes: string[]): Promise<void> {
+    const { stations } = await this.javaOrderClient.listStations();
+    const unknown = codes.filter((c) => !stations?.some((s) => s.code === c));
+    if (stations?.length && unknown.length) {
+      throw new ToolInputError(
+        `Không có ga mã ${unknown.join(', ')}. Các ga: ${stations.map((s) => `${s.code} = ${s.name}`).join(', ')}. Gọi lại với mã đúng.`,
+      );
+    }
+  }
+
+  /** For a day without trains: the closest days that have some, and the date the customer may have meant. */
+  private async otherDays(origin: string, destination: string, date: string): Promise<string> {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
+    let days: { date: string; price: number }[];
+    try {
+      const months = await Promise.all(
+        monthsAround(date, today).map((month) => this.javaOrderClient.getPriceCalendar(origin, destination, month)),
+      );
+      days = months
+        .flatMap((m) => m.entries ?? [])
+        .map((e) => ({ date: e.date.slice(0, 10), price: Number(e.lowestPrice) }))
+        .filter((d) => d.price > 0 && d.date >= today);
+    } catch {
+      return ''; // only a hint
+    }
+    if (!days.length) return 'Các tháng quanh ngày này cũng không có chuyến.';
+    const gap = (d: string) => Math.abs(Date.parse(d) - Date.parse(date));
+    const nearest = [...days]
+      .sort((a, b) => gap(a.date) - gap(b.date))
+      .slice(0, 3)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const show = (d: { date: string; price: number }) => `${d.date} (giá thấp nhất ${d.price}đ)`;
+    const [year, month, day] = date.split('-');
+    const swapped = day === month ? undefined : days.find((d) => d.date === `${year}-${day}-${month}`);
+    return (
+      `Các ngày gần nhất có chuyến: ${nearest.map(show).join(', ')}.` +
+      (swapped ? ` Nếu khách viết nhầm thứ tự ngày và tháng thì ngày ${show(swapped)} có chuyến.` : '')
+    );
+  }
+
   private async priceCalendar(origin: string, destination: string, month: string): Promise<string> {
     const { entries } = await this.javaOrderClient.getPriceCalendar(origin, destination, month);
     const days = (entries ?? []).filter((e) => e.lowestPrice > 0);
-    if (!days.length) return `Không có chuyến ${origin} → ${destination} trong tháng ${month}.`;
+    if (!days.length) {
+      await this.assertStations(origin, destination);
+      return `Không có chuyến ${origin} → ${destination} trong tháng ${month}.`;
+    }
     return JSON.stringify(days.map((e) => ({ date: e.date, lowest_price: e.lowestPrice })));
   }
 

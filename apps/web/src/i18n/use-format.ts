@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import {
   formatDate,
+  formatDay,
   formatDayMonth,
   formatDuration,
   formatRelativeTime,
@@ -18,6 +19,7 @@ export function useFormat() {
     () => ({
       formatVnd: (amount: number | string) => formatVnd(amount, locale),
       formatDate: (iso: string | null | undefined) => formatDate(iso, locale),
+      formatDay: (iso: string | null | undefined) => formatDay(iso, locale),
       formatTime: (iso: string | null | undefined) => formatTime(iso, locale),
       formatDayMonth: (iso: string | null | undefined) => formatDayMonth(iso, locale),
       formatDuration: (startIso: string, endIso: string) => formatDuration(startIso, endIso, locale),
