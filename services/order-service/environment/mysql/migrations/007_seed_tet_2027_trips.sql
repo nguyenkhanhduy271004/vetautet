@@ -2,6 +2,8 @@
 -- both ways between Sai Gon and Ha Noi / Nha Trang. The first seed only covered November 2026.
 -- Data only, safe to re-run: trips, seat classes and seats that already exist are left alone.
 USE `vetautet`;
+-- The tables use this collation; the connection default differs between MySQL servers (RDS: utf8mb4_0900_ai_ci).
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 SET @train_activity_id = (SELECT MIN(id) FROM `ticket` WHERE `name` = 'Bán Vé Tàu Hỏa Thường Xuyên');
 
