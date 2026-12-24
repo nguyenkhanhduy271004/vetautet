@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
+import { Public } from '../auth/decorators/public.decorator.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
 import type { Locale } from '../i18n/i18n.constants.js';
@@ -36,6 +37,13 @@ export class OrderController {
       callbackBaseUrl: this.links.callbackBaseUrl(request),
       returnUrl: this.links.checkReturnUrl(dto.returnUrl),
     });
+  }
+
+  /** Methods the web and the app show as "not available yet". */
+  @Public()
+  @Get('payments/methods')
+  paymentMethods() {
+    return { disabled: this.orders.disabledPaymentMethods };
   }
 
   @Get('orders/:orderNumber')

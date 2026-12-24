@@ -63,6 +63,7 @@ const checkout: typeof vi = {
     secured: "Secure, real-time synced transaction"
   },
   payment: {
+    unavailable: "Not available yet",
     methods: {
       VNPAY: {
         label: "VNPay QR / ATM",

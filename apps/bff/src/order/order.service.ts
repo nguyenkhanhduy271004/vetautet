@@ -1,4 +1,5 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
 import { Role } from '../auth/enums/role.enum.js';
 import { JavaOrderClientService } from '../grpc/java-order-client.service.js';
@@ -16,10 +17,20 @@ import { PlaceOrderDto } from './dto/place-order.dto.js';
  */
 @Injectable()
 export class OrderService {
+  /** Switched off by configuration, e.g. MoMo where the server cannot reach it: MoMo only answers from Vietnam. */
+  readonly disabledPaymentMethods: string[];
+
   constructor(
     private readonly javaOrderClient: JavaOrderClientService,
     private readonly i18n: I18nService,
-  ) {}
+    config: ConfigService,
+  ) {
+    this.disabledPaymentMethods = config
+      .get<string>('PAYMENT_DISABLED_METHODS', '')
+      .split(',')
+      .map((method) => method.trim())
+      .filter(Boolean);
+  }
 
   async placeOrder(user: AuthenticatedUser, dto: PlaceOrderDto, locale: Locale): Promise<PlaceOrderResponseWire> {
     const result = await this.javaOrderClient.placeOrder(this.toPlaceOrderRequest(user.sub, dto));
@@ -33,6 +44,9 @@ export class OrderService {
     locale: Locale,
     checkout: Pick<PayOrderRequestWire, 'clientIp' | 'callbackBaseUrl' | 'returnUrl'>,
   ): Promise<PlaceOrderResponseWire> {
+    if (this.disabledPaymentMethods.includes(dto.paymentMethod)) {
+      throw new BadRequestException('payment.methodDisabled');
+    }
     const result = await this.javaOrderClient.payOrder({
       orderNumber,
       userId: user.sub,

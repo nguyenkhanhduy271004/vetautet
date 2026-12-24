@@ -1,5 +1,6 @@
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import { ConfigService } from '@nestjs/config';
 import { OrderService } from './order.service.js';
 import type { PlaceOrderDto } from './dto/place-order.dto.js';
 
@@ -13,9 +14,10 @@ const dto = {
   passengers: [{ passengerName: 'A', passengerId: '1' }],
 } as unknown as PlaceOrderDto;
 
-function makeService(placeResult: Record<string, unknown>, order: Record<string, unknown> = {}) {
+function makeService(placeResult: Record<string, unknown>, order: Record<string, unknown> = {}, disabled = '') {
   const client = {
     placeOrder: vi.fn().mockResolvedValue(placeResult),
+    payOrder: vi.fn().mockResolvedValue({ accepted: true }),
     getOrder: vi.fn().mockResolvedValue(order),
   };
   const i18n = {
@@ -23,7 +25,7 @@ function makeService(placeResult: Record<string, unknown>, order: Record<string,
     t: vi.fn(() => 'Hết vé'),
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const service = new OrderService(client as any, i18n as any);
+  const service = new OrderService(client as any, i18n as any, new ConfigService({ PAYMENT_DISABLED_METHODS: disabled }));
   return { service, client };
 }
 
@@ -40,6 +42,15 @@ describe('OrderService', () => {
     const { service } = makeService({ accepted: false, failureCode: 'SOLD_OUT', message: 'sold out' });
     const result = await service.placeOrder(user, dto, 'vi');
     expect(result.message).toBe('Hết vé');
+  });
+
+  it('refuses a payment method that is switched off, and only that one', async () => {
+    const { service, client } = makeService({}, {}, 'MOMO, ');
+    const checkout = { clientIp: '127.0.0.1', callbackBaseUrl: '', returnUrl: '' };
+    expect(service.disabledPaymentMethods).toEqual(['MOMO']);
+    await expect(service.payOrder(user, 'ORD1', { paymentMethod: 'MOMO' }, 'vi', checkout)).rejects.toBeInstanceOf(BadRequestException);
+    expect(client.payOrder).not.toHaveBeenCalled();
+    await expect(service.payOrder(user, 'ORD1', { paymentMethod: 'VNPAY' }, 'vi', checkout)).resolves.toEqual({ accepted: true });
   });
 
   it("forbids reading another user's order but lets admins through", async () => {

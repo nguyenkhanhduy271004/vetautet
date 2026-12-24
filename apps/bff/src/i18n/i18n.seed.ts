@@ -69,6 +69,7 @@ export const I18N_SEED: Record<string, { vi: string; en: string }> = {
   'order.failure.PAYMENT_EXPIRED': { vi: 'Đã quá hạn thanh toán', en: 'The payment deadline has passed' },
   'order.failure.PAYMENT_CONFLICT': { vi: 'Thanh toán bị xung đột, vui lòng thử lại', en: 'Payment conflict, please try again' },
   'order.failure.PAYMENT_GATEWAY_ERROR': { vi: 'Cổng thanh toán đang gián đoạn, vui lòng thử lại hoặc chọn cách khác', en: 'The payment page is unavailable, please retry or choose another method' },
+  'payment.methodDisabled': { vi: 'Phương thức này tạm chưa hỗ trợ, vui lòng chọn cách khác', en: 'This method is not available yet, please choose another' },
   'payment.returnUrlNotAllowed': { vi: 'Địa chỉ quay lại không hợp lệ', en: 'This return address is not allowed' },
   'order.failure.SIMULATED_DECLINE': { vi: 'Giao dịch bị từ chối', en: 'The payment was declined' },
   'order.failure.NO_TRANSACTION': { vi: 'Không tìm thấy giao dịch thanh toán', en: 'Payment transaction not found' },
