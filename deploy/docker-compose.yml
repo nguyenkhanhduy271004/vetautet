@@ -69,7 +69,7 @@ services:
       VETAUTET_ADMIN_TOKEN: ${VETAUTET_ADMIN_TOKEN}
       # Payment pages: where VNPAY / MoMo call back, and where customers may be sent afterwards
       PUBLIC_API_URL: https://vetautet.duynk.asia/api
-      PAYMENT_RETURN_TARGETS: https://vetautet.duynk.asia,vetautet:
+      PAYMENT_RETURN_TARGETS: "https://vetautet.duynk.asia,vetautet:"
     volumes:
       - nestjs-models:/app/.cache/models # embedding model (~120 MB) downloads once
       - nestjs-uploads:/app/uploads
