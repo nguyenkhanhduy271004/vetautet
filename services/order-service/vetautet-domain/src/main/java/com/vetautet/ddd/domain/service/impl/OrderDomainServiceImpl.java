@@ -88,15 +88,25 @@ public class OrderDomainServiceImpl implements OrderDomainService {
 
     @Override
     public boolean advanceStatus(String orderNumber, OrderStatus expected, OrderStatus next) {
-        return ticketOrderRepository.compareAndSetStatus(
+        boolean updated = ticketOrderRepository.compareAndSetStatus(
                 PartitionKey.fromOrderNumber(orderNumber), orderNumber, expected, next);
+        releaseSeatsIfClosed(orderNumber, next, updated);
+        return updated;
     }
 
     @Override
     public boolean forceStatus(String orderNumber, OrderStatus next) {
         boolean updated = ticketOrderRepository.updateStatus(
                 PartitionKey.fromOrderNumber(orderNumber), orderNumber, next);
+        releaseSeatsIfClosed(orderNumber, next, updated);
         log.info("Order {} forced to {} (updated={})", orderNumber, next, updated);
         return updated;
+    }
+
+    /** Without this the UNIQUE(ticket_item_id, seat_number) row of a dead order blocks the seat for good. */
+    private void releaseSeatsIfClosed(String orderNumber, OrderStatus next, boolean updated) {
+        if (updated && (next == OrderStatus.EXPIRED || next == OrderStatus.CANCELLED || next == OrderStatus.FAILED)) {
+            ticketOrderRepository.releaseSeats(PartitionKey.fromOrderNumber(orderNumber), orderNumber);
+        }
     }
 }

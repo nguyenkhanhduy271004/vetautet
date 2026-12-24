@@ -223,6 +223,14 @@ export const MESSAGES = {
     vi: "Đã gửi yêu cầu thanh toán. Hệ thống đang giữ chỗ và phát hành vé…",
     en: "Payment request sent. Reserving your seats and issuing the tickets…",
   },
+  "pay.notCompleted": {
+    vi: "Bạn chưa thanh toán xong. Chỗ vẫn đang được giữ, hãy thử lại hoặc chọn cách khác.",
+    en: "The payment was not completed. Your seats are still on hold: try again or choose another method.",
+  },
+  "pay.refunded": {
+    vi: "Tiền đến khi đơn đã hết hạn giữ chỗ. Chúng tôi sẽ hoàn lại toàn bộ về tài khoản bạn đã dùng.",
+    en: "Your payment arrived after the hold had ended. The full amount will be returned to the account you used.",
+  },
   "pay.orderNo": { vi: "Mã đơn", en: "Order no." },
   "pay.ticketCount": { vi: "Số vé", en: "Tickets" },
   "pay.passengerLine": { vi: "HK{n}: {name}", en: "P{n}: {name}" },

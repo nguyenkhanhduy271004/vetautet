@@ -41,7 +41,7 @@
             <collectionProp name="Arguments.arguments">
               <elementProp name="" elementType="HTTPArgument">
                 <boolProp name="HTTPArgument.always_encode">false</boolProp>
-                <stringProp name="Argument.value">{"userId": ${__longSum(${__P(userBase,1000000000)},${__counter(FALSE,)})}, "ticketItemId": ${__P(item,902)}, "quantity": 1, "idempotencyKey": "${__UUID()}", "paymentMethod": "VNPAY", "deliveryMethod": "E_TICKET", "recipientName": "JMeter", "recipientContact": "jmeter@example.com"}</stringProp>
+                <stringProp name="Argument.value">{"userId": ${__longSum(${__P(userBase,1000000000)},${__counter(FALSE,)})}, "ticketItemId": ${__P(item,902)}, "quantity": 1, "idempotencyKey": "${__UUID()}", "paymentMethod": "CASH", "deliveryMethod": "E_TICKET", "recipientName": "JMeter", "recipientContact": "jmeter@example.com"}</stringProp>
                 <stringProp name="Argument.metadata">=</stringProp>
               </elementProp>
             </collectionProp>

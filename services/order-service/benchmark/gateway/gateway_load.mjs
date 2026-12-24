@@ -139,7 +139,7 @@ const quoteList = (values) => values.map((v) => `'${v}'`).join(',');
 function placeBody(item) {
   return {
     ticketItemId: item, quantity: 1, idempotencyKey: randomUUID(),
-    paymentMethod: 'VNPAY', deliveryMethod: 'E_TICKET',
+    paymentMethod: 'CASH', deliveryMethod: 'E_TICKET',
     recipientName: 'Gateway Bench', recipientContact: 'bench@example.com',
     passengers: [{ passengerName: 'Bench Passenger', passengerId: '0123456789' }],
   };
@@ -223,7 +223,7 @@ const payStarted = performance.now();
 const payRamp = (opts.users * opts.rampMs) / toPay.length;
 const payResponses = await Promise.all(toPay.map(async (o, i) => {
   await sleep(i * payRamp);
-  return request('POST', `/orders/${o.orderNumber}/pay`, { paymentMethod: 'VNPAY' }, users[o.user]);
+  return request('POST', `/orders/${o.orderNumber}/pay`, { paymentMethod: 'CASH' }, users[o.user]);
 }));
 metric('throughput_rps', Math.round(toPay.length / ((performance.now() - payStarted) / 1000)));
 metric('latency', latency(payResponses));
@@ -231,7 +231,7 @@ metric('responses', tally(payResponses.map(codeOf)));
 const payErrors = payResponses.filter((r) => !r.body?.accepted);
 if (payErrors.length) metric('error_samples', tally(payErrors.map((r) => String(r.body?.message ?? r.body).slice(0, 80))));
 check(payResponses.every((r) => r.body?.accepted), 'every /pay accepted');
-const stranger = await request('POST', `/orders/${unpaid[0].orderNumber}/pay`, { paymentMethod: 'VNPAY' },
+const stranger = await request('POST', `/orders/${unpaid[0].orderNumber}/pay`, { paymentMethod: 'CASH' },
   users[(unpaid[0].user + 1) % users.length]);
 check(stranger.body?.failureCode === 'ORDER_NOT_FOUND', "paying another user's order is rejected");
 

@@ -1,5 +1,6 @@
 package com.vetautet.ddd.application.service.order;
 
+import com.vetautet.ddd.application.service.payment.OnlinePaymentService;
 import com.vetautet.ddd.domain.model.entity.TicketOrder;
 import com.vetautet.ddd.domain.model.enums.OrderStatus;
 import com.vetautet.ddd.domain.service.OrderDomainService;
@@ -20,17 +21,20 @@ public class OrderPaymentTimeoutService {
     private final StockReleaseCoordinator stockReleaseCoordinator;
     private final PendingPaymentPort pendingPayments;
     private final OrderTransactionalWriter orderTransactionalWriter;
+    private final OnlinePaymentService onlinePaymentService;
     private final Duration paymentTimeout;
 
     public OrderPaymentTimeoutService(OrderDomainService orderDomainService,
                                       StockReleaseCoordinator stockReleaseCoordinator,
                                       PendingPaymentPort pendingPayments,
                                       OrderTransactionalWriter orderTransactionalWriter,
+                                      OnlinePaymentService onlinePaymentService,
                                       @Value("${vetautet.order.payment-timeout-minutes:15}") long paymentTimeoutMinutes) {
         this.orderDomainService = orderDomainService;
         this.stockReleaseCoordinator = stockReleaseCoordinator;
         this.pendingPayments = pendingPayments;
         this.orderTransactionalWriter = orderTransactionalWriter;
+        this.onlinePaymentService = onlinePaymentService;
         this.paymentTimeout = Duration.ofMinutes(paymentTimeoutMinutes);
     }
 
@@ -64,6 +68,9 @@ public class OrderPaymentTimeoutService {
             if (LocalDateTime.now().isBefore(deadline)) {
                 log.info("Order {} is not due until {} - rescheduled", orderNumber, deadline);
                 schedule(order);
+                return;
+            }
+            if (onlinePaymentService.wasPaidMeanwhile(orderNumber)) {
                 return;
             }
             if (orderTransactionalWriter.expireUnpaid(order)) {

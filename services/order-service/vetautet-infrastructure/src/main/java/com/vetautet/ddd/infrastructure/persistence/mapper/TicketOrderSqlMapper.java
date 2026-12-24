@@ -41,6 +41,8 @@ public interface TicketOrderSqlMapper {
                             @Param("expectedStatus") int expectedStatus,
                             @Param("nextStatus") int nextStatus);
 
+    int releaseSeats(@Param("table") String table, @Param("orderNumber") String orderNumber);
+
     int updateStatus(@Param("table") String table,
                      @Param("orderNumber") String orderNumber,
                      @Param("nextStatus") int nextStatus);

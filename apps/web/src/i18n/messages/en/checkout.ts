@@ -10,6 +10,8 @@ const checkout: typeof vi = {
   },
   payNotAccepted: "Payment was not accepted",
   paySent: "Payment request sent",
+  payFailed: "The payment was not completed. Your seats are still on hold: try again or choose another method.",
+  payRefunded: "Your payment arrived after the hold had ended. The full amount will be returned to the account you used.",
   banner: {
     successTitle: "Booking & payment successful!",
     successBodyPrefix: "Order",

@@ -124,6 +124,9 @@ public class OrderSagaCoordinator {
     private void finishCompensation(SagaInstance saga, SagaEvent reply) {
         OrderContext context = reply.getContext();
 
+        // Before the seats go back to Redis: whoever books one next waits for this transaction instead of colliding.
+        orderDomainService.forceStatus(reply.getOrderNumber(), OrderStatus.CANCELLED);
+
         if (context != null) {
             stockReleaseCoordinator.release(
                     context.getTicketItemId(), context.getUserId(), context.getQuantity(), reply.getOrderNumber());
@@ -131,8 +134,6 @@ public class OrderSagaCoordinator {
             log.error("No context on the compensation reply for order {} - Redis stock must be "
                     + "reconciled manually", reply.getOrderNumber());
         }
-
-        orderDomainService.forceStatus(reply.getOrderNumber(), OrderStatus.CANCELLED);
 
         if (sagaDomainService.advance(saga, SagaStep.ORDER, SagaStatus.COMPENSATED, saga.getLastError())) {
             OrderEvent cancelled = OrderEvent.of(OrderEvent.Type.ORDER_CANCELLED, reply.getOrderNumber(), context);

@@ -10,6 +10,7 @@ import { useAuth } from "@/context/auth";
 import { api, errorMessage } from "@/lib/api";
 import { formatCountdown, formatDateTime, formatVnd, seatClassName } from "@/lib/format";
 import { holdDeadlineMs, isAwaitingPayment, isCompleted, isFailed, isTerminal, PAYMENT_METHODS, paymentLabel, statusBadge } from "@/lib/orders";
+import { checkoutUrl, openPaymentPage } from "@/lib/payment-page";
 import { colors, radius, tetGradient } from "@/lib/theme";
 import type { OrderDetail, PaymentMethod, PlaceOrderResponse } from "@/lib/types";
 import { AppBar, Badge, Banner, BookingStepper, BottomBar, Button, Card, Divider, Line, Loading, Row, Text } from "@/components/ui";
@@ -20,7 +21,8 @@ const POLL_MS = 3000;
 
 export default function CheckoutScreen() {
   const { t } = useI18n();
-  const { orderNumber } = useLocalSearchParams<{ orderNumber: string }>();
+  /** payment: "success" or "failed" when coming back from the VNPAY or MoMo page. */
+  const { orderNumber, payment } = useLocalSearchParams<{ orderNumber: string; payment?: string }>();
   const { status } = useAuth();
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -93,7 +95,14 @@ export default function CheckoutScreen() {
     setPayInfo(null);
     setPaying(true);
     try {
-      const res = await api.post<PlaceOrderResponse>(`/orders/${encodeURIComponent(orderNumber)}/pay`, { paymentMethod: method });
+      const res = await api.post<PlaceOrderResponse>(`/orders/${encodeURIComponent(orderNumber)}/pay`, {
+        paymentMethod: method,
+        returnUrl: checkoutUrl(orderNumber),
+      });
+      if (res.accepted && res.paymentUrl) {
+        await openPaymentPage(res.paymentUrl);
+        return;
+      }
       if (!res.accepted) setPayError(res.message || res.failureCode || t("pay.notAccepted"));
       else setPayInfo(res.message || t("pay.sent"));
       terminalRef.current = false;
@@ -205,6 +214,8 @@ export default function CheckoutScreen() {
         ) : null}
         {payInfo ? <Banner kind="success" message={payInfo} /> : null}
         {payError ? <Banner message={payError} /> : null}
+        {awaiting && !holdExpired && payment === "failed" && !payError && !paying ? <Banner kind="warning" message={t("pay.notCompleted")} /> : null}
+        {failed && payment === "success" ? <Banner kind="info" message={t("pay.refunded")} /> : null}
         {loadError ? <Banner kind="warning" message={t("pay.refreshFailed", { error: loadError })} /> : null}
 
         {summary}

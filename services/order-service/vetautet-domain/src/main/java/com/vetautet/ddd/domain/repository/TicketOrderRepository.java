@@ -29,6 +29,9 @@ public interface TicketOrderRepository {
     boolean compareAndSetStatus(PartitionKey partition, String orderNumber,
                                 OrderStatus expected, OrderStatus next);
 
+    /** Lets other orders book these seats again. The seat numbers stay readable on this order. */
+    void releaseSeats(PartitionKey partition, String orderNumber);
+
     /** Unconditional - compensation path only. */
     boolean updateStatus(PartitionKey partition, String orderNumber, OrderStatus next);
 }

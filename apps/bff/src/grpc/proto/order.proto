@@ -12,6 +12,8 @@ option java_outer_classname = "OrderProto";
 service OrderService {
   rpc PlaceOrder (PlaceOrderRequest) returns (PlaceOrderResponse);
   rpc PayOrder (PayOrderRequest) returns (PlaceOrderResponse);
+  // An IPN or a return redirect from a payment provider, forwarded unchanged. The signature is checked here.
+  rpc HandlePaymentCallback (PaymentCallbackRequest) returns (PaymentCallbackResponse);
   rpc GetOrder (GetOrderRequest) returns (OrderDetail);
   rpc ListUserOrders (ListUserOrdersRequest) returns (ListUserOrdersResponse);
   rpc ListTickets (ListTicketsRequest) returns (ListTicketsResponse);
@@ -77,12 +79,31 @@ message PlaceOrderResponse {
   string failure_code = 3;
   string message = 4;
   string payment_deadline = 5;
+  string payment_url = 6; // set when the customer still has to pay on this page
 }
 
 message PayOrderRequest {
   string order_number = 1;
   int64 user_id = 2;
   string payment_method = 3;
+  // For methods paid on a provider's page:
+  string client_ip = 4;
+  string locale = 5; // vi / en
+  string callback_base_url = 6; // public address of the gateway, without a trailing slash
+  string return_url = 7; // page of the web or mobile app to go back to
+}
+
+message PaymentCallbackRequest {
+  string provider = 1; // vnpay / momo
+  map<string, string> params = 2;
+}
+
+message PaymentCallbackResponse {
+  // RECORDED / ALREADY_RECORDED / NOT_FOUND / INVALID_AMOUNT / INVALID_SIGNATURE
+  string code = 1;
+  string order_number = 2;
+  bool paid = 3;
+  string return_url = 4;
 }
 
 message GetOrderRequest {

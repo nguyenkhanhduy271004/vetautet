@@ -21,7 +21,7 @@ Trên server, repo được clone ở `/opt/vetautet`. Hai file sinh ra lúc dep
 Làm theo thứ tự này trước khi merge vào `main`:
 
 1. `terraform apply` trong `infra/terraform/ci` để có ECR repo `vetautet-auth`.
-2. Chạy `services/order-service/environment/mysql/migrations/004_promotion.sql` trên RDS, database `vetautet`.
+2. Chạy lần lượt `004_promotion.sql`, `005_payment_attempt.sql`, `006_release_seats.sql` trong `services/order-service/environment/mysql/migrations` trên RDS, database `vetautet`. Chạy lại nhiều lần không sao.
 3. Merge. Bốn workflow chạy song song; trong vài phút cho tới khi `auth` và `nestjs` cùng lên bản mới, đăng nhập có thể báo lỗi.
 4. Nếu đã từng sửa bản dịch ở `/admin/i18n`: chạy `copy-i18n-to-postgres.sh` một lần. Bảng `i18n_message` trong MySQL sau đó không còn dùng.
 

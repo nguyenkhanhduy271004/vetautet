@@ -73,7 +73,11 @@ final class OrderGrpcMapper {
     static PayOrderCommand toCommand(PayOrderRequest req) {
         return new PayOrderCommand()
                 .setUserId(req.getUserId())
-                .setPaymentMethod(req.getPaymentMethod());
+                .setPaymentMethod(req.getPaymentMethod())
+                .setClientIp(req.getClientIp())
+                .setLocale(req.getLocale())
+                .setCallbackBaseUrl(req.getCallbackBaseUrl())
+                .setReturnUrl(req.getReturnUrl());
     }
 
     static PlaceOrderResponse toResponse(PlaceOrderResult result) {
@@ -83,6 +87,7 @@ final class OrderGrpcMapper {
                 .setFailureCode(nullToEmpty(result.getFailureCode()))
                 .setMessage(nullToEmpty(result.getMessage()))
                 .setPaymentDeadline(formatDateTime(result.getPaymentDeadline()))
+                .setPaymentUrl(nullToEmpty(result.getPaymentUrl()))
                 .build();
     }
 

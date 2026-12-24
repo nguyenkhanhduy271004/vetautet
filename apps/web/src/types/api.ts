@@ -82,6 +82,8 @@ export interface PlaceOrderResponse {
   failureCode: string;
   message: string;
   paymentDeadline: string;
+  /** Set when the customer still has to pay on the provider's page. */
+  paymentUrl?: string;
 }
 
 export interface PassengerDetail extends PassengerInput {

@@ -92,6 +92,11 @@ public class TicketOrderInfrasRepositoryImpl implements TicketOrderRepository {
     }
 
     @Override
+    public void releaseSeats(PartitionKey partition, String orderNumber) {
+        ticketOrderSqlMapper.releaseSeats(itemTable(partition), orderNumber);
+    }
+
+    @Override
     public boolean updateStatus(PartitionKey partition, String orderNumber, OrderStatus next) {
         return ticketOrderSqlMapper.updateStatus(orderTable(partition), orderNumber, next.code()) > 0;
     }

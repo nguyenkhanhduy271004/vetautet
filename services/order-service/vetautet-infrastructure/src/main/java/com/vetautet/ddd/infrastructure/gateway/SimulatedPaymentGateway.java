@@ -3,15 +3,14 @@ package com.vetautet.ddd.infrastructure.gateway;
 import com.vetautet.ddd.domain.gateway.PaymentGateway;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+/** Takes no money. Used for cash and for providers without merchant keys, see RoutingPaymentGateway. */
 @Component
-@ConditionalOnProperty(name = "vetautet.payment.gateway", havingValue = "simulated", matchIfMissing = true)
 @Slf4j
 public class SimulatedPaymentGateway implements PaymentGateway {
 

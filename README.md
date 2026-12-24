@@ -40,7 +40,7 @@ Hệ thống chịu được lượng truy cập lớn lúc mở bán vé Tết.
 | 💺 | **Sơ đồ ghế realtime** | Vẽ theo toa như sơ đồ của đường sắt: ghế đánh số zíc zắc, giường nằm chia khoang và tầng. Ghế trống/đã đặt lấy trực tiếp từ Redis. Có thể để hệ thống tự xếp chỗ. Ghế vừa bị người khác đặt sẽ được báo ngay |
 | ⏱️ | **Giữ chỗ khi đặt** | Đơn giữ chỗ 15 phút kèm đồng hồ đếm ngược. Hết hạn thì tự hủy và trả ghế. Có idempotency key để bấm hai lần vẫn chỉ ra một đơn |
 | ⚡ | **Flash sale và sự kiện** | Admin tạo chương trình, chọn hạng ghế, hẹn giờ. Trang chủ hiện đồng hồ đếm ngược, giá giảm tính ở máy chủ |
-| 💳 | **Thanh toán (giả lập)** | Chọn được VNPAY/QR, MoMo, thẻ, tiền mặt, nhưng **chưa nối cổng thanh toán thật**: hệ thống luôn báo thành công và không trừ tiền. Tiến trình Saga hiển thị 5 bước: Tạo đơn → Thanh toán → Giữ chỗ → Phát hành → Hoàn tất |
+| 💳 | **Thanh toán (sandbox)** | Chuyển sang trang thanh toán **MoMo** và **VNPAY** môi trường test, không trừ tiền thật. Đơn chỉ được xử lý sau khi cổng thanh toán xác nhận bằng chữ ký. Tiến trình Saga hiển thị 5 bước: Tạo đơn → Thanh toán → Giữ chỗ → Phát hành → Hoàn tất |
 | 🎫 | **Vé điện tử QR** | Mỗi hành khách một mã QR. Có thể chia sẻ vé và theo dõi mã vận đơn nếu nhận vé qua bưu điện |
 | 📱 | **Ứng dụng mobile** | React Native (Expo) cho Android, iOS và web, giao diện thiết kế riêng cho mùa Tết |
 | 🤖 | **Trợ lý chatbot (Graph RAG)** | Trả lời về chính sách, tra chuyến và chỗ trống trực tiếp, xem đơn của chính khách. Truy hồi trên đồ thị tri thức trong Postgres với embedding chạy local |
@@ -378,7 +378,39 @@ Mã ga có trong dữ liệu: `SGN`, `HAN`, `DAD`, `HUE`, `NTR`.
 3. Bấm **"Hỏi trợ lý"** ở góc phải dưới, thử hỏi
    "Trả vé Tết mất phí bao nhiêu?" hoặc "Có chuyến Sài Gòn đi Hà Nội ngày 04/02/2027 không?".
 
+### 6. Thanh toán sandbox (MoMo, VNPAY)
+
+- **MoMo** chạy được ngay: mặc định dùng tài khoản test công khai của MoMo. Quét QR cần app MoMo bản test; cách dễ nhất là chọn thẻ VISA/Master/JCB và nhập `4111 1111 1111 1111`, NGUYEN VAN A, hạn thẻ bất kỳ còn hiệu lực (ví dụ 12/28), CVC `111`. Thẻ ATM test trong tài liệu MoMo (`9704 0000 0000 0018`) bị sandbox từ chối với mã 1002 (24/12/2026).
+- **VNPAY** cần khóa riêng: đăng ký ở [trang merchant test của VNPAY](https://pay.vnpaytest.vn/dev-registration), VNPAY gửi `TmnCode` và `HashSecret` qua email.
+  Điền vào `.env` ở thư mục gốc (chạy bằng Docker) hoặc `services/order-service/.env` (chạy Java trực tiếp), rồi khởi động lại Java. Không commit các file này.
+  ```bash
+  VNPAY_TMN_CODE=<TmnCode>
+  VNPAY_HASH_SECRET=<HashSecret>
+  ```
+  Thẻ test: NCB `9704198526191432198`, NGUYEN VAN A, 07/15, OTP `123456`. API tra cứu và hoàn tiền của VNPAY sandbox trả mã 99 cho mọi request (24/12/2026), nên hai việc này mới kiểm chứng được với MoMo.
+- DB tạo trước khi có tính năng này cần chạy `005_payment_attempt.sql` và `006_release_seats.sql` trong `services/order-service/environment/mysql/migrations`.
+
 ## Chi tiết kỹ thuật
+
+<details>
+<summary><b>Thanh toán qua MoMo và VNPAY</b></summary>
+
+```
+bấm thanh toán ─► BFF ─► Java: lưu payment_attempt, tạo link ─► khách trả tiền trên trang MoMo/VNPAY
+                                                                    │
+      IPN (máy chủ gọi máy chủ) ──► /payments/{momo,vnpay}/ipn ─────┤
+      Trình duyệt quay về (có ký) ─► /payments/{momo,vnpay}/return ─┤ cái nào tới trước cũng được
+      Job hỏi lại cổng mỗi 30 giây ─────────────────────────────────┘
+                                                                    ▼
+              Java kiểm tra chữ ký + số tiền ─► đánh dấu đã trả và mở Saga (cùng một transaction)
+```
+
+- Đơn vẫn ở `CREATED` và giữ chỗ trong lúc khách ở trang thanh toán. Hủy hoặc trả lỗi thì chọn lại cách khác được.
+- Một giao dịch chỉ được ghi nhận một lần dù IPN gửi lặp. Máy local không nhận được IPN nên dựa vào lần quay về và job hỏi lại.
+- Trước khi cho đơn hết hạn, Java hỏi cổng thanh toán lần cuối. Tiền tới sau khi đơn đã đóng, hoặc khách trả hai lần, sẽ được hoàn tự động và thử lại tới khi cổng chấp nhận.
+- BFF chỉ đưa khách quay về những địa chỉ trong `PAYMENT_RETURN_TARGETS`.
+- Thêm cổng khác: viết một lớp `OnlinePaymentProvider` trong `vetautet-infrastructure`, và thêm tên cổng vào `PaymentCallbackController` của BFF.
+</details>
 
 <details>
 <summary><b>Trợ lý chatbot: Graph RAG + Gemini function calling</b></summary>
@@ -472,7 +504,7 @@ Riêng mobile chỉ chạy typecheck và lint. Hạ tầng AWS nằm ở [infra/
 <summary><b>Những chỗ đơn giản hoá có chủ đích</b></summary>
 
 - `proto/*.proto` được chép vào từng service (`apps/bff`, `services/auth-service`, `services/order-service`) thay vì dùng chung qua registry. Khi đổi contract phải cập nhật mọi bản.
-- **Thanh toán là giả lập** (`SimulatedPaymentGateway`): luôn thành công, không trừ tiền, chưa nối VNPAY hay MoMo. Muốn nối thật thì viết thêm một lớp `PaymentGateway`, kèm trang chuyển hướng và IPN của cổng thanh toán.
+- Thanh toán chạy với **sandbox** của MoMo và VNPAY. Tiền mặt luôn là giả lập (báo thành công ngay); VNPAY và thẻ cũng giả lập khi chưa có khóa, xem [Thanh toán sandbox](#6-thanh-toán-sandbox-momo-vnpay).
 - Web lưu refresh token trong `localStorage`, không dùng httpOnly cookie. Đủ cho phạm vi dự án, chưa đạt chuẩn production. Mobile lưu token trong SecureStore.
 - `uat`/`prod` đặt `DB_SYNCHRONIZE=false` cho auth-service nhưng dự án chưa có migration TypeORM. Cần thêm migration trước khi triển khai thật.
 - Khuyến mãi chưa giới hạn số vé bán theo từng chương trình và chưa thống kê doanh số riêng của từng chương trình. Chưa có màn hình tạo chuyến tàu.

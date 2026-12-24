@@ -5,11 +5,13 @@ import com.vetautet.ddd.application.messaging.OrderEvent;
 import com.vetautet.ddd.application.messaging.OrderEventPublisher;
 import com.vetautet.ddd.application.saga.SagaEvent;
 import com.vetautet.ddd.application.saga.SagaEventPublisher;
+import com.vetautet.ddd.domain.model.entity.PaymentAttempt;
 import com.vetautet.ddd.domain.model.entity.SagaInstance;
 import com.vetautet.ddd.domain.model.entity.TicketOrder;
 import com.vetautet.ddd.domain.model.entity.TicketOrderItem;
 import com.vetautet.ddd.domain.model.enums.OrderStatus;
 import com.vetautet.ddd.domain.model.enums.SagaStep;
+import com.vetautet.ddd.domain.repository.PaymentAttemptRepository;
 import com.vetautet.ddd.domain.service.OrderDomainService;
 import com.vetautet.ddd.domain.service.SagaDomainService;
 import com.vetautet.ddd.domain.messaging.MessageTopics;
@@ -28,15 +30,20 @@ public class OrderTransactionalWriter {
     private final SagaDomainService sagaDomainService;
     private final SagaEventPublisher sagaEventPublisher;
     private final OrderEventPublisher orderEventPublisher;
+    private final PaymentAttemptRepository paymentAttempts;
+
+    public enum PaidAttemptOutcome { SAGA_STARTED, REFUND_DUE, ALREADY_RECORDED }
 
     public OrderTransactionalWriter(OrderDomainService orderDomainService,
                                     SagaDomainService sagaDomainService,
                                     SagaEventPublisher sagaEventPublisher,
-                                    OrderEventPublisher orderEventPublisher) {
+                                    OrderEventPublisher orderEventPublisher,
+                                    PaymentAttemptRepository paymentAttempts) {
         this.orderDomainService = orderDomainService;
         this.sagaDomainService = sagaDomainService;
         this.sagaEventPublisher = sagaEventPublisher;
         this.orderEventPublisher = orderEventPublisher;
+        this.paymentAttempts = paymentAttempts;
     }
 
     @Transactional
@@ -58,6 +65,19 @@ public class OrderTransactionalWriter {
 
         log.info("Order {} payment started - saga {}", orderNumber, saga.getSagaId());
         return true;
+    }
+
+    /** One transaction: money recorded as received always has either a running saga or a refund to follow. */
+    @Transactional
+    public PaidAttemptOutcome recordPaidAttempt(PaymentAttempt attempt, String providerTxnId, OrderContext context) {
+        if (!paymentAttempts.markPaid(attempt.getTxnRef(), providerTxnId)) {
+            return PaidAttemptOutcome.ALREADY_RECORDED;
+        }
+        if (startPaymentSaga(attempt.getOrderNumber(), context)) {
+            return PaidAttemptOutcome.SAGA_STARTED;
+        }
+        paymentAttempts.markRefundDue(attempt.getTxnRef());
+        return PaidAttemptOutcome.REFUND_DUE;
     }
 
     /** The losing side of the pay/expire race gets false and publishes nothing. */

@@ -2,8 +2,10 @@ package com.vetautet.ddd.application.service.order.impl;
 
 import com.vetautet.ddd.application.model.order.PlaceOrderCommand;
 import com.vetautet.ddd.application.model.order.PlaceOrderResult;
+import com.vetautet.ddd.application.service.order.OrderContextStore;
 import com.vetautet.ddd.application.service.order.OrderPaymentTimeoutService;
 import com.vetautet.ddd.application.service.order.OrderTransactionalWriter;
+import com.vetautet.ddd.application.service.payment.OnlinePaymentService;
 import com.vetautet.ddd.domain.model.entity.TicketDetail;
 import com.vetautet.ddd.domain.model.entity.TicketOrder;
 import com.vetautet.ddd.domain.model.valueobject.RunningSale;
@@ -64,6 +66,7 @@ class OrderAppServiceImplTest {
 
     @Mock StockReservationPort stockReservation;
     @Mock PendingPaymentPort pendingPayments;
+    @Mock OnlinePaymentService onlinePaymentService;
     @Mock OrderPaymentTimeoutService orderPaymentTimeoutService;
     @Mock IdempotencyPort idempotencyStore;
     @Mock OrderTransactionalWriter orderTransactionalWriter;
@@ -83,7 +86,7 @@ class OrderAppServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new OrderAppServiceImpl(stockReservation, pendingPayments, orderPaymentTimeoutService,
+        service = new OrderAppServiceImpl(stockReservation, new OrderContextStore(pendingPayments), onlinePaymentService, orderPaymentTimeoutService,
                 idempotencyStore, orderTransactionalWriter, orderDomainService, ticketDetailDomainService,
                 paymentDomainService, shippingDomainService, sagaDomainService, trainTripDomainService,
                 seatRepository, promotionRepository, 5, 10);

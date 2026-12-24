@@ -1,7 +1,5 @@
 package com.vetautet.ddd.application.service.order.impl;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vetautet.ddd.application.messaging.OrderContext;
 import com.vetautet.ddd.application.model.order.OrderDetailDTO;
 import com.vetautet.ddd.application.model.order.PayOrderCommand;
@@ -9,8 +7,11 @@ import com.vetautet.ddd.application.model.order.PlaceOrderCommand;
 import com.vetautet.ddd.application.model.order.PlaceOrderResult;
 import com.vetautet.ddd.application.model.order.SeatMapEntryDTO;
 import com.vetautet.ddd.application.service.order.OrderAppService;
+import com.vetautet.ddd.application.service.order.OrderContextStore;
 import com.vetautet.ddd.application.service.order.OrderPaymentTimeoutService;
 import com.vetautet.ddd.application.service.order.OrderTransactionalWriter;
+import com.vetautet.ddd.application.service.payment.OnlinePaymentService;
+import com.vetautet.ddd.domain.gateway.OnlinePaymentProvider;
 import com.vetautet.ddd.domain.model.entity.PaymentTransaction;
 import com.vetautet.ddd.domain.model.entity.SagaInstance;
 import com.vetautet.ddd.domain.model.entity.ShippingOrder;
@@ -28,7 +29,6 @@ import com.vetautet.ddd.domain.service.ShippingDomainService;
 import com.vetautet.ddd.domain.service.TicketDetailDomainService;
 import com.vetautet.ddd.domain.service.TrainTripDomainService;
 import com.vetautet.ddd.domain.port.IdempotencyPort;
-import com.vetautet.ddd.domain.port.PendingPaymentPort;
 import com.vetautet.ddd.domain.model.valueobject.RunningSale;
 import com.vetautet.ddd.domain.model.valueobject.SeatReserveResult;
 import com.vetautet.ddd.domain.port.StockReservationPort;
@@ -54,15 +54,11 @@ import java.util.Set;
 @Slf4j
 public class OrderAppServiceImpl implements OrderAppService {
 
-    private static final String DEFAULT_PAYMENT_METHOD = "VNPAY";
-    private static final String DEFAULT_DELIVERY_METHOD = "E_TICKET";
     private static final Duration CONTEXT_TTL_MARGIN = Duration.ofMinutes(10);
 
-    private final ObjectMapper objectMapper = new ObjectMapper()
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-
     private final StockReservationPort stockReservation;
-    private final PendingPaymentPort pendingPayments;
+    private final OrderContextStore contextStore;
+    private final OnlinePaymentService onlinePaymentService;
     private final OrderPaymentTimeoutService orderPaymentTimeoutService;
     private final IdempotencyPort idempotencyStore;
     private final OrderTransactionalWriter orderTransactionalWriter;
@@ -79,7 +75,8 @@ public class OrderAppServiceImpl implements OrderAppService {
     private final int maxTicketsPerUser;
 
     public OrderAppServiceImpl(StockReservationPort stockReservation,
-                               PendingPaymentPort pendingPayments,
+                               OrderContextStore contextStore,
+                               OnlinePaymentService onlinePaymentService,
                                OrderPaymentTimeoutService orderPaymentTimeoutService,
                                IdempotencyPort idempotencyStore,
                                OrderTransactionalWriter orderTransactionalWriter,
@@ -94,7 +91,8 @@ public class OrderAppServiceImpl implements OrderAppService {
                                @Value("${vetautet.order.max-quantity-per-order:5}") int maxQuantityPerOrder,
                                @Value("${vetautet.order.max-tickets-per-user:10}") int maxTicketsPerUser) {
         this.stockReservation = stockReservation;
-        this.pendingPayments = pendingPayments;
+        this.contextStore = contextStore;
+        this.onlinePaymentService = onlinePaymentService;
         this.orderPaymentTimeoutService = orderPaymentTimeoutService;
         this.idempotencyStore = idempotencyStore;
         this.orderTransactionalWriter = orderTransactionalWriter;
@@ -324,8 +322,7 @@ public class OrderAppServiceImpl implements OrderAppService {
 
         // The order is committed: failures below must not release stock; the safety-net job covers a missed ZADD.
         try {
-            pendingPayments.saveContext(orderNumber,
-                    encodeContext(buildContext(command, totalAmount)),
+            contextStore.save(orderNumber, buildContext(command, totalAmount),
                     orderPaymentTimeoutService.paymentTimeout().plus(CONTEXT_TTL_MARGIN));
             orderPaymentTimeoutService.schedule(order);
             idempotencyStore.rememberResult(userId, idempotencyKey, orderNumber);
@@ -362,9 +359,13 @@ public class OrderAppServiceImpl implements OrderAppService {
             return PlaceOrderResult.rejected("PAYMENT_EXPIRED", "The payment window for this order has closed");
         }
 
-        OrderContext context = loadContext(order);
-        if (command.getPaymentMethod() != null) {
+        OrderContext context = contextStore.load(order);
+        if (command.getPaymentMethod() != null && !command.getPaymentMethod().isBlank()) {
             context.setPaymentMethod(command.getPaymentMethod());
+        }
+
+        if (onlinePaymentService.handles(context.getPaymentMethod())) {
+            return sendToPaymentPage(order, context.getPaymentMethod(), deadline, command);
         }
 
         if (!orderTransactionalWriter.startPaymentSaga(orderNumber, context)) {
@@ -373,13 +374,27 @@ public class OrderAppServiceImpl implements OrderAppService {
                     : PlaceOrderResult.rejected("PAYMENT_CONFLICT", "Order state changed, please retry");
         }
 
-        try {
-            pendingPayments.remove(orderNumber);
-            pendingPayments.deleteContext(orderNumber);
-        } catch (Exception e) {
-            log.warn("Order {} paid but its expiry entry could not be cleared - the timeout will no-op", orderNumber, e);
-        }
+        contextStore.discardAfterPayment(orderNumber);
         return PlaceOrderResult.accepted(orderNumber).setMessage("Payment processing");
+    }
+
+    /** The order stays CREATED: OnlinePaymentService starts the saga once the provider confirms the money. */
+    private PlaceOrderResult sendToPaymentPage(TicketOrder order, String method, LocalDateTime deadline, PayOrderCommand command) {
+        if (command.getCallbackBaseUrl() == null || command.getCallbackBaseUrl().isBlank()) {
+            return PlaceOrderResult.rejected("INVALID_REQUEST", method + " needs a callback address: pay through the gateway");
+        }
+        try {
+            String url = onlinePaymentService.start(order, method, deadline,
+                    new OnlinePaymentProvider.CheckoutInfo(command.getClientIp(), command.getLocale(), command.getCallbackBaseUrl()),
+                    command.getReturnUrl());
+            return PlaceOrderResult.accepted(order.getOrderNumber())
+                    .setMessage("Continue on the payment page")
+                    .setPaymentDeadline(deadline)
+                    .setPaymentUrl(url);
+        } catch (OnlinePaymentProvider.ProviderException e) {
+            log.error("Could not open the {} payment page for order {}", method, order.getOrderNumber(), e);
+            return PlaceOrderResult.rejected("PAYMENT_GATEWAY_ERROR", "The payment page is unavailable, please retry or choose another method");
+        }
     }
 
     private PlaceOrderResult rejectIfNotPayable(TicketOrder order) {
@@ -390,34 +405,6 @@ public class OrderAppServiceImpl implements OrderAppService {
             default -> PlaceOrderResult.accepted(order.getOrderNumber())
                     .setMessage("Payment already submitted for this order");
         };
-    }
-
-    private OrderContext loadContext(TicketOrder order) {
-        String json = pendingPayments.loadContext(order.getOrderNumber());
-        if (json != null) {
-            try {
-                return objectMapper.readValue(json, OrderContext.class);
-            } catch (Exception e) {
-                log.warn("Unreadable payment context for order {} - rebuilding from the order row", order.getOrderNumber(), e);
-            }
-        } else {
-            log.warn("Payment context missing for order {} - rebuilding from the order row", order.getOrderNumber());
-        }
-        return new OrderContext()
-                .setUserId(order.getUserId())
-                .setTicketItemId(order.getTicketItemId())
-                .setQuantity(order.getQuantity())
-                .setTotalAmount(order.getTotalAmount())
-                .setPaymentMethod(DEFAULT_PAYMENT_METHOD)
-                .setDeliveryMethod(DEFAULT_DELIVERY_METHOD);
-    }
-
-    private String encodeContext(OrderContext context) {
-        try {
-            return objectMapper.writeValueAsString(context);
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed to encode order context", e);
-        }
     }
 
     private PlaceOrderResult validate(PlaceOrderCommand command) {
@@ -515,8 +502,8 @@ public class OrderAppServiceImpl implements OrderAppService {
                 .setTicketItemId(command.getTicketItemId())
                 .setQuantity(command.getQuantity())
                 .setTotalAmount(totalAmount)
-                .setPaymentMethod(command.getPaymentMethod() == null ? DEFAULT_PAYMENT_METHOD : command.getPaymentMethod())
-                .setDeliveryMethod(command.getDeliveryMethod() == null ? DEFAULT_DELIVERY_METHOD : command.getDeliveryMethod())
+                .setPaymentMethod(command.getPaymentMethod() == null ? OrderContextStore.DEFAULT_PAYMENT_METHOD : command.getPaymentMethod())
+                .setDeliveryMethod(command.getDeliveryMethod() == null ? OrderContextStore.DEFAULT_DELIVERY_METHOD : command.getDeliveryMethod())
                 .setRecipientName(command.getRecipientName())
                 .setRecipientContact(command.getRecipientContact());
     }

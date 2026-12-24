@@ -9,6 +9,8 @@ import com.vetautet.ddd.application.model.route.PriceCalendarEntryDTO;
 import com.vetautet.ddd.application.model.route.SearchTripsResultDTO;
 import com.vetautet.ddd.application.service.order.OrderAppService;
 import com.vetautet.ddd.application.service.admin.AdminReportAppService;
+import com.vetautet.ddd.application.service.payment.OnlinePaymentService;
+import com.vetautet.ddd.application.service.payment.PaymentCallbackResult;
 import com.vetautet.ddd.application.service.promotion.PromotionAppService;
 import com.vetautet.ddd.application.service.route.RouteSearchAppService;
 import com.vetautet.ddd.application.service.ticket.TicketDetailAppService;
@@ -41,6 +43,8 @@ import com.vetautet.ddd.grpc.order.ListUserOrdersResponse;
 import com.vetautet.ddd.grpc.order.OrderDetail;
 import com.vetautet.ddd.grpc.order.OrderServiceGrpc;
 import com.vetautet.ddd.grpc.order.PayOrderRequest;
+import com.vetautet.ddd.grpc.order.PaymentCallbackRequest;
+import com.vetautet.ddd.grpc.order.PaymentCallbackResponse;
 import com.vetautet.ddd.grpc.order.PlaceOrderRequest;
 import com.vetautet.ddd.grpc.order.PlaceOrderResponse;
 import com.vetautet.ddd.grpc.order.PriceCalendarRequest;
@@ -84,6 +88,7 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
     private final RouteSearchAppService routeSearchAppService;
     private final AdminReportAppService adminReportAppService;
     private final PromotionAppService promotionAppService;
+    private final OnlinePaymentService onlinePaymentService;
 
     public OrderGrpcService(OrderAppService orderAppService,
                             TicketDetailAppService ticketDetailAppService,
@@ -93,7 +98,8 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
                             AuthGrpcClient authGrpcClient,
                             RouteSearchAppService routeSearchAppService,
                             AdminReportAppService adminReportAppService,
-                            PromotionAppService promotionAppService) {
+                            PromotionAppService promotionAppService,
+                            OnlinePaymentService onlinePaymentService) {
         this.orderAppService = orderAppService;
         this.ticketDetailAppService = ticketDetailAppService;
         this.sagaDomainService = sagaDomainService;
@@ -103,6 +109,7 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         this.routeSearchAppService = routeSearchAppService;
         this.adminReportAppService = adminReportAppService;
         this.promotionAppService = promotionAppService;
+        this.onlinePaymentService = onlinePaymentService;
     }
 
     @Override
@@ -127,6 +134,20 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         log.info("[gRPC] Pay order request - order={} user={}", request.getOrderNumber(), request.getUserId());
         PlaceOrderResult result = orderAppService.payOrder(request.getOrderNumber(), OrderGrpcMapper.toCommand(request));
         responseObserver.onNext(OrderGrpcMapper.toResponse(result));
+        responseObserver.onCompleted();
+    }
+
+    @Override
+    public void handlePaymentCallback(PaymentCallbackRequest request, StreamObserver<PaymentCallbackResponse> responseObserver) {
+        PaymentCallbackResult result = onlinePaymentService.handleCallback(request.getProvider(), request.getParamsMap());
+        log.info("[gRPC] {} callback - {} order={} paid={}",
+                request.getProvider(), result.code(), result.orderNumber(), result.paid());
+        responseObserver.onNext(PaymentCallbackResponse.newBuilder()
+                .setCode(result.code().name())
+                .setOrderNumber(result.orderNumber())
+                .setPaid(result.paid())
+                .setReturnUrl(result.returnUrl() == null ? "" : result.returnUrl())
+                .build());
         responseObserver.onCompleted();
     }
 
