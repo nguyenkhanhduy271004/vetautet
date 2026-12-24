@@ -8,10 +8,12 @@ import { CatalogController } from './catalog.controller.js';
 import { HomeController } from './home.controller.js';
 import { OrderController } from './order.controller.js';
 import { OrderService } from './order.service.js';
+import { PaymentCallbackController } from './payment-callback.controller.js';
+import { PaymentLinksService } from './payment-links.service.js';
 
 @Module({
   imports: [GrpcModule],
-  controllers: [CatalogController, OrderController, AdminSagaController, AdminReportController, AdminPromotionController, HomeController],
-  providers: [OrderService, AdminReportService],
+  controllers: [CatalogController, OrderController, AdminSagaController, AdminReportController, AdminPromotionController, HomeController, PaymentCallbackController],
+  providers: [OrderService, AdminReportService, PaymentLinksService],
 })
 export class OrderModule {}

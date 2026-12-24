@@ -2,7 +2,7 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
 import { Role } from '../auth/enums/role.enum.js';
 import { JavaOrderClientService } from '../grpc/java-order-client.service.js';
-import type { PlaceOrderRequestWire, PlaceOrderResponseWire } from '../grpc/interfaces/order.interface.js';
+import type { PayOrderRequestWire, PlaceOrderRequestWire, PlaceOrderResponseWire } from '../grpc/interfaces/order.interface.js';
 import type { Locale } from '../i18n/i18n.constants.js';
 import { I18nService } from '../i18n/i18n.service.js';
 import { PayOrderDto } from './dto/pay-order.dto.js';
@@ -31,11 +31,14 @@ export class OrderService {
     orderNumber: string,
     dto: PayOrderDto,
     locale: Locale,
+    checkout: Pick<PayOrderRequestWire, 'clientIp' | 'callbackBaseUrl' | 'returnUrl'>,
   ): Promise<PlaceOrderResponseWire> {
     const result = await this.javaOrderClient.payOrder({
       orderNumber,
       userId: user.sub,
       paymentMethod: dto.paymentMethod,
+      locale,
+      ...checkout,
     });
     return this.localizeResult(result, locale);
   }

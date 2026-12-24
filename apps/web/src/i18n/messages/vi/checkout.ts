@@ -9,6 +9,8 @@ const checkout = {
   },
   payNotAccepted: "Thanh toán chưa được chấp nhận",
   paySent: "Đã gửi yêu cầu thanh toán",
+  payFailed: "Bạn chưa thanh toán xong. Chỗ vẫn đang được giữ, hãy thử lại hoặc chọn cách khác.",
+  payRefunded: "Tiền đến khi đơn đã hết hạn giữ chỗ. Chúng tôi sẽ hoàn lại toàn bộ về tài khoản bạn đã dùng.",
   banner: {
     successTitle: "Đặt vé & thanh toán thành công!",
     successBodyPrefix: "Đơn hàng",

@@ -101,12 +101,12 @@ def stock_key(item):
 def place(user_id, item, key, qty=1):
     return http("POST", "/api/orders", {
         "userId": user_id, "ticketItemId": item, "quantity": qty, "idempotencyKey": key,
-        "paymentMethod": "VNPAY", "deliveryMethod": "E_TICKET",
+        "paymentMethod": "CASH", "deliveryMethod": "E_TICKET",
         "recipientName": "Benchmark", "recipientContact": "bench@example.com"})
 
 
 def pay(order_number, user_id):
-    return http("POST", f"/api/orders/{order_number}/pay", {"userId": user_id, "paymentMethod": "VNPAY"})
+    return http("POST", f"/api/orders/{order_number}/pay", {"userId": user_id, "paymentMethod": "CASH"})
 
 
 def order_status(order_number):

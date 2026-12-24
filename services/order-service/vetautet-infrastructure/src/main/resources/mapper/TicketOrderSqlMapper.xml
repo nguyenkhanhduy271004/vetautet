@@ -119,6 +119,10 @@
           AND status = #{expectedStatus}
     </update>
 
+    <update id="releaseSeats">
+        UPDATE `${table}` SET seat_held = NULL WHERE order_number = #{orderNumber}
+    </update>
+
     <update id="updateStatus">
         UPDATE `${table}`
         SET status = #{nextStatus},

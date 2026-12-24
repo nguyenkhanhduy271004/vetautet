@@ -36,6 +36,10 @@ export class JavaOrderClientService implements OnModuleInit {
     return firstValueFrom(this.orderService.payOrder(input));
   }
 
+  handlePaymentCallback(provider: string, params: Record<string, string>) {
+    return firstValueFrom(this.orderService.handlePaymentCallback({ provider, params }));
+  }
+
   getOrder(orderNumber: string) {
     return firstValueFrom(this.orderService.getOrder({ orderNumber }));
   }

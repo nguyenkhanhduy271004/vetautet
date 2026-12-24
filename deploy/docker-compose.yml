@@ -67,6 +67,9 @@ services:
       GEMINI_MODEL: gemini-3.5-flash-lite
       KG_MODEL_CACHE: /app/.cache/models
       VETAUTET_ADMIN_TOKEN: ${VETAUTET_ADMIN_TOKEN}
+      # Payment pages: where VNPAY / MoMo call back, and where customers may be sent afterwards
+      PUBLIC_API_URL: https://vetautet.duynk.asia/api
+      PAYMENT_RETURN_TARGETS: https://vetautet.duynk.asia,vetautet:
     volumes:
       - nestjs-models:/app/.cache/models # embedding model (~120 MB) downloads once
       - nestjs-uploads:/app/uploads
@@ -85,6 +88,9 @@ services:
       GRPC_SERVER_PORT: "6565"
       AUTH_GRPC_ADDRESS: static://auth:50051
       VETAUTET_ADMIN_TOKEN: ${VETAUTET_ADMIN_TOKEN}
+      # Payment pages. Without VNPAY keys that method is simulated; MoMo defaults to its public test account.
+      VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
+      VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=25
     depends_on: [redis, kafka]
 

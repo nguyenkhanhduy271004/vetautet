@@ -7,6 +7,7 @@ import com.vetautet.ddd.application.saga.SagaEventPublisher;
 import com.vetautet.ddd.domain.model.entity.SagaInstance;
 import com.vetautet.ddd.domain.model.entity.TicketOrder;
 import com.vetautet.ddd.domain.model.enums.OrderStatus;
+import com.vetautet.ddd.domain.repository.PaymentAttemptRepository;
 import com.vetautet.ddd.domain.service.OrderDomainService;
 import com.vetautet.ddd.domain.service.SagaDomainService;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +35,7 @@ class OrderTransactionalWriterTest {
     @Mock SagaDomainService sagaDomainService;
     @Mock SagaEventPublisher sagaEventPublisher;
     @Mock OrderEventPublisher orderEvents;
+    @Mock PaymentAttemptRepository paymentAttempts;
 
     private OrderTransactionalWriter writer;
     private final TicketOrder order = new TicketOrder()
@@ -41,7 +43,7 @@ class OrderTransactionalWriterTest {
 
     @BeforeEach
     void setUp() {
-        writer = new OrderTransactionalWriter(orderDomainService, sagaDomainService, sagaEventPublisher, orderEvents);
+        writer = new OrderTransactionalWriter(orderDomainService, sagaDomainService, sagaEventPublisher, orderEvents, paymentAttempts);
     }
 
     @Test

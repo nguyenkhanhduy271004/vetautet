@@ -68,16 +68,20 @@ function computeStepIndex(order: OrderDetail): number {
 
 export default function CheckoutPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orderNumber: string }>;
+  searchParams: Promise<{ payment?: string }>;
 }) {
   const { orderNumber } = use(params);
+  /** "success" or "failed" when coming back from the VNPAY or MoMo page. */
+  const { payment: paymentResult } = use(searchParams);
   const { t } = useI18n();
   const { formatDate, formatVnd } = useFormat();
 
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("VNPAY");
   const [payError, setPayError] = useState<string | null>(null);
   const [payMessage, setPayMessage] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
@@ -89,7 +93,6 @@ export default function CheckoutPage({
     try {
       const data = await apiGet<OrderDetail>(`/orders/${orderNumber}`);
       setOrder(data);
-      setPaymentMethod((data.paymentMethod as PaymentMethod) || "CASH");
       setLoadError(null);
       if (isTerminalOrderStatus(data.status) && timerRef.current) {
         clearInterval(timerRef.current);
@@ -141,7 +144,12 @@ export default function CheckoutPage({
     try {
       const res = await apiPost<PlaceOrderResponse>(`/orders/${orderNumber}/pay`, {
         paymentMethod,
+        returnUrl: `${window.location.origin}/checkout/${orderNumber}`,
       });
+      if (res.accepted && res.paymentUrl) {
+        window.location.assign(res.paymentUrl);
+        return;
+      }
       if (!res.accepted) {
         setPayError(res.message || res.failureCode || t("checkout.payNotAccepted"));
       } else {
@@ -252,6 +260,7 @@ export default function CheckoutPage({
       )}
 
       <ErrorBanner message={loadError} />
+      {failed && paymentResult === "success" && <ErrorBanner message={t("checkout.payRefunded")} />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left column: Fulfillment Saga + Passengers + Details */}
@@ -444,7 +453,9 @@ export default function CheckoutPage({
 
               {canPay ? (
                 <form onSubmit={handlePay} className="flex flex-col gap-4">
-                  <ErrorBanner message={payError} />
+                  <ErrorBanner
+                    message={payError ?? (paymentResult === "failed" && !paying ? t("checkout.payFailed") : null)}
+                  />
                   <SuccessBanner message={payMessage} />
                   <div>
                     <p className="mb-2 text-sm font-semibold text-foreground">

@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
 import type { Locale } from '../i18n/i18n.constants.js';
@@ -7,11 +8,15 @@ import { MyOrdersQueryDto } from './dto/catalog-query.dto.js';
 import { PayOrderDto } from './dto/pay-order.dto.js';
 import { PlaceOrderDto } from './dto/place-order.dto.js';
 import { OrderService } from './order.service.js';
+import { PaymentLinksService } from './payment-links.service.js';
 
 /** Authenticated order endpoints; all business rules live in OrderService. */
 @Controller()
 export class OrderController {
-  constructor(private readonly orders: OrderService) {}
+  constructor(
+    private readonly orders: OrderService,
+    private readonly links: PaymentLinksService,
+  ) {}
 
   @Post('orders')
   placeOrder(@CurrentUser() user: AuthenticatedUser, @Body() dto: PlaceOrderDto, @Lang() locale: Locale) {
@@ -24,8 +29,13 @@ export class OrderController {
     @Param('orderNumber') orderNumber: string,
     @Body() dto: PayOrderDto,
     @Lang() locale: Locale,
+    @Req() request: Request,
   ) {
-    return this.orders.payOrder(user, orderNumber, dto, locale);
+    return this.orders.payOrder(user, orderNumber, dto, locale, {
+      clientIp: toIpv4(request.ip),
+      callbackBaseUrl: this.links.callbackBaseUrl(request),
+      returnUrl: this.links.checkReturnUrl(dto.returnUrl),
+    });
   }
 
   @Get('orders/:orderNumber')
@@ -37,4 +47,10 @@ export class OrderController {
   listMyOrders(@CurrentUser() user: AuthenticatedUser, @Query() query: MyOrdersQueryDto) {
     return this.orders.listOrdersOf(user.sub, query.months, query.limit);
   }
+}
+
+/** "::ffff:1.2.3.4" -> "1.2.3.4"; "::1" is shorter than the 7 characters VNPAY accepts. */
+function toIpv4(ip = ''): string {
+  const address = ip.replace(/^::ffff:/, '');
+  return address.length < 7 ? '127.0.0.1' : address;
 }

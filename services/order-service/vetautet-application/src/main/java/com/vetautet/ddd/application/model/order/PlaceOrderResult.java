@@ -17,6 +17,9 @@ public class PlaceOrderResult {
 
     private LocalDateTime paymentDeadline;
 
+    /** Set when the customer still has to pay on this page; the order is not paid yet. */
+    private String paymentUrl;
+
     public static PlaceOrderResult accepted(String orderNumber) {
         return new PlaceOrderResult()
                 .setAccepted(true)

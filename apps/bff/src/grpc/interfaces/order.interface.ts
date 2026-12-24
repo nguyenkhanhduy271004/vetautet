@@ -31,12 +31,27 @@ export interface PlaceOrderResponseWire {
   failureCode: string;
   message: string;
   paymentDeadline: string;
+  /** Set when the customer still has to pay on this page. */
+  paymentUrl: string;
 }
 
 export interface PayOrderRequestWire {
   orderNumber: string;
   userId: number;
   paymentMethod: string;
+  clientIp: string;
+  locale: string;
+  callbackBaseUrl: string;
+  returnUrl: string;
+}
+
+export type PaymentCallbackCode = 'RECORDED' | 'ALREADY_RECORDED' | 'NOT_FOUND' | 'INVALID_AMOUNT' | 'INVALID_SIGNATURE';
+
+export interface PaymentCallbackResponseWire {
+  code: PaymentCallbackCode;
+  orderNumber: string;
+  paid: boolean;
+  returnUrl: string;
 }
 
 export interface PassengerDetailWire extends PassengerWire {
@@ -304,6 +319,7 @@ type Observable<T> = import('rxjs').Observable<T>;
 export interface OrderServiceClient {
   placeOrder(data: PlaceOrderRequestWire, metadata?: Metadata): Observable<PlaceOrderResponseWire>;
   payOrder(data: PayOrderRequestWire, metadata?: Metadata): Observable<PlaceOrderResponseWire>;
+  handlePaymentCallback(data: { provider: string; params: Record<string, string> }): Observable<PaymentCallbackResponseWire>;
   getOrder(data: { orderNumber: string }, metadata?: Metadata): Observable<OrderDetailWire>;
   listUserOrders(data: { userId: number; months: number; limit: number }, metadata?: Metadata): Observable<ListUserOrdersResponseWire>;
   listTickets(data: Record<string, never>, metadata?: Metadata): Observable<ListTicketsResponseWire>;

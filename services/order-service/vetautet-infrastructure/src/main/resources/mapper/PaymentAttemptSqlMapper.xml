@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- All times are written by the application, never by MySQL: they are compared with application time. -->
+<mapper namespace="com.vetautet.ddd.infrastructure.persistence.mapper.PaymentAttemptSqlMapper">
+
+    <sql id="columns">
+        id, txn_ref, order_number, user_id, provider, payment_method, amount, status,
+        provider_txn_id, failure_code, return_url, created_at, expires_at, updated_at
+    </sql>
+
+    <insert id="insert">
+        INSERT INTO payment_attempt (
+            txn_ref, order_number, user_id, provider, payment_method, amount, status,
+            return_url, created_at, expires_at, updated_at
+        ) VALUES (
+            #{a.txnRef}, #{a.orderNumber}, #{a.userId}, #{a.provider}, #{a.paymentMethod}, #{a.amount}, #{a.status},
+            #{a.returnUrl}, #{a.createdAt}, #{a.expiresAt}, #{a.createdAt}
+        )
+    </insert>
+
+    <select id="findByTxnRef" resultType="com.vetautet.ddd.domain.model.entity.PaymentAttempt">
+        SELECT <include refid="columns"/> FROM payment_attempt WHERE txn_ref = #{txnRef}
+    </select>
+
+    <select id="findByOrder" resultType="com.vetautet.ddd.domain.model.entity.PaymentAttempt">
+        SELECT <include refid="columns"/> FROM payment_attempt
+        WHERE order_number = #{orderNumber} AND status = #{status}
+        ORDER BY id
+    </select>
+
+    <select id="findIdle" resultType="com.vetautet.ddd.domain.model.entity.PaymentAttempt">
+        SELECT <include refid="columns"/> FROM payment_attempt
+        WHERE status = #{status} AND updated_at &lt; #{before}
+        ORDER BY updated_at
+        LIMIT #{limit}
+    </select>
+
+    <update id="updateStatus">
+        UPDATE payment_attempt
+        SET status = #{to},
+            provider_txn_id = COALESCE(#{providerTxnId}, provider_txn_id),
+            failure_code = #{failureCode},
+            updated_at = #{now}
+        WHERE txn_ref = #{txnRef}
+          AND status IN <foreach collection="from" item="s" open="(" separator="," close=")">#{s}</foreach>
+    </update>
+
+    <update id="touch">
+        UPDATE payment_attempt SET updated_at = #{now} WHERE txn_ref = #{txnRef}
+    </update>
+
+</mapper>
