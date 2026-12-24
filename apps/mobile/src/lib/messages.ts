@@ -274,6 +274,7 @@ export const MESSAGES = {
   "pay.VNPAY.hint": { vi: "Miễn phí · xác nhận tức thì", en: "Free · instant confirmation" },
   "pay.MOMO": { vi: "Ví MoMo", en: "MoMo wallet" },
   "pay.MOMO.hint": { vi: "Miễn phí", en: "Free" },
+  "pay.unavailable": { vi: "Tạm chưa hỗ trợ", en: "Not available yet" },
   "pay.CREDIT_CARD": { vi: "Thẻ ATM / Visa / Master", en: "ATM / Visa / Mastercard" },
   "pay.CREDIT_CARD.hint": { vi: "Thẻ nội địa & quốc tế", en: "Domestic & international cards" },
   "pay.CASH": { vi: "Tiền mặt tại ga", en: "Cash at the station" },

@@ -62,6 +62,7 @@ const checkout = {
     secured: "Giao dịch được bảo vệ & đồng bộ trực tiếp"
   },
   payment: {
+    unavailable: "Tạm chưa hỗ trợ",
     methods: {
       VNPAY: {
         label: "VNPay QR / ATM",

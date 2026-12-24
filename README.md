@@ -408,6 +408,7 @@ bấm thanh toán ─► BFF ─► Java: lưu payment_attempt, tạo link ─�
 - Đơn vẫn ở `CREATED` và giữ chỗ trong lúc khách ở trang thanh toán. Hủy hoặc trả lỗi thì chọn lại cách khác được.
 - Một giao dịch chỉ được ghi nhận một lần dù IPN gửi lặp. Máy local không nhận được IPN nên dựa vào lần quay về và job hỏi lại.
 - Trước khi cho đơn hết hạn, Java hỏi cổng thanh toán lần cuối. Tiền tới sau khi đơn đã đóng, hoặc khách trả hai lần, sẽ được hoàn tự động và thử lại tới khi cổng chấp nhận.
+- Cổng test của MoMo chỉ nhận kết nối từ Việt Nam, nên bản deploy (AWS Mumbai) tắt MoMo bằng `PAYMENT_DISABLED_METHODS` của BFF.
 - BFF chỉ đưa khách quay về những địa chỉ trong `PAYMENT_RETURN_TARGETS`.
 - Thêm cổng khác: viết một lớp `OnlinePaymentProvider` trong `vetautet-infrastructure`, và thêm tên cổng vào `PaymentCallbackController` của BFF.
 </details>

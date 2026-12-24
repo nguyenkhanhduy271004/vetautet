@@ -2,6 +2,7 @@
 
 import { Banknote, CheckCircle2, CreditCard, Mail, QrCode, Smartphone, Truck } from "lucide-react";
 import type { DeliveryMethod, PaymentMethod } from "@/types/api";
+import { useDisabledPaymentMethods } from "@/hooks/use-disabled-payment-methods";
 import { cn } from "@/components/ui/cn";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { MessageKey } from "@/i18n/translate";
@@ -109,6 +110,7 @@ export function PaymentMethodSelector({
   columns?: 2 | 4;
 }) {
   const { t } = useI18n();
+  const disabledMethods = useDisabledPaymentMethods();
   return (
     <div
       className={cn(
@@ -119,13 +121,15 @@ export function PaymentMethodSelector({
       {PAYMENT_OPTIONS.map((opt) => {
         const Icon = opt.icon;
         const selected = value === opt.value;
+        const disabled = disabledMethods.includes(opt.value);
         return (
           <button
             key={opt.value}
             type="button"
+            disabled={disabled}
             onClick={() => onChange(opt.value)}
             className={cn(
-              "flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition-colors",
+              "flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60",
               selected
                 ? "border-foreground/50 bg-surface-muted"
                 : "border-border bg-surface hover:border-border-strong hover:bg-surface-hover",
@@ -144,7 +148,7 @@ export function PaymentMethodSelector({
                 {t(opt.label)}
                 {selected && <CheckCircle2 className="h-4 w-4 shrink-0 text-muted-foreground" />}
               </span>
-              <span className="mt-0.5 block text-xs text-muted-foreground">{t(opt.description)}</span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">{t(disabled ? "checkout.payment.unavailable" : opt.description)}</span>
             </span>
           </button>
         );

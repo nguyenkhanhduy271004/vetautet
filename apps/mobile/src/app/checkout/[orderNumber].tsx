@@ -27,12 +27,18 @@ export default function CheckoutScreen() {
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [method, setMethod] = useState<PaymentMethod>("VNPAY");
+  const [disabledMethods, setDisabledMethods] = useState<string[]>([]);
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
   const [payInfo, setPayInfo] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const terminalRef = useRef(false);
+
+  useEffect(() => {
+    // When this fails every method stays open, and paying explains itself.
+    api.get<{ disabled: string[] }>("/payments/methods").then((r) => setDisabledMethods(r.disabled ?? []), () => undefined);
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -225,13 +231,16 @@ export default function CheckoutScreen() {
             <Text v="bodyStrong">{t("pay.methods")}</Text>
             {PAYMENT_METHODS.map((m) => {
               const on = m.value === method;
+              const disabled = disabledMethods.includes(m.value);
               return (
                 <Pressable
                   key={m.value}
                   onPress={() => setMethod(m.value)}
+                  disabled={disabled}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected: on }}
+                  accessibilityState={{ selected: on, disabled }}
                   style={{
+                    opacity: disabled ? 0.55 : 1,
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 12,
@@ -248,7 +257,7 @@ export default function CheckoutScreen() {
                   <View style={{ flex: 1 }}>
                     <Text v="smallStrong">{t(`pay.${m.value}`)}</Text>
                     <Text v="caption" color={colors.text3}>
-                      {t(`pay.${m.value}.hint`)}
+                      {disabled ? t("pay.unavailable") : t(`pay.${m.value}.hint`)}
                     </Text>
                   </View>
                   <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 1.5, borderColor: on ? colors.navy : colors.disabled }} />
