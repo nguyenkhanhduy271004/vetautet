@@ -17,6 +17,9 @@ import java.util.Set;
 public class MonthlyPartitionManager implements PartitionMaintenancePort {
 
     private final PartitionDdlMapper partitionDdlMapper;
+    /** Order history, the double-order check and the expiry job read past months, which a new database never had. */
+    private static final int LOOKBACK_MONTHS = 11; // a customer can list up to 12 months, this one included
+
     private final int lookaheadMonths;
 
     private final Set<String> knownTables = new HashSet<>();
@@ -37,10 +40,10 @@ public class MonthlyPartitionManager implements PartitionMaintenancePort {
     }
 
     public void ensureUpcomingPartitions() {
-        PartitionKey cursor = PartitionKey.current();
-        log.debug("Ensuring partitions from {} for the next {} month(s)", cursor, lookaheadMonths);
+        PartitionKey cursor = PartitionKey.current().plusMonths(-LOOKBACK_MONTHS);
+        log.debug("Ensuring partitions from {} up to {} month(s) ahead", cursor, lookaheadMonths);
 
-        for (int i = 0; i <= lookaheadMonths; i++) {
+        for (int i = -LOOKBACK_MONTHS; i <= lookaheadMonths; i++) {
             ensurePartition(cursor);
             cursor = cursor.plusMonths(1);
         }
