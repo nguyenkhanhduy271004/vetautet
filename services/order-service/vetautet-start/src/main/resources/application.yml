@@ -28,7 +28,7 @@ spring:
       minimum-idle: 10
       connection-timeout: 3000   # fail fast instead of piling up threads waiting for a connection
       max-lifetime: 1800000
-    url: ${DB_URL:jdbc:mysql://localhost:3316/vetautet?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&rewriteBatchedStatements=true}
+    url: ${DB_URL:jdbc:mysql://localhost:3316/vetautet?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Ho_Chi_Minh&rewriteBatchedStatements=true&sessionVariables=time_zone='%2B07:00'}
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:root1234}
     driver-class-name: com.mysql.cj.jdbc.Driver

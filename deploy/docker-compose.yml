@@ -79,7 +79,8 @@ services:
     <<: *restart
     image: ${REGISTRY}/vetautet-java:${JAVA_TAG}
     environment:
-      DB_URL: jdbc:mysql://${MYSQL_HOST}:3306/vetautet?sslMode=REQUIRED&serverTimezone=Asia/Ho_Chi_Minh&rewriteBatchedStatements=true
+      # Orders, holds and trips are in Vietnam time without a zone, so the JVM and the MySQL session must both use it.
+      DB_URL: jdbc:mysql://${MYSQL_HOST}:3306/vetautet?sslMode=REQUIRED&serverTimezone=Asia/Ho_Chi_Minh&rewriteBatchedStatements=true&sessionVariables=time_zone='%2B07:00'
       DB_USERNAME: admin # RDS master user
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       REDIS_HOST: redis
@@ -91,7 +92,7 @@ services:
       # Payment pages. Without VNPAY keys that method is simulated; MoMo defaults to its public test account.
       VNPAY_TMN_CODE: ${VNPAY_TMN_CODE:-}
       VNPAY_HASH_SECRET: ${VNPAY_HASH_SECRET:-}
-      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=25
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=25 -Duser.timezone=Asia/Ho_Chi_Minh
     depends_on: [redis, kafka]
 
   # ---- Data (no ports published: reachable only on this compose network) ----
