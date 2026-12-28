@@ -23,6 +23,8 @@ import { MAX_DISCOUNT_PERCENT, promotionPhase, salePrice, toVietnamLocal, vietna
 import type { Promotion, PromotionItem, PromotionKind } from "@/types/api";
 
 const HOUR = 3600_000;
+/** Same as SavePromotionDto in the gateway. */
+const MAX_TICKET_LIMIT = 100_000;
 const DURATIONS: { label: MessageKey; hours: number }[] = [
   { label: "admin.promotions.duration.h2", hours: 2 },
   { label: "admin.promotions.duration.d1", hours: 24 },
@@ -35,6 +37,8 @@ interface Draft {
   name: string;
   description: string;
   discount: string;
+  /** Empty = no limit. */
+  maxTickets: string;
   startsAt: string;
   endsAt: string;
   selected: Set<number>;
@@ -47,6 +51,7 @@ function initialDraft(promotion: Promotion | null): Draft {
       name: promotion.name,
       description: promotion.description,
       discount: String(promotion.discountPercent),
+      maxTickets: promotion.maxTickets ? String(promotion.maxTickets) : "",
       startsAt: promotion.startsAt.slice(0, 16),
       endsAt: promotion.endsAt.slice(0, 16),
       selected: new Set(promotion.items.map((i) => i.ticketItemId)),
@@ -59,13 +64,14 @@ function initialDraft(promotion: Promotion | null): Draft {
     name: "",
     description: "",
     discount: "20",
+    maxTickets: "",
     startsAt: toVietnamLocal(start),
     endsAt: toVietnamLocal(start + 2 * HOUR),
     selected: new Set(),
   };
 }
 
-type Field = "name" | "discount" | "window" | "items";
+type Field = "name" | "discount" | "maxTickets" | "window" | "items";
 
 export function PromotionEditor({ promotion: initial }: { promotion: Promotion | null }) {
   const router = useRouter();
@@ -101,6 +107,10 @@ export function PromotionEditor({ promotion: initial }: { promotion: Promotion |
     if (!Number.isInteger(Number(draft.discount)) || draft.discount === "" || percent < minimum || percent > MAX_DISCOUNT_PERCENT) {
       found.discount = draft.kind === "FLASH_SALE" ? "admin.promotions.errors.discount" : "admin.promotions.errors.discountOptional";
     }
+    const limit = Number(draft.maxTickets);
+    if (percent > 0 && draft.maxTickets !== "" && (!Number.isInteger(limit) || limit < 1 || limit > MAX_TICKET_LIMIT)) {
+      found.maxTickets = "admin.promotions.errors.maxTickets";
+    }
     if (!draft.startsAt || !draft.endsAt || draft.startsAt >= draft.endsAt) found.window = "admin.promotions.errors.window";
     else if (publishing && vietnamTime(draft.endsAt) <= Date.now()) found.window = "admin.promotions.errors.over";
     if (publishing && percent > 0 && draft.selected.size === 0) found.items = "admin.promotions.errors.items";
@@ -129,6 +139,7 @@ export function PromotionEditor({ promotion: initial }: { promotion: Promotion |
         name: draft.name.trim(),
         description: draft.description.trim(),
         discountPercent: percent,
+        maxTickets: percent > 0 ? Number(draft.maxTickets) : 0,
         startsAt: draft.startsAt,
         endsAt: draft.endsAt,
         ticketItemIds: percent > 0 ? [...draft.selected] : [],
@@ -212,7 +223,7 @@ export function PromotionEditor({ promotion: initial }: { promotion: Promotion |
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-[minmax(0,1fr)_10rem]">
             <div>
-              <Label htmlFor="promo-name">{t("admin.promotions.fields.name")}</Label>
+              <Label htmlFor="promo-name" required>{t("admin.promotions.fields.name")}</Label>
               <Input
                 id="promo-name"
                 value={draft.name}
@@ -224,7 +235,7 @@ export function PromotionEditor({ promotion: initial }: { promotion: Promotion |
               <FieldError message={errors.name} />
             </div>
             <div>
-              <Label htmlFor="promo-discount">{t("admin.promotions.fields.discountPercent")}</Label>
+              <Label htmlFor="promo-discount" required>{t("admin.promotions.fields.discountPercent")}</Label>
               <Input
                 id="promo-discount"
                 type="number"
@@ -255,11 +266,11 @@ export function PromotionEditor({ promotion: initial }: { promotion: Promotion |
           <div>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div>
-                <Label htmlFor="promo-start">{t("admin.promotions.fields.startsAt")}</Label>
+                <Label htmlFor="promo-start" required>{t("admin.promotions.fields.startsAt")}</Label>
                 <Input id="promo-start" type="datetime-local" value={draft.startsAt} invalid={Boolean(errors.window)} onChange={(e) => set({ startsAt: e.target.value })} />
               </div>
               <div>
-                <Label htmlFor="promo-end">{t("admin.promotions.fields.endsAt")}</Label>
+                <Label htmlFor="promo-end" required>{t("admin.promotions.fields.endsAt")}</Label>
                 <Input id="promo-end" type="datetime-local" value={draft.endsAt} min={draft.startsAt} invalid={Boolean(errors.window)} onChange={(e) => set({ endsAt: e.target.value })} />
               </div>
             </div>
@@ -281,6 +292,34 @@ export function PromotionEditor({ promotion: initial }: { promotion: Promotion |
             </div>
           </div>
         </Card>
+
+        {percent > 0 && (
+          <Card className="p-5">
+            <Label htmlFor="promo-limit">{t("admin.promotions.fields.maxTickets")}</Label>
+            <Input
+              id="promo-limit"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={MAX_TICKET_LIMIT}
+              value={draft.maxTickets}
+              invalid={Boolean(errors.maxTickets)}
+              onChange={(e) => set({ maxTickets: e.target.value })}
+              placeholder={t("admin.promotions.limit.none")}
+              aria-describedby="promo-limit-hint"
+              className="sm:w-60"
+            />
+            <FieldError message={errors.maxTickets} />
+            <p id="promo-limit-hint" className="mt-1.5 text-sm text-muted-foreground">
+              {t("admin.promotions.limit.hint")}
+            </p>
+            {promotion && promotion.maxTickets > 0 && (
+              <p className="mt-1.5 text-sm font-medium text-foreground">
+                {t("admin.promotions.limit.sold", { sold: promotion.ticketsSold, max: promotion.maxTickets })}
+              </p>
+            )}
+          </Card>
+        )}
 
         {percent > 0 && (
           <ItemPicker

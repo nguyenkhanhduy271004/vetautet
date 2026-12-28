@@ -26,12 +26,18 @@ const profile: typeof vi = {
     locked: "Suspended",
     joined: "Joined",
   },
-  roles: { ADMIN: "Administrator", USER: "Customer" },
+  roles: { ADMIN: "Administrator", STAFF: "Gate staff", USER: "Customer" },
   email: {
     title: "Update email for ticket notifications",
     label: "Email address",
     saved: "Account details updated.",
     submit: "Save changes",
+  },
+  password: {
+    title: "Change password",
+    current: "Current password",
+    submit: "Change password",
+    saved: "Password changed. Your other devices were signed out.",
   },
 };
 

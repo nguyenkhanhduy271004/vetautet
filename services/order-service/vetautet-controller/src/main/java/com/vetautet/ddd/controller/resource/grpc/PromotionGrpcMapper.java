@@ -24,7 +24,8 @@ final class PromotionGrpcMapper {
                 .setDescription(request.getDescription().trim())
                 .setDiscountPercent(request.getDiscountPercent())
                 .setStartsAt(LocalDateTime.parse(request.getStartsAt()))
-                .setEndsAt(LocalDateTime.parse(request.getEndsAt()));
+                .setEndsAt(LocalDateTime.parse(request.getEndsAt()))
+                .setMaxTickets(request.getMaxTickets());
     }
 
     /** proto3 has no null message: an unknown promotion is the default one, with id 0. */
@@ -48,6 +49,8 @@ final class PromotionGrpcMapper {
                 .setEndsAt(format(promotion.getEndsAt()))
                 .setPublished(promotion.isPublished())
                 .setItemCount(promotion.getItemCount())
+                .setMaxTickets(promotion.getMaxTickets())
+                .setTicketsSold(promotion.getTicketsSold())
                 .build();
     }
 

@@ -23,6 +23,7 @@ function setup() {
   const java = {
     getOrder: vi.fn(),
     listUserOrders: vi.fn(async () => ({ orders: [order(7)] })),
+    listPromotions: vi.fn(async () => ({ promotions: [] as unknown[] })),
     searchTrips: vi.fn(async () => ({ trips: [] })),
     listStations: vi.fn(async () => ({ stations: [{ code: 'SGN', name: 'Sài Gòn' }, { code: 'HAN', name: 'Hà Nội' }, { code: 'NTR', name: 'Nha Trang' }] })),
     getPriceCalendar: vi.fn(async (_origin: string, _destination: string, month: string) => ({
@@ -66,6 +67,20 @@ describe('ChatToolsService', () => {
     expect(java.listUserOrders).not.toHaveBeenCalled();
     expect(java.getOrder).not.toHaveBeenCalled();
     expect(await tools.run('search_knowledge', { query: 'phí trả vé' }, undefined)).toContain('Phí 10%');
+  });
+
+  it('tells a guest which promotions are on, capping the trips and the tickets left', async () => {
+    const { tools, java } = setup();
+    expect(await tools.run('list_promotions', {}, undefined)).toContain('không có chương trình');
+
+    const item = { trainName: 'SE7', originName: 'Hà Nội', originCode: 'HAN', destinationName: 'Sài Gòn', destinationCode: 'SGN', regularPrice: 855000, salePrice: 769000 };
+    const promotion = { name: 'Cuối tuần', discountPercent: 10, itemCount: 40, items: Array(40).fill(item), maxTickets: 5, ticketsSold: 6 };
+    vi.mocked(java.listPromotions).mockResolvedValue({ promotions: [promotion, { ...promotion, maxTickets: 0 }] } as never);
+    const [limited, unlimited] = JSON.parse(await tools.run('list_promotions', {}, undefined));
+    expect(limited).toMatchObject({ name: 'Cuối tuần', discount_percent: 10, tickets_left: 0, trips_total: 40 });
+    expect(limited.trips).toHaveLength(15);
+    expect(limited.trips[0]).toMatchObject({ from: 'Hà Nội (HAN)', sale_price: 769000 });
+    expect(unlimited.tickets_left).toBeNull();
   });
 
   it('rejects malformed station codes and dates before calling Java', async () => {

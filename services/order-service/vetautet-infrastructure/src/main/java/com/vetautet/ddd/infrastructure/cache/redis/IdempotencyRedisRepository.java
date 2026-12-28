@@ -14,6 +14,8 @@ import java.time.Duration;
 public class IdempotencyRedisRepository implements IdempotencyPort {
 
     private static final String IN_FLIGHT = "IN_FLIGHT";
+    /** Only a request that is still running needs it. If the server died, the customer can retry after this. */
+    private static final Duration IN_FLIGHT_TTL = Duration.ofMinutes(1);
 
     private final StringRedisTemplate stringRedisTemplate;
     private final Duration ttl;
@@ -26,7 +28,7 @@ public class IdempotencyRedisRepository implements IdempotencyPort {
 
     public boolean tryAcquire(Long userId, String idempotencyKey) {
         Boolean acquired = stringRedisTemplate.opsForValue()
-                .setIfAbsent(RedisKeys.orderIdempotency(userId, idempotencyKey), IN_FLIGHT, ttl);
+                .setIfAbsent(RedisKeys.orderIdempotency(userId, idempotencyKey), IN_FLIGHT, IN_FLIGHT_TTL);
         boolean won = Boolean.TRUE.equals(acquired);
         if (!won) {
             log.info("Idempotency key {} for user {} is already in flight", idempotencyKey, userId);

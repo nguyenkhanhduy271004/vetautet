@@ -6,7 +6,7 @@ import { firstValueFrom, type Observable } from 'rxjs';
 import type { Role } from '../auth/enums/role.enum.js';
 import { AppException } from '../i18n/app.exception.js';
 import { AUTH_PACKAGE } from './grpc-client.providers.js';
-import type { AccountWire, AuthServiceClient, AuthUserServiceClient, SessionWire } from './interfaces/auth.interface.js';
+import type { AccountWire, AuthServiceClient, AuthUserServiceClient, PasswordResetTicketWire, SessionWire } from './interfaces/auth.interface.js';
 
 /** An account as the REST API shows it. */
 export interface Account {
@@ -64,6 +64,18 @@ export class AuthClientService implements OnModuleInit {
 
   async logout(refreshToken: string): Promise<void> {
     await call(this.auth.logout({ refreshToken }));
+  }
+
+  requestPasswordReset(username: string): Promise<PasswordResetTicketWire> {
+    return call(this.auth.requestPasswordReset({ username }, this.adminMetadata()));
+  }
+
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    await call(this.auth.resetPassword({ token, newPassword }));
+  }
+
+  async changePassword(userId: number, currentPassword: string, newPassword: string): Promise<Session> {
+    return toSession(await call(this.auth.changePassword({ userId, currentPassword, newPassword })));
   }
 
   async getAccount(userId: number): Promise<Account> {

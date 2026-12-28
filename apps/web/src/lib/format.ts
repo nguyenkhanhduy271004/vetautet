@@ -47,6 +47,12 @@ export function formatDay(iso: string | null | undefined, locale: Locale): strin
   return new Date(Number(year), Number(month) - 1, Number(day)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** A calendar day with its weekday, e.g. "Thứ Năm, 28/01/2027". */
+export function formatWeekday(iso: string, locale: Locale): string {
+  const weekday = new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString(INTL_LOCALE[locale], { weekday: "long" });
+  return `${weekday}, ${formatDay(iso, locale)}`;
+}
+
 /** Computes a human-readable duration (e.g. "2h 15m") between two ISO timestamps. */
 export function formatDuration(startIso: string, endIso: string, locale: Locale): string {
   const start = new Date(startIso).getTime();

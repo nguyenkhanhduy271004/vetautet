@@ -1,5 +1,7 @@
 package com.vetautet.ddd.infrastructure.persistence.repository;
 
+import java.math.BigDecimal;
+
 import com.vetautet.ddd.domain.model.entity.TicketOrder;
 import com.vetautet.ddd.domain.model.entity.TicketOrderItem;
 import com.vetautet.ddd.domain.model.enums.OrderStatus;
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 @Repository
@@ -41,6 +44,14 @@ public class TicketOrderInfrasRepositoryImpl implements TicketOrderRepository {
     public int insertItems(PartitionKey partition, List<TicketOrderItem> items) {
         if (items == null || items.isEmpty()) {
             return 0;
+        }
+        // Always in seat order, so two orders wanting the same seats cannot deadlock.
+        List<TicketOrderItem> seated = items.stream()
+                .filter(item -> item.getSeatNumber() != null)
+                .sorted(Comparator.comparing(TicketOrderItem::getSeatNumber))
+                .toList();
+        if (!seated.isEmpty()) {
+            ticketOrderSqlMapper.holdSeats(seated);
         }
         return ticketOrderSqlMapper.insertItems(itemTable(partition), items);
     }
@@ -94,6 +105,46 @@ public class TicketOrderInfrasRepositoryImpl implements TicketOrderRepository {
     @Override
     public void releaseSeats(PartitionKey partition, String orderNumber) {
         ticketOrderSqlMapper.releaseSeats(itemTable(partition), orderNumber);
+        ticketOrderSqlMapper.deleteSeatHolds(orderNumber);
+    }
+
+    @Override
+    public TicketOrder findForUpdate(PartitionKey partition, String orderNumber) {
+        return ticketOrderSqlMapper.findForUpdate(orderTable(partition), orderNumber);
+    }
+
+    @Override
+    public boolean closeItem(PartitionKey partition, TicketOrderItem item, BigDecimal refundAmount) {
+        if (ticketOrderSqlMapper.closeItem(itemTable(partition), item.getId(), refundAmount, LocalDateTime.now()) == 0) {
+            return false;
+        }
+        ticketOrderSqlMapper.deleteSeatHold(item);
+        return true;
+    }
+
+    @Override
+    public boolean shrink(PartitionKey partition, String orderNumber, int quantity, BigDecimal amount) {
+        return ticketOrderSqlMapper.shrink(orderTable(partition), orderNumber, quantity, amount) > 0;
+    }
+
+    @Override
+    public boolean lockForExchange(PartitionKey partition, Long itemId, String newOrderNumber) {
+        return ticketOrderSqlMapper.lockForExchange(itemTable(partition), itemId, newOrderNumber) > 0;
+    }
+
+    @Override
+    public void unlockExchange(PartitionKey partition, String orderNumber, String newOrderNumber) {
+        ticketOrderSqlMapper.unlockExchange(itemTable(partition), orderNumber, newOrderNumber);
+    }
+
+    @Override
+    public boolean pair(PartitionKey partition, String orderNumber, String pairedOrder) {
+        return ticketOrderSqlMapper.pair(orderTable(partition), orderNumber, pairedOrder, OrderStatus.CREATED.code()) > 0;
+    }
+
+    @Override
+    public boolean markUsed(PartitionKey partition, Long itemId, LocalDateTime usedAt) {
+        return ticketOrderSqlMapper.markUsed(itemTable(partition), itemId, usedAt) > 0;
     }
 
     @Override

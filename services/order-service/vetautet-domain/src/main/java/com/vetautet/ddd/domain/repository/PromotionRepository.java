@@ -34,6 +34,22 @@ public interface PromotionRepository {
     /** Seat classes on sale of trips that have not left yet: what a promotion can be applied to. */
     List<PromotionItem> findSellableItems(LocalDateTime departingAfter);
 
-    /** The lowest running price per ticket item; items without a running promotion are absent. */
+    /** The lowest running price per ticket item, sold out or not; items without a running promotion are absent. */
     Map<Long, RunningSale> findRunningSales(Collection<Long> ticketItemIds, LocalDateTime now);
+
+    /** The same, but only promotions that still have {@code quantity} tickets for one order. */
+    Map<Long, RunningSale> findAvailableSales(Collection<Long> ticketItemIds, LocalDateTime now, int quantity);
+
+    /**
+     * Takes the order's tickets out of the promotion, in the transaction that saves the order.
+     *
+     * @return false when there are not enough left
+     */
+    boolean takeTickets(RunningSale sale, String orderNumber, int quantity);
+
+    /** Gives the tickets of a closed order back to its promotion, if it had one. Repeating it changes nothing. */
+    void returnTickets(String orderNumber);
+
+    /** Gives back some of the tickets of an order that keeps others. */
+    void returnTickets(String orderNumber, int quantity);
 }

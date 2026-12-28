@@ -28,6 +28,12 @@ const common = {
   language: "Ngôn ngữ",
   languages: { vi: "Tiếng Việt", en: "English" },
   theme: { light: "Giao diện sáng", dark: "Giao diện tối", toggle: "Đổi giao diện" },
+  validation: {
+    required: "Không được để trống",
+    select: "Vui lòng chọn",
+    email: "Email không hợp lệ",
+    invalid: "Giá trị không hợp lệ",
+  },
   time: { justNow: "vừa xong" },
 };
 

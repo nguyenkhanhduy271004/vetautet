@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { INTL_LOCALE, type Locale } from '../i18n/i18n.constants.js';
 import { I18nService } from '../i18n/i18n.service.js';
-import { AdminNotificationType } from './notification.constants.js';
+import { AdminNotificationType, CUSTOMER_RETURN } from './notification.constants.js';
 import type { AdminNotification } from './notification.types.js';
 
 /**
@@ -30,6 +30,8 @@ export class NotificationLocalizer {
       messageKey = `notification.${type}.messageNoMethod`;
     } else if (type === AdminNotificationType.ORDER_CANCELLED && !args.reason) {
       messageKey = `notification.${type}.messageNoReason`;
+    } else if (type === AdminNotificationType.ORDER_CANCELLED && args.reason === CUSTOMER_RETURN) {
+      messageKey = `notification.${type}.messageCustomerReturn`;
     }
     return {
       title: this.i18n.t(`notification.${type}.title`, locale, args),

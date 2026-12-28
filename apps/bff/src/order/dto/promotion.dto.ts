@@ -34,6 +34,13 @@ export class SavePromotionDto {
   @ArrayMaxSize(1000, V)
   @IsInt(VEach)
   ticketItemIds: number[];
+
+  /** Tickets sold at the promotion price at most; 0 or missing = no limit. */
+  @IsOptional()
+  @IsInt(V)
+  @Min(0, V)
+  @Max(100_000, V)
+  maxTickets?: number;
 }
 
 export class PublishPromotionDto {

@@ -9,9 +9,9 @@ dưới 6 tuổi có chỗ riêng thì mua vé trẻ em giảm 25%.
 ## Người cao tuổi, sinh viên và người khuyết tật
 
 Người cao tuổi từ 60 tuổi trở lên được giảm 15% giá vé. Sinh viên có thẻ sinh viên còn hạn được giảm 10%. Người
-khuyết tật nặng được giảm 30%. Mỗi vé chỉ được hưởng một mức giảm cao nhất, không cộng dồn, và không áp dụng
-trên vé đã có giá khuyến mãi (giá flash sale). Hành khách phải mang giấy tờ chứng minh đối tượng ưu đãi khi lên
-tàu.
+khuyết tật nặng được giảm 30%. Chọn đối tượng cho từng hành khách khi nhập thông tin đặt vé, giá giảm được tính ngay.
+Mức giảm tính trên giá thường và không cộng dồn: nếu vé đang có giá khuyến mãi (giá flash sale) thì khách trả mức
+thấp hơn trong hai giá. Hành khách phải mang giấy tờ chứng minh đối tượng ưu đãi khi lên tàu.
 
 ## Giá thường và giá khuyến mãi
 

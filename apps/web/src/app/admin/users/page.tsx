@@ -24,6 +24,13 @@ import {
   Th,
 } from "@/components/ui/Table";
 
+const ROLES: UserRole[] = ["USER", "STAFF", "ADMIN"];
+const CONFIRM_ROLE = {
+  USER: "admin.users.confirmDemote",
+  STAFF: "admin.users.confirmStaff",
+  ADMIN: "admin.users.confirmAdmin",
+} as const;
+
 export default function AdminUsersPage() {
   const { role, isLoading: authLoading } = useAuth();
   const { t } = useI18n();
@@ -55,7 +62,7 @@ export default function AdminUsersPage() {
   }, [users, query, roleFilter]);
 
   const handleRoleChange = async (user: User, newRole: UserRole) => {
-    if (!window.confirm(t(newRole === "ADMIN" ? "admin.users.confirmAdmin" : "admin.users.confirmDemote", { name: user.username }))) return;
+    if (!window.confirm(t(CONFIRM_ROLE[newRole], { name: user.username }))) return;
     setBusyId(String(user.id));
     setRowError((prev) => ({ ...prev, [user.id]: "" }));
     try {
@@ -124,8 +131,11 @@ export default function AdminUsersPage() {
               onChange={(e) => setRoleFilter(e.target.value as "" | UserRole)}
             >
               <option value="">{t("admin.users.allRoles")}</option>
-              <option value="USER">USER</option>
-              <option value="ADMIN">ADMIN</option>
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {t(`profile.roles.${r}`)}
+                </option>
+              ))}
             </Select>
           </div>
         </div>
@@ -178,10 +188,13 @@ export default function AdminUsersPage() {
                         disabled={busyId === String(u.id)}
                         onChange={(e) => handleRoleChange(u, e.target.value as UserRole)}
                         aria-label={`${t("admin.users.columns.role")}: ${u.username}`}
-                        className="h-9 w-32"
+                        className="h-9 w-44"
                       >
-                        <option value="USER">USER</option>
-                        <option value="ADMIN">ADMIN</option>
+                        {ROLES.map((r) => (
+                          <option key={r} value={r}>
+                            {t(`profile.roles.${r}`)}
+                          </option>
+                        ))}
                       </Select>
                     </div>
                   </Td>

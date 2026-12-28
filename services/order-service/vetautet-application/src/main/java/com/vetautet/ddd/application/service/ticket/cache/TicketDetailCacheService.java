@@ -25,53 +25,46 @@ public class TicketDetailCacheService {
         this.ticketDetailDomainService = ticketDetailDomainService;
     }
 
+    /** An entry without a ticket detail means the ticket does not exist. Never returns null. */
     public TicketDetailCache getTicketDetail(Long id, Long version) {
         TicketDetailCache local = localCache.get(id);
-
-        if (local != null) {
-            if (version == null) {
-                log.info("01: GET TICKET FROM LOCAL CACHE: versionUser: {}, versionLocal: {}", version, local.getVersion());
-                return local;
-            }
-
-            if (version.equals(local.getVersion())) {
-                log.info("02: GET TICKET FROM LOCAL CACHE: versionUser: {}, versionLocal: {}", version, local.getVersion());
-                return local;
-            }
-
-            if (version < local.getVersion()) {
-                log.info("03: GET TICKET FROM LOCAL CACHE: versionUser: {}, versionLocal: {}", version, local.getVersion());
-                return local;
-            }
-
-            if (version > local.getVersion()) {
-                log.info("04: GET TICKET FROM LOCAL CACHE: versionUser: {}, versionLocal: {}", version, local.getVersion());
-                return distributedCache.get(id);
-            }
+        if (local != null && (version == null || version <= local.getVersion())) {
+            log.debug("Ticket {} from the local cache: versionUser: {}, versionLocal: {}", id, version, local.getVersion());
+            return local;
         }
 
+        TicketDetailCache shared = fromDistributedCache(id);
+        if (shared != null) {
+            return shared;
+        }
+        // Whoever cannot get the lock in time still needs an answer, so it asks the database itself.
+        return loadLock.runExclusive(id, () -> loadAndCache(id), () -> loadAndCache(id));
+    }
 
-        return loadLock.runExclusive(id, () -> loadAndCache(id), () -> distributedCache.get(id));
+    private TicketDetailCache fromDistributedCache(Long id) {
+        TicketDetailCache cached = distributedCache.get(id);
+        // Missing tickets stay out of the local cache: guessed ids would only fill the memory.
+        if (cached != null && cached.getTicketDetail() != null) {
+            localCache.put(id, cached);
+        }
+        return cached;
     }
 
     private TicketDetailCache loadAndCache(Long id) {
-        TicketDetailCache cached = distributedCache.get(id);
+        TicketDetailCache cached = fromDistributedCache(id);
         if (cached != null) {
-            localCache.put(id, cached);
             return cached;
         }
 
         TicketDetail fromDb = ticketDetailDomainService.getTicketDetailById(id);
-        TicketDetailCache ticketDetailCache = new TicketDetailCache()
+        TicketDetailCache loaded = new TicketDetailCache()
                 .withClone(fromDb)
                 .withVersion(System.currentTimeMillis());
-        if (fromDb == null) {
-            return null;
+        distributedCache.put(id, loaded);
+        if (fromDb != null) {
+            localCache.put(id, loaded);
         }
-
-        distributedCache.put(id, ticketDetailCache);
-        localCache.put(id, ticketDetailCache);
-        return ticketDetailCache;
+        return loaded;
     }
 
     public void evict(Long id) {

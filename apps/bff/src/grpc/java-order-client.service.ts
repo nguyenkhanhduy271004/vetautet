@@ -7,6 +7,8 @@ import { JAVA_ORDER_PACKAGE } from './grpc-client.providers.js';
 import type {
   AdminListOrdersRequestWire,
   AdminSavePromotionRequestWire,
+  AdminSaveTripRequestWire,
+  ExchangeTicketsRequestWire,
   OrderServiceClient,
   PayOrderRequestWire,
   PlaceOrderRequestWire,
@@ -38,6 +40,43 @@ export class JavaOrderClientService implements OnModuleInit {
 
   handlePaymentCallback(provider: string, params: Record<string, string>) {
     return firstValueFrom(this.orderService.handlePaymentCallback({ provider, params }));
+  }
+
+  /** @param tickets positions within the order, from 1; empty = all that are left */
+  quoteCancellation(orderNumber: string, userId: number, tickets: number[] = []) {
+    return firstValueFrom(this.orderService.quoteCancellation({ orderNumber, userId, tickets }));
+  }
+
+  cancelOrder(orderNumber: string, userId: number, expectedRefund: string, tickets: number[] = []) {
+    return firstValueFrom(this.orderService.cancelOrder({ orderNumber, userId, expectedRefund, tickets }));
+  }
+
+  quoteExchange(orderNumber: string, userId: number, tickets: number[], ticketItemId: number) {
+    return firstValueFrom(this.orderService.quoteExchange({ orderNumber, userId, tickets, ticketItemId }));
+  }
+
+  exchangeTickets(request: ExchangeTicketsRequestWire) {
+    return firstValueFrom(this.orderService.exchangeTickets(request));
+  }
+
+  adminCheckTicket(orderNumber: string, ticket: number, markUsed: boolean) {
+    return firstValueFrom(this.orderService.adminCheckTicket({ orderNumber, ticket, markUsed }, this.adminMetadata()));
+  }
+
+  adminListTrips(from: string, to: string, originCode: string, destinationCode: string) {
+    return firstValueFrom(this.orderService.adminListTrips({ from, to, originCode, destinationCode }, this.adminMetadata()));
+  }
+
+  adminGetTrip(id: number) {
+    return firstValueFrom(this.orderService.adminGetTrip({ id }, this.adminMetadata()));
+  }
+
+  adminSaveTrip(request: AdminSaveTripRequestWire) {
+    return firstValueFrom(this.orderService.adminSaveTrip(request, this.adminMetadata()));
+  }
+
+  adminCancelTrip(id: number) {
+    return firstValueFrom(this.orderService.adminCancelTrip({ id }, this.adminMetadata()));
   }
 
   getOrder(orderNumber: string) {

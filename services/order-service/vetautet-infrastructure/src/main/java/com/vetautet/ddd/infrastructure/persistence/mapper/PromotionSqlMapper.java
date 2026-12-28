@@ -2,6 +2,7 @@ package com.vetautet.ddd.infrastructure.persistence.mapper;
 
 import com.vetautet.ddd.domain.model.entity.Promotion;
 import com.vetautet.ddd.domain.model.valueobject.PromotionItem;
+import com.vetautet.ddd.domain.model.valueobject.PromotionUse;
 import com.vetautet.ddd.domain.model.valueobject.RunningSale;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -36,5 +37,23 @@ public interface PromotionSqlMapper {
 
     List<PromotionItem> findSellableItems(@Param("departingAfter") LocalDateTime departingAfter);
 
-    List<RunningSale> findRunningSales(@Param("ids") Collection<Long> ticketItemIds, @Param("now") LocalDateTime now);
+    /** @param quantity leaves out promotions with fewer tickets left; null ignores the limits */
+    List<RunningSale> findRunningSales(@Param("ids") Collection<Long> ticketItemIds, @Param("now") LocalDateTime now,
+                                       @Param("quantity") Integer quantity);
+
+    int addTicketsSold(@Param("id") Long id, @Param("quantity") int quantity);
+
+    void subtractTicketsSold(@Param("id") Long id, @Param("quantity") int quantity);
+
+    void recountTicketsSold(@Param("id") Long id);
+
+    Integer findLimitForShare(@Param("id") Long id);
+
+    void insertUse(PromotionUse use);
+
+    PromotionUse findUse(@Param("orderNumber") String orderNumber);
+
+    void reduceUse(@Param("orderNumber") String orderNumber, @Param("quantity") int quantity);
+
+    void deleteUse(@Param("orderNumber") String orderNumber);
 }

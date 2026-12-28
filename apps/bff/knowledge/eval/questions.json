@@ -33,5 +33,8 @@
   { "q": "Làm sao để săn được vé Tết?", "expect": ["policy:ve-tet#meo-san-ve-tet"] },
   { "q": "Số tổng đài hỗ trợ là gì?", "expect": ["policy:tai-khoan-ho-tro#tong-dai-va-kenh-ho-tro"] },
   { "q": "Nhân viên gọi hỏi mã OTP có sao không?", "expect": ["policy:tai-khoan-ho-tro#bao-mat-thong-tin"] },
+  { "q": "Tôi chỉ muốn trả 1 trong 3 vé của đơn thì làm sao?", "expect": ["policy:doi-tra-ve#cach-gui-yeu-cau-doi-hoac-tra-ve"] },
+  { "q": "Mua vé khứ hồi thế nào?", "expect": ["policy:dat-ve#ve-khu-hoi"] },
+  { "q": "Hết vé rồi, có chỗ thì báo tôi được không?", "expect": ["policy:dat-ve#het-ve-va-cho-trong"] },
   { "q": "Bao lâu thì tiền hoàn về tài khoản?", "expect": ["policy:doi-tra-ve#phi-tra-ve", "policy:thanh-toan#thanh-toan-that-bai-hoac-bi-tu-choi"] }
 ]

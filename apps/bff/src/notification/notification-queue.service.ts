@@ -2,8 +2,8 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PgBoss } from 'pg-boss';
 import type { Job } from 'pg-boss';
-import { ORDER_EVENT_DLQ, ORDER_EVENT_QUEUE } from './notification.constants.js';
-import type { OrderEventJob } from './notification.types.js';
+import { CUSTOMER_EMAIL_DLQ, CUSTOMER_EMAIL_QUEUE, ORDER_EVENT_DLQ, ORDER_EVENT_QUEUE } from './notification.constants.js';
+import { eventKey, type OrderEvent, type OrderEventJob } from './notification.types.js';
 import { notifyDatabaseUrl } from './pg-pool.provider.js';
 
 /** Thin wrapper over pg-boss: owns the instance, the queues, and the send/work calls. */
@@ -40,6 +40,17 @@ export class NotificationQueueService implements OnModuleDestroy {
       expireInSeconds: 60,
       deadLetter: ORDER_EVENT_DLQ,
     });
+    await boss.createQueue(CUSTOMER_EMAIL_DLQ, { retentionSeconds: 14 * 24 * 3600 });
+    // Retries for about half a day: a ticket is worth waiting for the mail server to come back.
+    await boss.createQueue(CUSTOMER_EMAIL_QUEUE, {
+      notify: true,
+      retryLimit: 16,
+      retryDelay: 15,
+      retryBackoff: true,
+      retryDelayMax: 3600,
+      expireInSeconds: 120,
+      deadLetter: CUSTOMER_EMAIL_DLQ,
+    });
     this.boss = boss;
     this.logger.log('pg-boss started');
   }
@@ -54,6 +65,23 @@ export class NotificationQueueService implements OnModuleDestroy {
     return this.boss.send(ORDER_EVENT_QUEUE, event, {
       singletonKey: `${event.type}:${event.orderNumber}`,
     });
+  }
+
+  async enqueueCustomerEmail(event: OrderEvent): Promise<string | null> {
+    if (!this.boss) throw new Error('pg-boss is not started');
+    return this.boss.send(CUSTOMER_EMAIL_QUEUE, event, { singletonKey: eventKey(event) });
+  }
+
+  async workCustomerEmails(handler: (job: Job<OrderEvent>) => Promise<void>): Promise<void> {
+    if (!this.boss) throw new Error('pg-boss is not started');
+    await this.boss.work<OrderEvent>(
+      CUSTOMER_EMAIL_QUEUE,
+      // Two at a time: each holds a connection of the shared pool while the mail server answers.
+      { batchSize: 1, burstWhenBatchFull: true, localConcurrency: 2, notifyPollingIntervalSeconds: 5 },
+      async (jobs) => {
+        for (const job of jobs) await handler(job);
+      },
+    );
   }
 
   async workOrderEvents(handler: (job: Job<OrderEventJob>) => Promise<void>): Promise<void> {

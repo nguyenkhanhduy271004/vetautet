@@ -36,6 +36,12 @@ public class TicketOrder {
 
     private int version;
 
+    /** The other half of a round trip. */
+    private String pairedOrder;
+
+    /** The order whose tickets this one replaces. */
+    private String exchangeOf;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 

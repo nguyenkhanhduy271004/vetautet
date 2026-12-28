@@ -37,7 +37,16 @@ public class TicketDetailAppServiceImpl implements TicketDetailAppService {
     public TicketDetailDTO getTicketDetailById(Long ticketId, Long version) {
         log.info("Implement Application : {}", ticketId);
         TicketDetailCache ticketDetail = ticketDetailCacheService.getTicketDetail(ticketId, version);
-        return ticketDetailMapper.mapperToTicketDetailDTO(ticketDetail);
+        TicketDetailDTO dto = ticketDetailMapper.mapperToTicketDetailDTO(ticketDetail);
+        if (dto == null) {
+            return null;
+        }
+        // The cached stock is only as fresh as the cache entry; the live count is one Redis read away.
+        Integer liveStock = stockReservation.getStock(ticketId);
+        if (liveStock != null) {
+            dto.setStockAvailable(liveStock);
+        }
+        return dto;
     }
 
     @Override

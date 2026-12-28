@@ -12,6 +12,9 @@ const trips: typeof vi = {
     swapAria: "Swap departure and arrival stations",
     submit: "Search trains",
     searchAgain: "Search again",
+    returnDate: "Return",
+    oneWay: "One way",
+    noReturn: "One way only",
     prevMonth: "Previous month",
     nextMonth: "Next month",
     fareHint: "Lowest fare per day, k = thousand VND",
@@ -86,6 +89,11 @@ const trips: typeof vi = {
     priceFrom: "Fares from",
     perPassenger: "/ passenger",
     select: "Select",
+  },
+  roundTrip: {
+    chooseReturn: "Choose your return train",
+    chooseReturnHint: "Your outward seats (order {order}) are held for 15 minutes. Pick the return train, then pay for both at once.",
+    skip: "Buy the outward trip only",
   },
   seatClasses: {
     softSeat: "Soft seat",

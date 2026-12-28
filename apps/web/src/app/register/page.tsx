@@ -9,7 +9,7 @@ import { getErrorMessage } from "@/lib/api-client";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
+import { Field, Form } from "@/components/ui/Form";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useI18n } from "@/i18n/i18n-provider";
 
@@ -29,7 +29,7 @@ export default function RegisterPage() {
     setSubmitting(true);
     try {
       await register(username, password, email || undefined);
-      router.push("/tickets");
+      router.push("/");
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -59,10 +59,9 @@ export default function RegisterPage() {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <Form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <ErrorBanner message={error} />
-            <div>
-              <Label htmlFor="username">{t("auth.username")}</Label>
+            <Field id="username" label={t("auth.username")} required>
               <Input
                 id="username"
                 value={username}
@@ -71,12 +70,16 @@ export default function RegisterPage() {
                 required
                 autoFocus
               />
-            </div>
-            <div>
-              <Label htmlFor="email">
-                {t("auth.register.email")}{" "}
-                <span className="font-normal text-muted-foreground">{t("auth.register.optional")}</span>
-              </Label>
+            </Field>
+            <Field
+              id="email"
+              label={
+                <>
+                  {t("auth.register.email")}{" "}
+                  <span className="font-normal text-muted-foreground">{t("auth.register.optional")}</span>
+                </>
+              }
+            >
               <Input
                 id="email"
                 type="email"
@@ -84,9 +87,8 @@ export default function RegisterPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
               />
-            </div>
-            <div>
-              <Label htmlFor="password">{t("auth.password")}</Label>
+            </Field>
+            <Field id="password" label={t("auth.password")} required>
               <Input
                 id="password"
                 type="password"
@@ -95,11 +97,11 @@ export default function RegisterPage() {
                 placeholder={t("auth.passwordPlaceholder")}
                 required
               />
-            </div>
+            </Field>
             <Button type="submit" variant="primary" size="lg" loading={submitting} className="mt-2 w-full">
               {submitting ? t("auth.register.submitting") : t("auth.register.submit")}
             </Button>
-          </form>
+          </Form>
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
             {t("auth.register.haveAccount")}{" "}

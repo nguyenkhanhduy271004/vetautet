@@ -11,6 +11,7 @@ import { AdminHeader } from "@/components/AdminHeader";
 import { useFormat } from "@/i18n/use-format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { Field, Form } from "@/components/ui/Form";
 import { Input } from "@/components/ui/Input";
 import { Badge, statusBadgeVariant } from "@/components/ui/Badge";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -109,21 +110,24 @@ export default function AdminSagaPage() {
           <CardHeader>
             <CardTitle className="text-sm">{t("admin.saga.lookupTitle")}</CardTitle>
           </CardHeader>
-          <form onSubmit={lookupSaga}>
+          <Form onSubmit={lookupSaga}>
             <CardContent className="flex flex-col gap-3 p-5">
               <ErrorBanner message={sagaError} />
-              <div className="flex gap-2">
-                <Input
-                  value={orderNumber}
-                  onChange={(e) => setOrderNumber(e.target.value)}
-                  placeholder={t("admin.saga.orderPlaceholder")}
-                  required
-                  className="flex-1 font-mono"
-                />
-                <Button type="submit" loading={sagaLoading}>
-                  {sagaLoading ? t("admin.saga.lookingUp") : t("admin.saga.lookup")}
-                </Button>
-              </div>
+              <Field id="saga-order" label={t("admin.saga.fields.orderNumber")} required>
+                <div className="flex gap-2">
+                  <Input
+                    id="saga-order"
+                    value={orderNumber}
+                    onChange={(e) => setOrderNumber(e.target.value)}
+                    placeholder={t("admin.saga.orderPlaceholder")}
+                    required
+                    className="flex-1 font-mono"
+                  />
+                  <Button type="submit" loading={sagaLoading}>
+                    {sagaLoading ? t("admin.saga.lookingUp") : t("admin.saga.lookup")}
+                  </Button>
+                </div>
+              </Field>
               {sagaResult && (
                 <div className="rounded-xl border border-border bg-surface-muted p-4 text-sm">
                   {sagaResult.found ? (
@@ -153,28 +157,31 @@ export default function AdminSagaPage() {
                 </div>
               )}
             </CardContent>
-          </form>
+          </Form>
         </Card>
 
         <Card>
           <CardHeader>
             <CardTitle className="text-sm">{t("admin.saga.stockTitle")}</CardTitle>
           </CardHeader>
-          <form onSubmit={lookupStock}>
+          <Form onSubmit={lookupStock}>
             <CardContent className="flex flex-col gap-3 p-5">
               <ErrorBanner message={stockError} />
-              <div className="flex gap-2">
-                <Input
-                  value={ticketItemId}
-                  onChange={(e) => setTicketItemId(e.target.value)}
-                  placeholder={t("admin.saga.ticketPlaceholder")}
-                  required
-                  className="flex-1 font-mono"
-                />
-                <Button type="submit" loading={stockLoading}>
-                  {stockLoading ? t("admin.saga.checking") : t("admin.saga.check")}
-                </Button>
-              </div>
+              <Field id="saga-ticket-item" label={t("admin.saga.fields.ticketItemId")} required>
+                <div className="flex gap-2">
+                  <Input
+                    id="saga-ticket-item"
+                    value={ticketItemId}
+                    onChange={(e) => setTicketItemId(e.target.value)}
+                    placeholder={t("admin.saga.ticketPlaceholder")}
+                    required
+                    className="flex-1 font-mono"
+                  />
+                  <Button type="submit" loading={stockLoading}>
+                    {stockLoading ? t("admin.saga.checking") : t("admin.saga.check")}
+                  </Button>
+                </div>
+              </Field>
               {stockResult && (
                 <div className="rounded-xl border border-border bg-surface-muted p-4 text-sm">
                   <dl className="grid grid-cols-2 gap-y-2">
@@ -196,7 +203,7 @@ export default function AdminSagaPage() {
                 </div>
               )}
             </CardContent>
-          </form>
+          </Form>
         </Card>
 
         <Card className="lg:col-span-2">

@@ -161,10 +161,27 @@ export function shortSeatClass(raw: string): string {
   return SEAT_CLASSES[raw?.trim()]?.[isEn() ? "shortEn" : "short"] ?? raw;
 }
 
-export function effectivePrice(sc: { priceFlash: number; priceOriginal: number }): number {
+interface Fare {
+  priceFlash: number;
+  priceOriginal: number;
+  promotionName?: string;
+  regularPrice?: number;
+  promotionTicketsLeft?: number;
+}
+
+/** An order gets the promotion price for all of its tickets or for none: same rule as the order service. */
+export function promotionApplies(sc: Fare, quantity = 1): boolean {
+  return Boolean(sc.promotionName) && (!sc.promotionTicketsLeft || quantity <= sc.promotionTicketsLeft);
+}
+
+/** What one ticket costs in an order for `quantity`. */
+export function effectivePrice(sc: Fare, quantity = 1): number {
+  if (sc.promotionName && !promotionApplies(sc, quantity)) return sc.regularPrice || sc.priceOriginal;
   return sc.priceFlash > 0 ? sc.priceFlash : sc.priceOriginal;
 }
 
-export function isFlash(sc: { priceFlash: number; priceOriginal: number }): boolean {
-  return sc.priceFlash > 0 && sc.priceFlash < sc.priceOriginal;
+/** The higher price to compare with: the everyday price during a promotion, else the list price; null when there is no saving. */
+export function comparePrice(sc: Fare, quantity = 1): number | null {
+  const higher = (promotionApplies(sc, quantity) && sc.regularPrice) || sc.priceOriginal;
+  return effectivePrice(sc, quantity) < higher ? higher : null;
 }

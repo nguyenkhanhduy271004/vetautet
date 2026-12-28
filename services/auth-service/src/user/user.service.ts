@@ -18,9 +18,8 @@ export class UserService {
 
   async create(username: string, password: string, email: string | null): Promise<User> {
     // The BFF already explains each field to the user; this only keeps a bad row out.
-    if (!username || password.length < MIN_PASSWORD_LENGTH) {
-      throw rpcError(status.INVALID_ARGUMENT, 'grpc.invalid_argument');
-    }
+    if (!username) throw rpcError(status.INVALID_ARGUMENT, 'grpc.invalid_argument');
+    this.assertPassword(password);
     if (await this.findByUsername(username)) throw usernameTaken();
     const user = this.users.create({
       username,
@@ -61,6 +60,16 @@ export class UserService {
 
   verifyPassword(user: User, plainPassword: string): Promise<boolean> {
     return bcrypt.compare(plainPassword, user.password);
+  }
+
+  assertPassword(password: string): void {
+    if (password.length < MIN_PASSWORD_LENGTH) throw rpcError(status.INVALID_ARGUMENT, 'grpc.invalid_argument');
+  }
+
+  async setPassword(user: User, password: string): Promise<void> {
+    this.assertPassword(password);
+    user.password = await bcrypt.hash(password, 10);
+    await this.users.save(user);
   }
 
   async update(id: number, changes: Partial<Pick<User, 'email' | 'avatarPath' | 'role' | 'isActive'>>): Promise<User> {

@@ -8,4 +8,7 @@ public interface StockCounterPort {
      * @return 1 if the stock was decreased, 0 if there was not enough left
      */
     int decreaseAtomically(Long ticketId, int quantity);
+
+    /** Gives back what decreaseAtomically took when the database refused the sale. */
+    void increase(Long ticketId, int quantity);
 }

@@ -9,6 +9,7 @@ import {
   formatRelativeTime,
   formatTime,
   formatVnd,
+  formatWeekday,
 } from "@/lib/format";
 import { useI18n } from "./i18n-provider";
 
@@ -20,6 +21,7 @@ export function useFormat() {
       formatVnd: (amount: number | string) => formatVnd(amount, locale),
       formatDate: (iso: string | null | undefined) => formatDate(iso, locale),
       formatDay: (iso: string | null | undefined) => formatDay(iso, locale),
+      formatWeekday: (iso: string) => formatWeekday(iso, locale),
       formatTime: (iso: string | null | undefined) => formatTime(iso, locale),
       formatDayMonth: (iso: string | null | undefined) => formatDayMonth(iso, locale),
       formatDuration: (startIso: string, endIso: string) => formatDuration(startIso, endIso, locale),

@@ -4,7 +4,9 @@ import com.vetautet.ddd.domain.gateway.OnlinePaymentProvider.CheckoutInfo;
 import com.vetautet.ddd.domain.gateway.OnlinePaymentProvider.PaymentReport;
 import com.vetautet.ddd.domain.gateway.OnlinePaymentProvider.PaymentState;
 import com.vetautet.ddd.domain.model.entity.PaymentAttempt;
+import com.alibaba.fastjson.JSONObject;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.net.URI;
@@ -15,6 +17,12 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class PaymentProvidersTest {
 
@@ -62,6 +70,35 @@ class PaymentProvidersTest {
         assertThat(momo.readCallback(params)).contains(new PaymentReport("ORD1-A", 500_000, PaymentState.PAID, "99", "0"));
         params.put("amount", "1000");
         assertThat(momo.readCallback(params)).isEmpty();
+    }
+
+    @Test
+    void vnpayIsToldWhetherARefundIsPartial() {
+        JsonHttpClient http = mock(JsonHttpClient.class);
+        when(http.post(any(), any(), any(), any())).thenReturn(new JSONObject(Map.of("vnp_ResponseCode", "00")));
+        VnpayPaymentProvider provider = new VnpayPaymentProvider(http, "https://pay.test", "https://api.test", "TESTCODE", "SECRET");
+
+        assertThat(provider.refund(attempt, new BigDecimal("450000"), BigDecimal.ZERO, true).success()).isTrue();
+        assertThat(provider.refund(attempt, new BigDecimal("500000"), BigDecimal.ZERO, true).success()).isTrue();
+
+        ArgumentCaptor<Map<String, Object>> bodies = ArgumentCaptor.captor();
+        verify(http, times(2)).post(any(), any(), bodies.capture(), any());
+        assertThat(bodies.getAllValues().get(0)).containsEntry("vnp_TransactionType", "03").containsEntry("vnp_Amount", "45000000");
+        assertThat(bodies.getAllValues().get(1)).containsEntry("vnp_TransactionType", "02").containsEntry("vnp_Amount", "50000000");
+    }
+
+    @Test
+    void momoRefundsTheAgreedAmount() {
+        JsonHttpClient http = mock(JsonHttpClient.class);
+        when(http.post(any(), any(), any(), any())).thenReturn(new JSONObject(Map.of("resultCode", 0)));
+        attempt.setProviderTxnId("99");
+
+        new MomoPaymentProvider(http, "https://momo.test", "MOMO", "ACCESS", "SECRET", "payWithMethod")
+                .refund(attempt, new BigDecimal("450000"), BigDecimal.ZERO, true);
+
+        ArgumentCaptor<Map<String, Object>> body = ArgumentCaptor.captor();
+        verify(http).post(any(), eq("https://momo.test/refund"), body.capture(), any());
+        assertThat(body.getValue()).containsEntry("amount", 450_000L);
     }
 
     @Test

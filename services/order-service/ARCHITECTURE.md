@@ -132,7 +132,8 @@ cases for this flow.
 | A step's work is repeated on redelivery                  | `INSERT IGNORE` on `UNIQUE(order_number)` in payment / inventory / shipping — this guard lives in the domain services, not the saga layer, so it held even after the saga messaging was simplified |
 | A compensation is replayed and inflates stock            | `SET NX` rollback marker in the release script; ledger only moves `RESERVED/CONFIRMED → RELEASED` once |
 | DB stock goes negative                                   | `UPDATE ... WHERE stock_available >= quantity`                                           |
-| Two orders claim the same physical seat                  | `UNIQUE(ticket_item_id, seat_number)`                                                    |
+| Two orders claim the same physical seat                  | `PRIMARY KEY(ticket_item_id, seat_number)` of `seat_hold`, global across months; `uk_seat` within one month |
+| More tickets sold at a promotion price than its limit   | `tickets_sold` checked and raised by one `UPDATE` in the transaction that saves the order; given back when the order closes |
 | Steps of one order processed out of order                | Kafka key = order number → one partition → ordered                                       |
 | Crash between the DB commit and the Kafka send           | Transactional outbox: the command row commits with the DB change; `OutboxDispatcher` sends it later |
 | A duplicate/stale reply re-advances the saga             | Coordinator ignores replies whose step/compensate flag does not match the saga's current state |
@@ -203,11 +204,14 @@ translation of the previous JPQL.
 | Key                                  | Purpose                                          |
 |--------------------------------------|--------------------------------------------------|
 | `ticket:stock:item:{<id>}`           | Live stock — the authority during a sale          |
+| `ticket:seats:available:{<id>}`      | Free seats — the live stock of seat-numbered items |
+| `ticket:seats:warmed:{<id>}`         | Seats were loaded (an empty set does not exist)   |
 | `ticket:buyer:{<id>}:<userId>`       | Per-user quota                                    |
 | `ticket:rollback:{<id>}:<orderNo>`   | Compensation-once marker                          |
+| `ticket:holds:{<id>}`                | Reservations whose order is not known to be saved |
 | `order:idem:<userId>:<key>`          | Idempotency latch                                 |
 | `order:result:<userId>:<key>`        | Cached order number for retries                   |
-| `PRO_TICKET:ITEM:<id>`               | Cached ticket detail (existing read path)         |
+| `PRO_TICKET:ITEM:V2:<id>`            | Cached ticket detail, 5 min (30 s when missing)   |
 
 What changed and why:
 
@@ -288,6 +292,14 @@ curl -X POST http://localhost:1122/api/orders -H "Content-Type: application/json
 The client must send the **same** `idempotencyKey` when retrying the same booking. A fresh key per
 attempt defeats the mechanism and the customer ends up with two orders.
 
+### Customer returns
+
+`OrderCancellationService` reuses the compensation path. In one transaction `COMPLETED -> CANCELLED` (a CAS, so a
+double click refunds once), the refund amount is fixed in `payment_transaction.refund_amount`, and the finished saga
+is sent back to `SHIPPING / COMPENSATING` with `last_error = CUSTOMER_RETURN`. Unlike a failed saga, the order is
+already closed, so the seats return to Redis after the `INVENTORY` step and do not wait for the refund. A refund the
+provider keeps refusing ends in the dead letter topic and shows up under "needs attention" in the admin reports.
+
 ### Testing compensation
 
 ```bash
@@ -309,6 +321,8 @@ DB stock untouched (INVENTORY never ran).
 | `SagaReconciliationJob`   | 5 min       | Log sagas stuck > 15 min                           |
 | `OutboxDispatcher`        | 200 ms      | Send `outbox_message` rows to Kafka; purge sent rows every 10 min |
 | `OrderPaymentTimeoutWorker` | 1 s       | Due members of `order:expire` → `vetautet.order.payment-timeout` |
+| `TicketChangeJob`          | 3 s / 10 s  | Give seats of returned or exchanged tickets back to Redis; send their refunds |
+| `TripOrderJob`             | 10 s / 5 min | Close and refund orders of cancelled trips; remind travellers 24 h before departure |
 | `OrderPaymentTimeoutSafetyNetJob` | 1 min | Re-queue unpaid orders past the deadline that the ZSET missed |
 
 The warm-up deliberately does **not** overwrite a live counter. Once selling starts, Redis is ahead

@@ -15,7 +15,8 @@ chủ yếu chạy đêm. Giờ chạy và thời gian hành trình xem trên k�
 ## Các ga hỗ trợ đặt vé trực tuyến
 
 Website và ứng dụng hiện bán vé giữa các ga: Sài Gòn (mã SGN), Hà Nội (HAN), Đà Nẵng (DAD), Huế (HUE) và Nha Trang
-(NTR). Muốn đi ga khác thì mua tại quầy nhà ga.
+(NTR). Các ga khác như Vinh, Thanh Hoá, Đồng Hới, Quy Nhơn hay Biên Hoà chưa đặt vé online được: muốn đi thì mua tại
+quầy nhà ga.
 
 ## Tiện ích trên tàu
 

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_HINT_COOKIE } from "@/lib/session-hint";
 
 /** Pages that need a signed-in user (the page itself still re-checks, and the API enforces it). */
-const SIGNED_IN_PREFIXES = ["/orders", "/profile", "/checkout", "/tickets/", "/trips/"];
+const SIGNED_IN_PREFIXES = ["/orders", "/profile", "/checkout", "/trips/"];
 const ADMIN_PREFIX = "/admin";
 
 function matches(path: string, prefix: string): boolean {

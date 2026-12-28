@@ -6,11 +6,12 @@ import { useI18n } from "@/context/i18n";
 import { useAuth } from "@/context/auth";
 import { useBooking } from "@/context/booking";
 import { api, ApiError, errorMessage } from "@/lib/api";
-import { effectivePrice, formatDayMonth, formatTime, formatVnd, seatClassName, weekday } from "@/lib/format";
+import { effectivePrice, formatDayMonth, formatTime, formatVnd, promotionApplies, seatClassName, weekday } from "@/lib/format";
 import { splitSeat } from "@/lib/seat-layout";
 import { colors } from "@/lib/theme";
 import type { SeatClassOption, SeatInfo, SeatMapResponse, TripSearchResult } from "@/lib/types";
 import { AppBar, Banner, BookingStepper, BottomBar, Button, Card, EmptyState, Loading, Row, Segmented, Stepper, Text } from "@/components/ui";
+import { SeatWatchCard } from "@/components/SeatWatchCard";
 import { CoachStrip, SeatLegend, SeatMap } from "@/components/SeatMap";
 
 type Mode = "manual" | "auto";
@@ -18,7 +19,7 @@ const MAX_PER_ORDER = 10;
 
 export default function SeatSelectionScreen() {
   const { t } = useI18n();
-  const p = useLocalSearchParams<{ tripId: string; passengers?: string; ticketItemId?: string }>();
+  const p = useLocalSearchParams<{ tripId: string; passengers?: string; ticketItemId?: string; pair?: string }>();
   const tripId = p.tripId;
   const { status } = useAuth();
   const { setDraft, seatRefreshKey } = useBooking();
@@ -45,7 +46,10 @@ export default function SeatSelectionScreen() {
         const first =
           t.seatClasses.find((s) => String(s.ticketItemId) === p.ticketItemId && s.stockAvailable > 0) ??
           t.seatClasses.filter((s) => s.stockAvailable > 0).sort((a, b) => effectivePrice(a) - effectivePrice(b))[0] ?? t.seatClasses[0];
-        setClassId(first ? String(first.ticketItemId) : null);
+        // Loaded again after a refused order: the customer's choice stays while it can still be bought.
+        setClassId((chosen) =>
+          t.seatClasses.some((s) => String(s.ticketItemId) === chosen && s.stockAvailable > 0) ? chosen : first ? String(first.ticketItemId) : null,
+        );
       })
       .catch((e) => {
         if (cancelled) return;
@@ -55,7 +59,7 @@ export default function SeatSelectionScreen() {
     return () => {
       cancelled = true;
     };
-  }, [tripId, p.ticketItemId]);
+  }, [tripId, p.ticketItemId, seatRefreshKey]);
 
   const seatClass: SeatClassOption | null = useMemo(
     () => trip?.seatClasses.find((s) => String(s.ticketItemId) === classId) ?? null,
@@ -119,7 +123,7 @@ export default function SeatSelectionScreen() {
   const className = seatClass ? seatClassName(seatClass.seatClass) : t("seat.map");
   const coach = seats?.length ? splitSeat(seats[0].seatNumber).coach : "";
   const coachTitle = coach ? t("seat.coach", { coach, class: className }) : className;
-  const price = seatClass ? effectivePrice(seatClass) : 0;
+  const price = seatClass ? effectivePrice(seatClass, quantity) : 0;
   const total = price * quantity;
   const ready = !!seatClass && seatClass.stockAvailable > 0 && (autoAssign || selected.length === quantity);
 
@@ -129,7 +133,7 @@ export default function SeatSelectionScreen() {
       setHint(t("seat.needMore", { n: quantity, picked: selected.length }));
       return;
     }
-    setDraft({ trip, seatClass, quantity, seats: autoAssign ? [] : selected, autoAssign });
+    setDraft({ trip, seatClass, quantity, seats: autoAssign ? [] : selected, autoAssign, pairedWith: p.pair });
     const target = `/trips/${tripId}/passengers`;
     if (status !== "authenticated") router.push({ pathname: "/login", params: { returnTo: target } });
     else router.push({ pathname: "/trips/[tripId]/passengers", params: { tripId } });
@@ -172,6 +176,7 @@ export default function SeatSelectionScreen() {
           <CoachStrip trainName={trip.trainName} classes={trip.seatClasses} selectedId={classId} onSelect={selectClass} />
         </View>
         <View style={{ padding: 16, gap: 14 }}>
+        {p.pair ? <Banner kind="info" message={t("pair.choosing", { order: p.pair })} /> : null}
         {seatClass ? (
           <Card>
             <Row>
@@ -183,8 +188,15 @@ export default function SeatSelectionScreen() {
               </View>
               <Stepper value={quantity} max={maxQty} onChange={setQuantity} />
             </Row>
+            {seatClass.promotionTicketsLeft ? (
+              <Text v="caption" color={promotionApplies(seatClass, quantity) ? colors.text2 : colors.danger}>
+                {t(promotionApplies(seatClass, quantity) ? "seat.promoLeft" : "seat.promoNotEnough", { n: seatClass.promotionTicketsLeft })}
+              </Text>
+            ) : null}
           </Card>
         ) : null}
+
+        <SeatWatchCard trip={trip} />
 
         <Segmented<Mode>
           value={autoAssign && mode === "manual" ? "auto" : mode}

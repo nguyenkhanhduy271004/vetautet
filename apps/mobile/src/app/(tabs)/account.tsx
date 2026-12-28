@@ -6,7 +6,7 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useI18n } from "@/context/i18n";
-import { useAuth } from "@/context/auth";
+import { isStaff, useAuth } from "@/context/auth";
 import { api, API_BASE_URL, errorMessage } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import type { Locale } from "@/lib/i18n";
@@ -116,6 +116,12 @@ export default function AccountScreen() {
           </Card>
 
           <Card style={{ padding: 0, gap: 0 }}>
+            {isStaff(user) ? (
+              <>
+                <Item icon="qr-code-outline" label={t("scan.title")} onPress={() => router.push("/scan")} />
+                <Divider />
+              </>
+            ) : null}
             <Item icon="ticket-outline" label={t("common.myTickets")} onPress={() => router.navigate("/orders")} />
             <Divider />
             <Item icon="search" label={t("home.search")} onPress={() => router.navigate("/")} />
@@ -123,6 +129,7 @@ export default function AccountScreen() {
             <Item icon="help-circle-outline" label={t("account.rules")} onPress={() => showInfo(t("account.rules"), t("account.rulesText"))} />
           </Card>
 
+          {user ? <Button kind="secondary" icon="key-outline" title={t("account.changePassword")} onPress={() => router.push("/change-password")} /> : null}
           {user ? <Button kind="danger" icon="log-out-outline" title={t("account.logout")} onPress={confirmLogout} /> : null}
 
           <Text v="caption" color={colors.text3} style={{ textAlign: "center" }}>

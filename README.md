@@ -42,9 +42,15 @@ Hệ thống chịu được lượng truy cập lớn lúc mở bán vé Tết.
 | ⚡ | **Flash sale và sự kiện** | Admin tạo chương trình, chọn hạng ghế, hẹn giờ. Trang chủ hiện đồng hồ đếm ngược, giá giảm tính ở máy chủ |
 | 💳 | **Thanh toán (sandbox)** | Chuyển sang trang thanh toán **MoMo** và **VNPAY** môi trường test, không trừ tiền thật. Đơn chỉ được xử lý sau khi cổng thanh toán xác nhận bằng chữ ký. Tiến trình Saga hiển thị 5 bước: Tạo đơn → Thanh toán → Giữ chỗ → Phát hành → Hoàn tất |
 | 🎫 | **Vé điện tử QR** | Mỗi hành khách một mã QR. Có thể chia sẻ vé và theo dõi mã vận đơn nếu nhận vé qua bưu điện |
+| 🔁 | **Vé khứ hồi** | Đặt chuyến đi rồi thêm chuyến về, thanh toán một lần cho cả hai chiều. Sau đó đổi hoặc trả riêng từng chiều |
+| 👪 | **Vé ưu đãi** | Trẻ em giảm 25%, người từ 60 tuổi 15%, sinh viên 10%, khuyết tật nặng 30%. Đang có khuyến mãi thì lấy giá thấp hơn, không cộng dồn |
+| ♻️ | **Đổi và trả vé** | Đổi sang chuyến khác cùng tuyến (phí 20.000đ mỗi vé cộng chênh lệch), trả cả đơn hoặc chỉ vài vé. Khách xem phí trước khi xác nhận |
+| 🔔 | **Báo có chỗ, nhắc giờ đi** | Hạng ghế đã hết thì đăng ký nhận email khi có chỗ lại. Trước giờ tàu chạy 24 giờ hệ thống gửi email nhắc |
+| 📷 | **Soát vé bằng điện thoại** | Nhân viên quét QR trong ứng dụng mobile, đối chiếu giấy tờ rồi xác nhận lên tàu. Vé đã dùng, đã trả hoặc chưa tới giờ đều bị từ chối kèm lý do |
+| 🔐 | **Tài khoản an toàn** | Quên mật khẩu qua email, đổi mật khẩu, giới hạn số lần gọi API đăng nhập, đăng ký, đặt vé |
 | 📱 | **Ứng dụng mobile** | React Native (Expo) cho Android, iOS và web, giao diện thiết kế riêng cho mùa Tết |
 | 🤖 | **Trợ lý chatbot (Graph RAG)** | Trả lời về chính sách, tra chuyến và chỗ trống trực tiếp, xem đơn của chính khách. Truy hồi trên đồ thị tri thức trong Postgres với embedding chạy local |
-| 🛠️ | **Trang quản trị** | Thống kê doanh thu, tra cứu đơn, khuyến mãi, người dùng, thông báo realtime (SSE), kho tri thức chatbot và bản dịch |
+| 🛠️ | **Trang quản trị** | Thống kê doanh thu, tra cứu đơn, quản lý chuyến tàu, khuyến mãi, người dùng, thông báo realtime (SSE), kho tri thức chatbot và bản dịch |
 | 🌐 | **Song ngữ** | Tiếng Việt / English trên web, mobile và trong thông báo lỗi của API |
 
 ## Giao diện mobile
@@ -67,6 +73,7 @@ Bấm vào ảnh để phóng to ngay tại chỗ.
   <tr>
     <td align="center" valign="top"><details><summary><picture><img src="docs/screenshots/mobile-orders.png" width="190" alt=""/></picture><br/><b>Vé của tôi</b></summary><picture><img src="docs/screenshots/mobile-orders.png" width="390" alt=""/></picture></details></td>
     <td align="center" valign="top"><details><summary><picture><img src="docs/screenshots/mobile-account.png" width="190" alt=""/></picture><br/><b>Tài khoản</b></summary><picture><img src="docs/screenshots/mobile-account.png" width="390" alt=""/></picture></details></td>
+    <td align="center" valign="top"><details><summary><picture><img src="docs/screenshots/mobile-scan.png" width="190" alt=""/></picture><br/><b>Soát vé (nhân viên)</b></summary><picture><img src="docs/screenshots/mobile-scan.png" width="390" alt=""/></picture></details></td>
   </tr>
 </table>
 
@@ -143,6 +150,22 @@ Vào `/admin` bằng tài khoản có vai trò ADMIN. Bấm vào từng dòng đ
 </details>
 
 <details>
+<summary><b>Chuyến tàu</b>: lịch chạy, số chỗ đã giữ, giá và trạng thái</summary>
+<br/>
+
+<picture><img src="docs/screenshots/admin-trips.png" alt=""/></picture>
+
+</details>
+
+<details>
+<summary><b>Thêm, sửa, huỷ chuyến</b>: huỷ chuyến thì hoàn 100% và gửi email cho mọi khách</summary>
+<br/>
+
+<picture><img src="docs/screenshots/admin-trip-edit.png" alt=""/></picture>
+
+</details>
+
+<details>
 <summary><b>Khuyến mãi</b>: flash sale và sự kiện đặc biệt</summary>
 <br/>
 
@@ -159,7 +182,7 @@ Vào `/admin` bằng tài khoản có vai trò ADMIN. Bấm vào từng dòng đ
 </details>
 
 <details>
-<summary><b>Người dùng</b>: đổi vai trò, khoá hoặc mở tài khoản</summary>
+<summary><b>Người dùng</b>: đổi vai trò (khách, nhân viên soát vé, quản trị), khoá hoặc mở tài khoản</summary>
 <br/>
 
 <picture><img src="docs/screenshots/admin-users.png" alt=""/></picture>
@@ -185,7 +208,7 @@ Vào `/admin` bằng tài khoản có vai trò ADMIN. Bấm vào từng dòng đ
 Giá giảm được tính ở Order service lúc tìm chuyến và lúc đặt vé, giá gốc trong DB không đổi.
 
 Các trang này cần `VETAUTET_ADMIN_TOKEN` giống nhau ở BFF, auth-service và order-service, nếu không sẽ báo 403.
-DB đã có từ trước cần chạy `services/order-service/environment/mysql/migrations/004_promotion.sql` **trước** khi chạy order-service bản mới.
+DB đã có từ trước cần chạy các file còn thiếu trong `services/order-service/environment/mysql/migrations/` (tới `011_ticket_changes_and_trips.sql`), theo thứ tự số, **trước** khi chạy order-service bản mới. Chạy lại nhiều lần không sao.
 
 ## Trợ lý chatbot
 
@@ -389,8 +412,33 @@ Mã ga có trong dữ liệu: `SGN`, `HAN`, `DAD`, `HUE`, `NTR`.
   ```
   Thẻ test: NCB `9704198526191432198`, NGUYEN VAN A, 07/15, OTP `123456`. API tra cứu và hoàn tiền của VNPAY sandbox trả mã 99 cho mọi request (24/12/2026), nên hai việc này mới kiểm chứng được với MoMo.
 - DB tạo trước khi có tính năng này cần chạy `005_payment_attempt.sql` và `006_release_seats.sql` trong `services/order-service/environment/mysql/migrations`.
+- `008_seat_hold.sql` (chặn bán trùng ghế giữa các tháng) chạy **hai lần**: trước khi deploy order-service bản mới, và sau khi bản cũ đã tắt hẳn.
+- `009_refund_amount.sql` (hoàn tiền trừ phí trả vé) và `010_promotion_limit.sql` (giới hạn số vé khuyến mãi) chạy **trước** khi deploy order-service bản mới.
+
+### 7. Email vé và mã QR
+
+1. `docker compose up -d mailpit`: hộp thư giả, không gửi gì ra ngoài. Đọc thư ở <http://localhost:8025>.
+2. Điền vào `apps/bff/.env.dev` rồi khởi động lại NestJS (chạy bằng Docker thì đã có sẵn):
+   ```bash
+   SMTP_HOST=localhost
+   SMTP_PORT=1025
+   MAIL_FROM=Vetautet <no-reply@localhost>
+   TICKET_QR_SECRET=<chuỗi bất kỳ>
+   ```
+3. Thanh toán một đơn, thư có mã QR tới ngay khi đơn hoàn tất. Gửi thật thì thay bằng SMTP thật, xem [deploy/README.md](deploy/README.md).
 
 ## Chi tiết kỹ thuật
+
+<details>
+<summary><b>Email vé, mã QR và trả vé</b></summary>
+
+- **Email vé**: gửi khi có `ORDER_COMPLETED`, không phải `ORDER_PAID`, vì lúc `ORDER_PAID` vé chưa phát hành. BFF nhận sự kiện từ Kafka, xếp vào hàng đợi `customer-email` (pg-boss, thử lại khoảng nửa ngày) rồi gửi qua SMTP. Bảng `customer_email` ghi thư đã gửi, nên sự kiện đến hai lần vẫn chỉ gửi một thư.
+- **Người nhận**: email nhập khi đặt vé; nếu khách nhập số điện thoại thì dùng email của tài khoản. Không có cả hai thì không gửi.
+- **Mã QR**: mỗi hành khách một mã `VT1.<mã đơn>.<số thứ tự>.<chữ ký>`, không chứa thông tin cá nhân. Nhân viên (vai trò STAFF hoặc ADMIN) quét ở mục Tài khoản → Soát vé trên mobile. Vé đã trả, đã đổi hoặc đã dùng thì mã không còn hợp lệ, và chỉ xác nhận lên tàu được từ 24 giờ trước giờ chạy tới giờ tàu đến nơi.
+- **Đổi vé**: tạo một đơn mới nối với đơn cũ. Vé cũ chỉ mất hiệu lực khi đơn mới đã thanh toán, nên bỏ dở thì khách không mất gì. Điều kiện: trước giờ chạy ít nhất 24 giờ, cùng tuyến, mỗi vé một lần, không áp dụng dịp cao điểm Tết.
+- **Trả vé** (cả đơn hoặc vài vé): `GET /orders/:orderNumber/cancellation` báo phí và số tiền hoàn, `POST /orders/:orderNumber/cancel` thực hiện. Phí theo `RefundPolicy`, khớp với [chính sách](apps/bff/knowledge/policies/doi-tra-ve.md); ngày cao điểm Tết ở `vetautet.refund` trong `application.yml`. Đơn chuyển `CANCELLED` ngay, saga chạy ngược: huỷ vé, trả ghế, rồi hoàn tiền.
+
+</details>
 
 <details>
 <summary><b>Thanh toán qua MoMo và VNPAY</b></summary>
@@ -420,7 +468,7 @@ bấm thanh toán ─► BFF ─► Java: lưu payment_attempt, tạo link ─�
 FE widget ──POST /chat/conversations/:id/messages (SSE)──► nestjs ChatService ◄──stream──► Gemini (function calling)
                                                               │  model gọi tool, nestjs chạy rồi gửi kết quả lại
              ┌────────────────────────┬──────────────────────┼───────────────────────┐
-     search_knowledge          search_trips / price_calendar  my_orders / get_order   list_stations
+     search_knowledge          search_trips / price_calendar  my_orders / get_order   list_stations / list_promotions
    (đồ thị tri thức, RAM)        (gRPC Java, chỗ trống live)   (gRPC, chỉ đơn của user)
 
 Kho tri thức (schema kg trong postgres-notify), quản lý ở /admin/knowledge:
@@ -440,7 +488,7 @@ Kho tri thức (schema kg trong postgres-notify), quản lý ở /admin/knowledg
 - API chat nhận cả khách chưa đăng nhập: không có tool đơn hàng, giới hạn 30 câu hỏi mỗi 10 phút cho mỗi IP
   (`CHAT_GUEST_LIMIT`).
 - `npm run kg:eval` đo truy hồi trên bộ câu hỏi mẫu (không cần DB hay API key). Hiện tại: Graph RAG
-  đúng ở vị trí đầu 86%, top 4 là 100%; chỉ tìm theo vector là 74% và 91%.
+  đúng ở vị trí đầu 87%, top 4 là 100%; chỉ tìm theo vector là 79% và 97%.
 - Chi tiết cách viết tài liệu: [apps/bff/knowledge/README.md](apps/bff/knowledge/README.md).
 
 </details>
@@ -460,7 +508,7 @@ java: đổi trạng thái đơn + INSERT outbox (cùng transaction) ──Outbo
 FE /admin (bell, toast, /admin/notifications) ◄── SSE GET /admin/notifications/stream ◄── RxJS Subject
 ```
 
-- Sự kiện: `ORDER_PLACED`, `ORDER_PAYMENT_SUBMITTED`, `ORDER_PAID`, `ORDER_CANCELLED` (kèm lý do, sau khi saga bồi hoàn), `ORDER_EXPIRED` (quá hạn thanh toán). Java phát chúng ở đúng nơi trạng thái thay đổi (`OrderTransactionalWriter`, `OrderSagaCoordinator`) qua outbox, nên không mất sự kiện khi một service chết giữa chừng.
+- Sự kiện: `ORDER_PLACED`, `ORDER_PAYMENT_SUBMITTED`, `ORDER_PAID`, `ORDER_COMPLETED` (vé đã phát hành), `ORDER_CANCELLED` (kèm lý do: saga bồi hoàn xong, hoặc `CUSTOMER_RETURN` khi khách trả vé), `ORDER_EXPIRED` (quá hạn thanh toán). Java phát chúng ở đúng nơi trạng thái thay đổi (`OrderTransactionalWriter`, `OrderSagaCoordinator`) qua outbox, nên không mất sự kiện khi một service chết giữa chừng.
 - Kafka và outbox giao *ít nhất một lần*; trùng lặp bị chặn bởi `singletonKey` của pg-boss và `event_key = TYPE:orderNumber` của bảng `admin_notification`.
 - Kafka dùng một consumer group cho mọi replica nestjs (mỗi sự kiện vào hàng đợi một lần); `pg_notify` mới là bước phát tới SSE của *mọi* replica.
 - Java nén Kafka bằng LZ4; nestjs đăng ký codec LZ4 (`kafka-lz4.codec.ts`) vì kafkajs không tự đọc được. Địa chỉ broker: `KAFKA_BROKERS`.
@@ -508,6 +556,8 @@ Riêng mobile chỉ chạy typecheck và lint. Hạ tầng AWS nằm ở [infra/
 - Thanh toán chạy với **sandbox** của MoMo và VNPAY. Tiền mặt luôn là giả lập (báo thành công ngay); VNPAY và thẻ cũng giả lập khi chưa có khóa, xem [Thanh toán sandbox](#6-thanh-toán-sandbox-momo-vnpay).
 - Web lưu refresh token trong `localStorage`, không dùng httpOnly cookie. Đủ cho phạm vi dự án, chưa đạt chuẩn production. Mobile lưu token trong SecureStore.
 - `uat`/`prod` đặt `DB_SYNCHRONIZE=false` cho auth-service nhưng dự án chưa có migration TypeORM. Cần thêm migration trước khi triển khai thật.
-- Khuyến mãi chưa giới hạn số vé bán theo từng chương trình và chưa thống kê doanh số riêng của từng chương trình. Chưa có màn hình tạo chuyến tàu.
+- Khuyến mãi giới hạn được số vé cho cả chương trình, chưa giới hạn riêng từng khách hay từng hạng ghế, và chưa thống kê doanh số riêng của từng chương trình.
+- Số chỗ và tên hạng ghế của một chuyến không sửa được sau khi mở bán. Muốn thay đổi thì huỷ chuyến rồi tạo chuyến mới.
+- Bộ đếm giới hạn gọi API nằm trong bộ nhớ của BFF: chạy nhiều bản BFF thì mỗi bản đếm riêng.
 - `orderDate`/`paymentDeadline` được trả về dạng giờ không kèm múi giờ (theo múi giờ của JVM). Mobile tự suy ra độ lệch để hiển thị hạn giữ chỗ đúng giờ.
 </details>

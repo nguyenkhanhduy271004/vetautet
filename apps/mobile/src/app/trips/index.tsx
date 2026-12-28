@@ -51,7 +51,7 @@ interface SearchResult {
 
 export default function TripResultsScreen() {
   const { t } = useI18n();
-  const p = useLocalSearchParams<{ origin: string; destination: string; date: string; passengers?: string }>();
+  const p = useLocalSearchParams<{ origin: string; destination: string; date: string; passengers?: string; pair?: string }>();
   const origin = p.origin ?? "";
   const destination = p.destination ?? "";
   const passengers = p.passengers ?? "1";
@@ -228,6 +228,7 @@ export default function TripResultsScreen() {
           onEndReachedThreshold={0.4}
           ListHeaderComponent={
             <View style={{ gap: 10 }}>
+              {p.pair ? <Banner kind="info" message={t("pair.choosing", { order: p.pair })} /> : null}
               {error ? <Banner message={error} /> : null}
               {trips.length ? (
                 <Row>
@@ -270,7 +271,7 @@ export default function TripResultsScreen() {
               onPress={() =>
                 router.push({
                   pathname: "/trips/[tripId]",
-                  params: { tripId: String(item.tripId), origin, destination, date, passengers },
+                  params: { tripId: String(item.tripId), origin, destination, date, passengers, ...(p.pair ? { pair: p.pair } : {}) },
                 })
               }
             />

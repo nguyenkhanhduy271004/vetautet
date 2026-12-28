@@ -7,6 +7,7 @@
     <sql id="promotion">
         SELECT p.id, p.kind, p.name, p.description, p.discount_percent AS discountPercent,
                p.starts_at AS startsAt, p.ends_at AS endsAt, p.published,
+               p.max_tickets AS maxTickets, p.tickets_sold AS ticketsSold,
                (SELECT COUNT(*) FROM promotion_item pi WHERE pi.promotion_id = p.id) AS itemCount
         FROM promotion p
     </sql>
@@ -42,14 +43,14 @@
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO promotion (kind, name, description, discount_percent, starts_at, ends_at, published)
-        VALUES (#{kind}, #{name}, #{description}, #{discountPercent}, #{startsAt}, #{endsAt}, 0)
+        INSERT INTO promotion (kind, name, description, discount_percent, starts_at, ends_at, published, max_tickets)
+        VALUES (#{kind}, #{name}, #{description}, #{discountPercent}, #{startsAt}, #{endsAt}, 0, #{maxTickets})
     </insert>
 
     <update id="update">
         UPDATE promotion
         SET kind = #{kind}, name = #{name}, description = #{description}, discount_percent = #{discountPercent},
-            starts_at = #{startsAt}, ends_at = #{endsAt}
+            starts_at = #{startsAt}, ends_at = #{endsAt}, max_tickets = #{maxTickets}
         WHERE id = #{id}
     </update>
 
@@ -92,11 +93,52 @@
     </select>
 
     <select id="findRunningSales" resultType="com.vetautet.ddd.domain.model.valueobject.RunningSale">
-        SELECT pi.ticket_item_id AS ticketItemId, pi.sale_price AS salePrice, p.name AS promotionName, p.ends_at AS endsAt
+        SELECT pi.ticket_item_id AS ticketItemId, p.id AS promotionId, pi.sale_price AS salePrice, p.name AS promotionName,
+               p.ends_at AS endsAt, IF(p.max_tickets = 0, NULL, GREATEST(p.max_tickets - p.tickets_sold, 0)) AS ticketsLeft
         FROM promotion_item pi
         JOIN promotion p ON p.id = pi.promotion_id
         WHERE p.published = 1 AND p.starts_at &lt;= #{now} AND p.ends_at &gt; #{now}
           AND pi.ticket_item_id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        <if test="quantity != null">AND (p.max_tickets = 0 OR p.max_tickets - p.tickets_sold &gt;= #{quantity})</if>
     </select>
+
+    <!-- The check and the count are one statement: orders at the same moment cannot sell more than the limit. -->
+    <update id="addTicketsSold">
+        UPDATE promotion SET tickets_sold = tickets_sold + #{quantity}, updated_at = updated_at
+        WHERE id = #{id} AND max_tickets - tickets_sold &gt;= #{quantity}
+    </update>
+
+    <update id="subtractTicketsSold">
+        UPDATE promotion SET tickets_sold = GREATEST(tickets_sold - #{quantity}, 0), updated_at = updated_at
+        WHERE id = #{id} AND max_tickets &gt; 0
+    </update>
+
+    <update id="recountTicketsSold">
+        UPDATE promotion
+        SET tickets_sold = (SELECT COALESCE(SUM(u.quantity), 0) FROM promotion_use u WHERE u.promotion_id = #{id})
+        WHERE id = #{id}
+    </update>
+
+    <select id="findLimitForShare" resultType="java.lang.Integer">
+        SELECT max_tickets FROM promotion WHERE id = #{id} FOR SHARE
+    </select>
+
+    <insert id="insertUse">
+        INSERT INTO promotion_use (order_number, promotion_id, quantity)
+        VALUES (#{orderNumber}, #{promotionId}, #{quantity})
+    </insert>
+
+    <select id="findUse" resultType="com.vetautet.ddd.domain.model.valueobject.PromotionUse">
+        SELECT order_number AS orderNumber, promotion_id AS promotionId, quantity
+        FROM promotion_use WHERE order_number = #{orderNumber}
+    </select>
+
+    <update id="reduceUse">
+        UPDATE promotion_use SET quantity = quantity - #{quantity} WHERE order_number = #{orderNumber}
+    </update>
+
+    <delete id="deleteUse">
+        DELETE FROM promotion_use WHERE order_number = #{orderNumber}
+    </delete>
 
 </mapper>

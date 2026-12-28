@@ -160,6 +160,7 @@ export const api = {
     apiFetch<T>(path, { ...o, method: "POST", body: body === undefined ? undefined : JSON.stringify(body) }),
   patch: <T>(path: string, body?: unknown, o: ApiOptions = {}) =>
     apiFetch<T>(path, { ...o, method: "PATCH", body: body === undefined ? undefined : JSON.stringify(body) }),
+  delete: (path: string, o: ApiOptions = {}) => apiFetch<void>(path, { ...o, method: "DELETE" }),
 };
 
 export function errorMessage(err: unknown): string {

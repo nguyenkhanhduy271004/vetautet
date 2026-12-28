@@ -1,5 +1,8 @@
 package com.vetautet.ddd.infrastructure.gateway;
 
+import com.vetautet.ddd.domain.model.entity.PaymentRefund;
+import com.vetautet.ddd.domain.repository.PaymentRefundRepository;
+
 import com.vetautet.ddd.domain.gateway.OnlinePaymentProvider;
 import com.vetautet.ddd.domain.gateway.PaymentGateway;
 import com.vetautet.ddd.domain.model.entity.PaymentAttempt;
@@ -22,12 +25,14 @@ import java.util.List;
 public class RoutingPaymentGateway implements PaymentGateway {
 
     private final PaymentAttemptRepository attempts;
+    private final PaymentRefundRepository refunds;
     private final List<OnlinePaymentProvider> providers;
     private final SimulatedPaymentGateway simulated;
 
-    public RoutingPaymentGateway(PaymentAttemptRepository attempts, List<OnlinePaymentProvider> providers,
+    public RoutingPaymentGateway(PaymentAttemptRepository attempts, PaymentRefundRepository refunds, List<OnlinePaymentProvider> providers,
                                  SimulatedPaymentGateway simulated) {
         this.attempts = attempts;
+        this.refunds = refunds;
         this.providers = providers;
         this.simulated = simulated;
         providers.forEach(p -> log.info("Payment provider {} {} - methods {}",
@@ -47,24 +52,36 @@ public class RoutingPaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public RefundResult refund(String txnRef, BigDecimal amount) {
+    public RefundResult refund(String txnRef, BigDecimal amount, String refundKey) {
         PaymentAttempt attempt = attempts.findByTxnRef(txnRef);
         if (attempt == null) {
-            return simulated.refund(txnRef, amount);
+            return simulated.refund(txnRef, amount, refundKey);
         }
         if (attempt.getStatus() == PaymentAttemptStatus.REFUNDED) {
             return RefundResult.ok();
         }
+        PaymentRefund refund = refunds.open(refundKey, txnRef, amount);
+        if (refund.isDone()) {
+            return RefundResult.ok();
+        }
+        BigDecimal returned = refunds.sumDone(txnRef);
+        boolean maybeSent = refund.isUncertain() || !refunds.hasOthers(txnRef, refundKey);
         OnlinePaymentProvider provider = providers.stream()
                 .filter(p -> p.name().equals(attempt.getProvider())).findFirst().orElseThrow();
         RefundResult result;
         try {
-            result = provider.refund(attempt);
+            result = provider.refund(attempt, amount, returned, maybeSent);
         } catch (RuntimeException e) {
             log.error("Refund of {} could not be sent", txnRef, e);
+            refunds.markFailed(refundKey, e.getMessage(), true);
             return RefundResult.failed(e.getMessage());
         }
-        if (result.success()) {
+        if (!result.success()) {
+            refunds.markFailed(refundKey, result.failureReason(), false);
+            return result;
+        }
+        refunds.markDone(refundKey);
+        if (returned.add(amount).compareTo(attempt.getAmount()) >= 0) {
             attempts.markRefunded(txnRef);
         }
         return result;

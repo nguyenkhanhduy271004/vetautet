@@ -23,6 +23,6 @@ public class SeatInfrasRepositoryImpl implements SeatRepository {
 
     @Override
     public List<String> findAvailableSeatNumbers(Long ticketItemId) {
-        return seatSqlMapper.findAvailableSeatNumbers(ticketItemId);
+        return seatSqlMapper.findAvailableSeatNumbers(ticketItemId, seatSqlMapper.findOrderDetailTables());
     }
 }

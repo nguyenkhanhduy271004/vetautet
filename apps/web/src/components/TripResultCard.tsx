@@ -15,15 +15,18 @@ export function TripResultCard({
   origin,
   destination,
   date,
+  carry = {},
 }: {
   trip: TripSearchResult;
   origin: string;
   destination: string;
   date: string;
+  /** More for the booking page, e.g. the return date of a round trip. */
+  carry?: Record<string, string>;
 }) {
   const { t } = useI18n();
   const { formatDayMonth, formatDuration, formatTime, formatVnd } = useFormat();
-  const baseParams = new URLSearchParams({ origin, destination, date });
+  const baseParams = new URLSearchParams({ origin, destination, date, ...carry });
   const depDay = formatDayMonth(trip.departureTime);
   const arrDay = formatDayMonth(trip.arrivalTime);
   const midnight = (iso: string) => new Date(iso).setHours(0, 0, 0, 0);

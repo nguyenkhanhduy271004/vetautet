@@ -3,7 +3,8 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 
 <!-- Order status codes: 1-4 and 7 are live after payment, 0 is awaiting payment, 5/6/8 are closed without a ticket.
-     payment_transaction.status 1 = captured. saga_instance.status 0 = running, 2 = compensating, 4 = failed. -->
+     payment_transaction.status 1 = captured. saga_instance.status 0 = running, 2 = compensating, 4 = failed.
+     refund_amount 0 = every ticket was exchanged: the money is kept on purpose. -->
 <mapper namespace="com.vetautet.ddd.infrastructure.persistence.mapper.AdminReportSqlMapper">
 
     <!-- The orders of the period, across the monthly tables it touches. -->
@@ -19,7 +20,7 @@
 
     <sql id="needsAttention">
         (
-            (p.status = 1 AND o.status IN (5, 6, 8))
+            (p.status = 1 AND o.status IN (5, 6, 8) AND COALESCE(p.refund_amount, 1) > 0)
             OR g.status = 4
             OR (g.status IN (0, 2) AND o.order_date &lt; #{f.stuckBefore})
         )
@@ -96,7 +97,7 @@
     </select>
 
     <select id="attention" resultType="com.vetautet.ddd.domain.model.valueobject.OrderAttention">
-        SELECT COUNT(CASE WHEN p.status = 1 AND o.status IN (5, 6, 8) THEN 1 END)                     AS paidWithoutTicket,
+        SELECT COUNT(CASE WHEN p.status = 1 AND o.status IN (5, 6, 8) AND COALESCE(p.refund_amount, 1) > 0 THEN 1 END) AS paidWithoutTicket,
                COUNT(CASE WHEN g.status = 4 THEN 1 END)                                              AS compensationFailed,
                COUNT(CASE WHEN g.status IN (0, 2) AND o.order_date &lt; #{stuckBefore} THEN 1 END) AS stuck
         FROM <include refid="orders"/>

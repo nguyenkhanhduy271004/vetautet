@@ -10,7 +10,6 @@ import java.time.LocalDateTime;
 // (station/time) instead of trusting whatever the client sent - looked up once per placeOrder call.
 @Data
 @Accessors(chain = true)
-@AllArgsConstructor
 public class TripRouteInfo {
 
     private String trainName;
@@ -18,4 +17,15 @@ public class TripRouteInfo {
     private String destinationStationCode;
     private LocalDateTime departureTime;
     private LocalDateTime arrivalTime;
+    /** Called off by the railway: nothing more is sold for it. */
+    private boolean cancelled;
+
+    public TripRouteInfo(String trainName, String originStationCode, String destinationStationCode,
+                         LocalDateTime departureTime, LocalDateTime arrivalTime) {
+        this.trainName = trainName;
+        this.originStationCode = originStationCode;
+        this.destinationStationCode = destinationStationCode;
+        this.departureTime = departureTime;
+        this.arrivalTime = arrivalTime;
+    }
 }

@@ -1,6 +1,16 @@
 package com.vetautet.ddd.controller.resource.grpc;
 
+import com.vetautet.ddd.domain.model.enums.PassengerType;
+
+import com.vetautet.ddd.grpc.order.CheckTicketResponse;
+import com.vetautet.ddd.grpc.order.ExchangeQuoteResponse;
+import com.vetautet.ddd.grpc.order.Fare;
+import com.vetautet.ddd.application.model.order.CheckInResult;
+import com.vetautet.ddd.application.model.order.ExchangeQuote;
+import com.vetautet.ddd.domain.model.entity.TicketOrderItem;
+
 import com.vetautet.ddd.application.model.TicketDetailDTO;
+import com.vetautet.ddd.application.model.order.CancellationResult;
 import com.vetautet.ddd.application.model.order.OrderDetailDTO;
 import com.vetautet.ddd.application.model.order.PayOrderCommand;
 import com.vetautet.ddd.application.model.order.PlaceOrderCommand;
@@ -10,6 +20,7 @@ import com.vetautet.ddd.application.model.route.SearchTripsResultDTO;
 import com.vetautet.ddd.application.model.route.SeatClassOptionDTO;
 import com.vetautet.ddd.application.model.route.StationDTO;
 import com.vetautet.ddd.application.model.route.TripSearchResultDTO;
+import com.vetautet.ddd.grpc.order.CancellationResponse;
 import com.vetautet.ddd.grpc.order.AdminSagaInfo;
 import com.vetautet.ddd.grpc.order.AdminStockInfo;
 import com.vetautet.ddd.grpc.order.ListStationsResponse;
@@ -49,6 +60,9 @@ final class OrderGrpcMapper {
                 .setUserId(req.getUserId())
                 .setTicketItemId(req.getTicketItemId())
                 .setQuantity(req.getQuantity())
+                .setExpectedUnitPrice(toNullableLong(req.getExpectedUnitPrice()))
+                .setExpectedTotal(toNullableLong(req.getExpectedTotal()))
+                .setPairedWith(blankToNull(req.getPairedWith()))
                 .setIdempotencyKey(req.getIdempotencyKey())
                 .setPaymentMethod(blankToNull(req.getPaymentMethod()))
                 .setDeliveryMethod(blankToNull(req.getDeliveryMethod()))
@@ -67,6 +81,7 @@ final class OrderGrpcMapper {
                 .setArrivalStation(p.getArrivalStation())
                 .setDepartureTime(blankToNull(p.getDepartureTime()))
                 .setSeatClass(p.getSeatClass())
+                .setPassengerType(blankToNull(p.getPassengerType()))
                 .setSeatNumber(blankToNull(p.getSeatNumber()));
     }
 
@@ -91,6 +106,47 @@ final class OrderGrpcMapper {
                 .build();
     }
 
+    static CancellationResponse toProto(CancellationResult result) {
+        return CancellationResponse.newBuilder()
+                .setAccepted(result.accepted())
+                .setFailureCode(nullToEmpty(result.failureCode()))
+                .setFeePercent(result.feePercent())
+                .setFeeAmount(formatDecimal(result.feeAmount()))
+                .setRefundAmount(formatDecimal(result.refundAmount()))
+                .build();
+    }
+
+    static ExchangeQuoteResponse toProto(ExchangeQuote quote) {
+        ExchangeQuoteResponse.Builder builder = ExchangeQuoteResponse.newBuilder()
+                .setAccepted(quote.accepted())
+                .setFailureCode(nullToEmpty(quote.failureCode()));
+        return quote.accepted() ? builder.setFeeAmount(formatDecimal(quote.fee()))
+                .setDifference(formatDecimal(quote.difference()))
+                .setTotal(formatDecimal(quote.total())).build() : builder.build();
+    }
+
+    static CheckTicketResponse toProto(CheckInResult result) {
+        CheckTicketResponse.Builder builder = CheckTicketResponse.newBuilder()
+                .setFailureCode(nullToEmpty(result.failureCode()))
+                .setOrderStatus(nullToEmpty(result.orderStatus()))
+                .setTrainName(nullToEmpty(result.trainName()))
+                .setUsedAt(formatDateTime(result.usedAt()));
+        TicketOrderItem ticket = result.ticket();
+        if (ticket != null) {
+            builder.setPassenger(PassengerDetail.newBuilder()
+                    .setPassengerName(nullToEmpty(ticket.getPassengerName()))
+                    .setPassengerId(nullToEmpty(ticket.getPassengerId()))
+                    .setPassengerType(nullToEmpty(ticket.getPassengerType()))
+                    .setDepartureStation(nullToEmpty(ticket.getDepartureStation()))
+                    .setArrivalStation(nullToEmpty(ticket.getArrivalStation()))
+                    .setDepartureTime(formatDateTime(ticket.getDepartureTime()))
+                    .setSeatClass(nullToEmpty(ticket.getSeatClass()))
+                    .setSeatNumber(nullToEmpty(ticket.getSeatNumber()))
+                    .setExchangedTo(nullToEmpty(ticket.getExchangedTo())));
+        }
+        return builder.build();
+    }
+
     static OrderDetail toProto(OrderDetailDTO dto) {
         OrderDetail.Builder builder = OrderDetail.newBuilder()
                 .setOrderNumber(nullToEmpty(dto.getOrderNumber()))
@@ -108,7 +164,12 @@ final class OrderGrpcMapper {
                 .setPaymentStatus(nullToEmpty(dto.getPaymentStatus()))
                 .setPaymentMethod(nullToEmpty(dto.getPaymentMethod()))
                 .setShippingStatus(nullToEmpty(dto.getShippingStatus()))
-                .setTrackingCode(nullToEmpty(dto.getTrackingCode()));
+                .setTrackingCode(nullToEmpty(dto.getTrackingCode()))
+                .setRecipientName(nullToEmpty(dto.getRecipientName()))
+                .setRecipientContact(nullToEmpty(dto.getRecipientContact()))
+                .setPairedOrder(nullToEmpty(dto.getPairedOrder()))
+                .setExchangeOf(nullToEmpty(dto.getExchangeOf()))
+                .setRefundAmount(formatDecimal(dto.getRefundAmount()));
 
         if (dto.getPassengers() != null) {
             for (OrderDetailDTO.PassengerDTO p : dto.getPassengers()) {
@@ -121,6 +182,11 @@ final class OrderGrpcMapper {
                         .setSeatClass(nullToEmpty(p.getSeatClass()))
                         .setSeatNumber(nullToEmpty(p.getSeatNumber()))
                         .setTicketPrice(formatDecimal(p.getTicketPrice()))
+                        .setPassengerType(nullToEmpty(p.getPassengerType()))
+                        .setReturnedAt(formatDateTime(p.getReturnedAt()))
+                        .setRefundAmount(formatDecimal(p.getRefundAmount()))
+                        .setExchangedTo(nullToEmpty(p.getExchangedTo()))
+                        .setUsedAt(formatDateTime(p.getUsedAt()))
                         .build());
             }
         }
@@ -250,9 +316,14 @@ final class OrderGrpcMapper {
                         .setSeatClass(nullToEmpty(seatClass.getSeatClass()))
                         .setPriceOriginal(seatClass.getPriceOriginal() == null ? 0 : seatClass.getPriceOriginal())
                         .setPriceFlash(seatClass.getPriceFlash() == null ? 0 : seatClass.getPriceFlash())
+                        .setRegularPrice(seatClass.getRegularPrice() == null ? 0 : seatClass.getRegularPrice())
                         .setStockAvailable(seatClass.getStockAvailable())
                         .setPromotionName(nullToEmpty(seatClass.getPromotionName()))
                         .setPromotionEndsAt(formatDateTime(seatClass.getPromotionEndsAt()))
+                        .setPromotionTicketsLeft(seatClass.getPromotionTicketsLeft() == null ? 0 : seatClass.getPromotionTicketsLeft())
+                        .addAllFares(seatClass.getFares().entrySet().stream().map(fare -> Fare.newBuilder()
+                                .setPassengerType(fare.getKey()).setPrice(fare.getValue())
+                                .setRegularPrice(PassengerType.of(fare.getKey()).price(seatClass.getRegularPrice(), null)).build()).toList())
                         .build());
             }
         }

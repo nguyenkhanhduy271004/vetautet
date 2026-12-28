@@ -42,6 +42,11 @@ export function PromotionCard({ promotion, passengers, onEnd }: { promotion: Pro
             {promotion.description}
           </Text>
         ) : null}
+        {promotion.maxTickets > 0 ? (
+          <Text v="smallStrong" color="#fff">
+            {t("promo.left", { n: Math.max(0, promotion.maxTickets - promotion.ticketsSold) })}
+          </Text>
+        ) : null}
         <Row style={{ marginTop: 6, justifyContent: "space-between" }}>
           <Text v="small" color="#fff">
             {t(running ? "promo.endsIn" : "promo.startsIn")}

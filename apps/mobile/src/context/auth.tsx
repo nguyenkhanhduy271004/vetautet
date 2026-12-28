@@ -9,10 +9,14 @@ interface AuthContextValue {
   user: User | null;
   login: (username: string, password: string) => Promise<void>;
   register: (username: string, password: string, email?: string) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   setUser: (u: User) => void;
 }
+
+/** May check tickets at the gate; the server decides, this only shows the way there. */
+export const isStaff = (user: User | null) => user?.role === "STAFF" || user?.role === "ADMIN";
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -77,6 +81,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applyAuth],
   );
 
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+    const res = await api.post<AuthResponse>("/auth/change-password", { currentPassword, newPassword });
+    await saveTokens(res.accessToken, res.refreshToken); // the earlier session has just ended
+  }, []);
+
   const logout = useCallback(async () => {
     const refreshToken = getRefreshToken();
     if (refreshToken) {
@@ -93,8 +102,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, user, login, register, logout, refreshUser, setUser }),
-    [status, user, login, register, logout, refreshUser],
+    () => ({ status, user, login, register, changePassword, logout, refreshUser, setUser }),
+    [status, user, login, register, changePassword, logout, refreshUser],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

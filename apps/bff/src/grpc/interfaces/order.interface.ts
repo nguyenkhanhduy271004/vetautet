@@ -9,12 +9,19 @@ export interface PassengerWire {
   departureTime: string;
   seatClass: string;
   seatNumber: string;
+  passengerType: string;
 }
 
 export interface PlaceOrderRequestWire {
   userId: number;
   ticketItemId: number;
   quantity: number;
+  /** 0 = not checked. */
+  expectedUnitPrice: number;
+  /** The same for the whole order, concessions included. */
+  expectedTotal: number;
+  /** An unpaid order of the same user that this one makes a round trip with; empty = none. */
+  pairedWith: string;
   idempotencyKey: string;
   paymentMethod: string;
   deliveryMethod: string;
@@ -56,6 +63,12 @@ export interface PaymentCallbackResponseWire {
 
 export interface PassengerDetailWire extends PassengerWire {
   ticketPrice: string;
+  /** Set when this ticket alone was returned or exchanged. */
+  returnedAt: string;
+  refundAmount: string;
+  /** The order replacing it; awaiting payment until returnedAt is set. */
+  exchangedTo: string;
+  usedAt: string;
 }
 
 export interface OrderDetailWire {
@@ -75,7 +88,85 @@ export interface OrderDetailWire {
   paymentMethod: string;
   shippingStatus: string;
   trackingCode: string;
+  recipientName: string;
+  /** Email or phone, as typed. */
+  recipientContact: string;
+  /** Empty unless money goes or went back. */
+  refundAmount: string;
+  /** The other half of a round trip. */
+  pairedOrder: string;
+  /** The order whose tickets this one replaces. */
+  exchangeOf: string;
   passengers: PassengerDetailWire[];
+}
+
+export interface CancellationResponseWire {
+  accepted: boolean;
+  /** See CancellationResponse in proto/order.proto. */
+  failureCode: string;
+  feePercent: number;
+  feeAmount: string;
+  refundAmount: string;
+}
+
+export interface ExchangeQuoteResponseWire {
+  accepted: boolean;
+  failureCode: string;
+  feeAmount: string;
+  difference: string;
+  total: string;
+}
+
+export interface ExchangeTicketsRequestWire {
+  orderNumber: string;
+  userId: number;
+  tickets: number[];
+  ticketItemId: number;
+  seatNumbers: string[];
+  expectedTotal: number;
+  idempotencyKey: string;
+}
+
+export interface CheckTicketResponseWire {
+  /** Empty = may board. */
+  failureCode: string;
+  orderStatus: string;
+  trainName: string;
+  usedAt: string;
+  passenger: PassengerDetailWire | null;
+}
+
+export interface AdminTripClassWire {
+  ticketItemId: number;
+  seatClass: string;
+  seatsTotal: number;
+  seatsHeld: number;
+  priceOriginal: number;
+  price: number;
+}
+
+export interface AdminTripWire {
+  id: number;
+  trainName: string;
+  departureTime: string;
+  arrivalTime: string;
+  originCode: string;
+  originName: string;
+  destinationCode: string;
+  destinationName: string;
+  cancelled: boolean;
+  seatClasses: AdminTripClassWire[];
+}
+
+export interface AdminSaveTripRequestWire {
+  id: number;
+  originCode: string;
+  destinationCode: string;
+  trainName: string;
+  departureTime: string;
+  arrivalTime: string;
+  days: number;
+  seatClasses: Omit<AdminTripClassWire, 'seatsHeld'>[];
 }
 
 export interface ListUserOrdersResponseWire {
@@ -158,6 +249,12 @@ export interface SeatClassOptionWire {
   /** Empty outside promotions. */
   promotionName: string;
   promotionEndsAt: string;
+  /** What it costs outside promotions; priceOriginal is the list price. */
+  regularPrice: number;
+  /** An order for more pays regularPrice; 0 = no limit. */
+  promotionTicketsLeft: number;
+  /** What each kind of passenger pays right now. */
+  fares: { passengerType: string; price: number; regularPrice: number }[];
 }
 
 export interface TripSearchResultWire {
@@ -300,6 +397,9 @@ export interface PromotionWire {
   published: boolean;
   itemCount: number;
   items: PromotionItemWire[];
+  /** 0 = no limit; ticketsSold is only counted while there is one. */
+  maxTickets: number;
+  ticketsSold: number;
 }
 
 export interface AdminSavePromotionRequestWire {
@@ -311,6 +411,7 @@ export interface AdminSavePromotionRequestWire {
   startsAt: string;
   endsAt: string;
   ticketItemIds: number[];
+  maxTickets: number;
 }
 
 type Metadata = import('@grpc/grpc-js').Metadata;
@@ -320,6 +421,15 @@ export interface OrderServiceClient {
   placeOrder(data: PlaceOrderRequestWire, metadata?: Metadata): Observable<PlaceOrderResponseWire>;
   payOrder(data: PayOrderRequestWire, metadata?: Metadata): Observable<PlaceOrderResponseWire>;
   handlePaymentCallback(data: { provider: string; params: Record<string, string> }): Observable<PaymentCallbackResponseWire>;
+  quoteCancellation(data: { orderNumber: string; userId: number; tickets: number[] }, metadata?: Metadata): Observable<CancellationResponseWire>;
+  quoteExchange(data: { orderNumber: string; userId: number; tickets: number[]; ticketItemId: number }): Observable<ExchangeQuoteResponseWire>;
+  exchangeTickets(data: ExchangeTicketsRequestWire): Observable<PlaceOrderResponseWire>;
+  adminCheckTicket(data: { orderNumber: string; ticket: number; markUsed: boolean }, metadata?: Metadata): Observable<CheckTicketResponseWire>;
+  adminListTrips(data: { from: string; to: string; originCode: string; destinationCode: string }, metadata?: Metadata): Observable<{ trips: AdminTripWire[] }>;
+  adminGetTrip(data: { id: number }, metadata?: Metadata): Observable<AdminTripWire>;
+  adminSaveTrip(data: AdminSaveTripRequestWire, metadata?: Metadata): Observable<AdminTripWire>;
+  adminCancelTrip(data: { id: number }, metadata?: Metadata): Observable<AdminTripWire>;
+  cancelOrder(data: { orderNumber: string; userId: number; expectedRefund: string; tickets: number[] }, metadata?: Metadata): Observable<CancellationResponseWire>;
   getOrder(data: { orderNumber: string }, metadata?: Metadata): Observable<OrderDetailWire>;
   listUserOrders(data: { userId: number; months: number; limit: number }, metadata?: Metadata): Observable<ListUserOrdersResponseWire>;
   listTickets(data: Record<string, never>, metadata?: Metadata): Observable<ListTicketsResponseWire>;

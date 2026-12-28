@@ -11,6 +11,9 @@ const trips = {
     swapAria: "Đổi chiều ga đi và ga đến",
     submit: "Tìm chuyến tàu",
     searchAgain: "Tìm lại",
+    returnDate: "Ngày về",
+    oneWay: "Một chiều",
+    noReturn: "Bỏ ngày về",
     prevMonth: "Tháng trước",
     nextMonth: "Tháng sau",
     fareHint: "Giá thấp nhất mỗi ngày, k = nghìn đồng",
@@ -85,6 +88,11 @@ const trips = {
     priceFrom: "Giá vé chỉ từ",
     perPassenger: "/ hành khách",
     select: "Chọn chuyến",
+  },
+  roundTrip: {
+    chooseReturn: "Chọn chuyến về",
+    chooseReturnHint: "Chỗ chiều đi (đơn {order}) đang được giữ 15 phút. Chọn chuyến về rồi thanh toán cả hai trong một lần.",
+    skip: "Chỉ mua chiều đi",
   },
   seatClasses: {
     softSeat: "Ghế ngồi mềm",

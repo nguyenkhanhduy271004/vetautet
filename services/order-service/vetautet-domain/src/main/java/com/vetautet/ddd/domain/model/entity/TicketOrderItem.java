@@ -30,6 +30,18 @@ public class TicketOrderItem {
 
     private BigDecimal ticketPrice;
 
+    private String passengerType;
+    /** Set when this ticket alone was returned or exchanged; a returned order only changes its own status. */
+    private LocalDateTime returnedAt;
+    private BigDecimal refundAmount;
+    /** The order replacing this ticket: awaiting payment until returnedAt is set. */
+    private String exchangedTo;
+    private LocalDateTime usedAt;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+
+    public boolean isActive() {
+        return returnedAt == null;
+    }
 }

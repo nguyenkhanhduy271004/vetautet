@@ -9,7 +9,7 @@ import { getErrorMessage } from "@/lib/api-client";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
+import { Field, Form } from "@/components/ui/Form";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useI18n } from "@/i18n/i18n-provider";
 
@@ -21,7 +21,7 @@ function safeReturnTo(value: string | null): string | null {
 function destinationFor(role: string | null, returnTo: string | null): string {
   const wantsAdmin = !!returnTo && (returnTo === "/admin" || returnTo.startsWith("/admin/"));
   if (role === "ADMIN") return wantsAdmin ? returnTo : "/admin";
-  return returnTo && !wantsAdmin ? returnTo : "/tickets";
+  return returnTo && !wantsAdmin ? returnTo : "/";
 }
 
 function LoginForm() {
@@ -78,10 +78,9 @@ function LoginForm() {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <Form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <ErrorBanner message={error} />
-            <div>
-              <Label htmlFor="username">{t("auth.username")}</Label>
+            <Field id="username" label={t("auth.username")} required>
               <Input
                 id="username"
                 value={username}
@@ -90,9 +89,8 @@ function LoginForm() {
                 required
                 autoFocus
               />
-            </div>
-            <div>
-              <Label htmlFor="password">{t("auth.password")}</Label>
+            </Field>
+            <Field id="password" label={t("auth.password")} required>
               <Input
                 id="password"
                 type="password"
@@ -101,11 +99,14 @@ function LoginForm() {
                 placeholder={t("auth.passwordPlaceholder")}
                 required
               />
-            </div>
+            </Field>
+            <Link href="/forgot-password" className="self-end text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+              {t("auth.login.forgot")}
+            </Link>
             <Button type="submit" variant="primary" size="lg" loading={submitting} className="mt-2 w-full">
               {submitting ? t("auth.login.submitting") : t("common.login")}
             </Button>
-          </form>
+          </Form>
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
             {t("auth.login.noAccount")}{" "}

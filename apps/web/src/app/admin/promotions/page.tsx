@@ -50,6 +50,7 @@ export default function AdminPromotionsPage() {
                 <Th>{t("admin.promotions.fields.window")}</Th>
                 <Th className="text-right">{t("admin.promotions.fields.discount")}</Th>
                 <Th className="text-right">{t("admin.promotions.fields.items")}</Th>
+                <Th className="text-right">{t("admin.promotions.fields.sold")}</Th>
                 <Th>{t("admin.promotions.fields.phase")}</Th>
               </tr>
             </TableHead>
@@ -68,6 +69,7 @@ export default function AdminPromotionsPage() {
                   </Td>
                   <Td className="text-right tabular-nums">{p.discountPercent > 0 ? `-${p.discountPercent}%` : "-"}</Td>
                   <Td className="text-right tabular-nums">{p.itemCount || "-"}</Td>
+                  <Td className="text-right tabular-nums">{p.maxTickets > 0 ? `${p.ticketsSold}/${p.maxTickets}` : "-"}</Td>
                   <Td>
                     <PhaseBadge promotion={p} />
                   </Td>

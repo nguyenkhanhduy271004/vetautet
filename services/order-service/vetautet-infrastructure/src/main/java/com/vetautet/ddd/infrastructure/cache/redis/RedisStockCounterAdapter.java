@@ -36,4 +36,9 @@ public class RedisStockCounterAdapter implements StockCounterPort {
         log.info("Lua result: {}", result);
         return result == null ? 0 : result.intValue();
     }
+
+    @Override
+    public void increase(Long ticketId, int quantity) {
+        redisInfrasService.getRedisTemplate().opsForValue().increment(RedisKeys.stockItem(ticketId), quantity);
+    }
 }

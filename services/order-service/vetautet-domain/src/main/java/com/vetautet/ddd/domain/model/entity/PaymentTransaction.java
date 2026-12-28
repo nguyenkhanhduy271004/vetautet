@@ -29,6 +29,9 @@ public class PaymentTransaction {
 
     private String failureReason;
 
+    /** What goes back to the customer, less any fee; null while no refund is due. */
+    private BigDecimal refundAmount;
+
     private LocalDateTime paidAt;
     private LocalDateTime refundedAt;
 

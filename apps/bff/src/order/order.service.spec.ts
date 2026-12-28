@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { ConfigService } from '@nestjs/config';
 import { OrderService } from './order.service.js';
+import { TicketCodeService } from '../ticket/ticket-code.service.js';
 import type { PlaceOrderDto } from './dto/place-order.dto.js';
 
 const user = { sub: 1, username: 'alice', role: 'USER' };
@@ -19,13 +20,15 @@ function makeService(placeResult: Record<string, unknown>, order: Record<string,
     placeOrder: vi.fn().mockResolvedValue(placeResult),
     payOrder: vi.fn().mockResolvedValue({ accepted: true }),
     getOrder: vi.fn().mockResolvedValue(order),
+    cancelOrder: vi.fn().mockResolvedValue(placeResult),
   };
   const i18n = {
     has: vi.fn((key: string) => key === 'order.failure.SOLD_OUT'),
     t: vi.fn(() => 'Hết vé'),
   };
+  const codes = new TicketCodeService(new ConfigService({ TICKET_QR_SECRET: 's' }));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const service = new OrderService(client as any, i18n as any, new ConfigService({ PAYMENT_DISABLED_METHODS: disabled }));
+  const service = new OrderService(client as any, i18n as any, codes, new ConfigService({ PAYMENT_DISABLED_METHODS: disabled }));
   return { service, client };
 }
 
@@ -51,6 +54,26 @@ describe('OrderService', () => {
     await expect(service.payOrder(user, 'ORD1', { paymentMethod: 'MOMO' }, 'vi', checkout)).rejects.toBeInstanceOf(BadRequestException);
     expect(client.payOrder).not.toHaveBeenCalled();
     await expect(service.payOrder(user, 'ORD1', { paymentMethod: 'VNPAY' }, 'vi', checkout)).resolves.toEqual({ accepted: true });
+  });
+
+  it('returns an order as the caller and explains a refusal', async () => {
+    const { service, client } = makeService({ accepted: false, failureCode: 'REFUND_CHANGED' });
+    await expect(service.cancelOrder(user, 'ORD1', '900000', [2], 'vi')).resolves.toMatchObject({ accepted: false, message: 'Hết vé' });
+    expect(client.cancelOrder).toHaveBeenCalledWith('ORD1', 1, '900000', [2]);
+  });
+
+  it('gives every passenger a ticket code, but only while the tickets are valid', async () => {
+    const passengers = [{ passengerName: 'A' }, { passengerName: 'B' }];
+    const valid = await makeService({}, { userId: 1, status: 'COMPLETED', passengers }).service.getOrder(user, 'ORD1');
+    expect(valid.passengers.map((p) => (p as { ticketCode?: string }).ticketCode?.slice(0, 10))).toEqual(['VT1.ORD1.1', 'VT1.ORD1.2']);
+    const returned = await makeService({}, { userId: 1, status: 'CANCELLED', passengers }).service.getOrder(user, 'ORD1');
+    expect(returned.passengers).toEqual(passengers);
+  });
+
+  it('gives no code to a returned ticket and keeps the numbers of the others', async () => {
+    const passengers = [{ passengerName: 'A', returnedAt: '2026-12-01T08:00:00' }, { passengerName: 'B' }];
+    const order = await makeService({}, { userId: 1, status: 'COMPLETED', passengers }).service.getOrder(user, 'ORD1');
+    expect(order.passengers.map((p) => (p as { ticketCode?: string }).ticketCode?.slice(0, 10))).toEqual([undefined, 'VT1.ORD1.2']);
   });
 
   it("forbids reading another user's order but lets admins through", async () => {

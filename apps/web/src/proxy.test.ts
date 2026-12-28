@@ -17,6 +17,7 @@ describe("proxy", () => {
     expect(visit("/")).toBeNull();
     expect(visit("/trips?origin=HAN&destination=SGN&date=2027-02-01")).toBeNull();
     expect(visit("/tickets")).toBeNull();
+    expect(visit("/tickets/1")).toBeNull(); // old links, redirected to /tickets by the page
     expect(visit("/login")).toBeNull();
   });
 

@@ -36,6 +36,7 @@ public class StockReleaseCoordinator {
         TicketDetail ticketItem = ticketDetailDomainService.getTicketDetailById(ticketItemId);
         if (ticketItem != null && ticketItem.getTripId() != null) {
             List<String> seatNumbers = orderDomainService.findItems(orderNumber).stream()
+                    .filter(TicketOrderItem::isActive) // tickets returned one by one gave their seats back then
                     .map(TicketOrderItem::getSeatNumber)
                     .filter(Objects::nonNull)
                     .toList();

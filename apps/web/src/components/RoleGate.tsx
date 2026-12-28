@@ -3,8 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/auth-context";
-
-const AUTH_PAGES = ["/login", "/register"];
+import { isAuthPage } from "@/lib/auth-pages";
 
 function isAdminPath(pathname: string) {
   return pathname === "/admin" || pathname.startsWith("/admin/");
@@ -15,7 +14,7 @@ function isAdminPath(pathname: string) {
  * (customers and guests) never sees it. Login/register stay reachable for both.
  */
 function redirectFor(pathname: string, isAuthenticated: boolean, role: string | null): string | null {
-  if (AUTH_PAGES.includes(pathname)) return null;
+  if (isAuthPage(pathname)) return null;
   const isAdmin = isAuthenticated && role === "ADMIN";
   if (isAdmin && !isAdminPath(pathname)) return "/admin";
   if (!isAdmin && isAdminPath(pathname)) {

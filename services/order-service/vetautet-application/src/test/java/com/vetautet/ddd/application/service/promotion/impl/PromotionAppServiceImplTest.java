@@ -67,6 +67,21 @@ class PromotionAppServiceImplTest {
     }
 
     @Test
+    void hidesASoldOutDiscountFromCustomers() {
+        Promotion open = promotion(15).setId(1L).setMaxTickets(50).setTicketsSold(49);
+        Promotion soldOut = promotion(15).setId(2L).setMaxTickets(50).setTicketsSold(50);
+        when(promotions.findPublic(any(), any())).thenReturn(List.of(open, soldOut));
+        when(promotions.findItems(anyLong(), any())).thenReturn(List.of(item(1L, 850_000)));
+
+        assertThat(service.listPublic()).extracting(detail -> detail.promotion().getId()).containsExactly(1L);
+    }
+
+    @Test
+    void refusesANegativeLimit() {
+        assertThatIllegalArgumentException().isThrownBy(() -> service.save(promotion(15).setMaxTickets(-1), List.of()));
+    }
+
+    @Test
     void publishesOnlyWhatCustomersCanUse() {
         when(promotions.findById(1L)).thenReturn(promotion(15).setId(1L));
         assertThatIllegalArgumentException().isThrownBy(() -> service.setPublished(1L, true));

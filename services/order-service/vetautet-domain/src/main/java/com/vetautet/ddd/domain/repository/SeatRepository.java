@@ -8,5 +8,6 @@ public interface SeatRepository {
 
     List<Seat> findByTicketItemId(Long ticketItemId);
 
+    /** Seats no open or paid order holds. */
     List<String> findAvailableSeatNumbers(Long ticketItemId);
 }

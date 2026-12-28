@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- seat_hold has one row per seat an open or paid order holds, whatever month the order was placed in. -->
+<mapper namespace="com.vetautet.ddd.infrastructure.persistence.mapper.TripAdminSqlMapper">
+
+    <sql id="tripRows">
+        SELECT tt.id AS tripId, tt.train_name AS trainName, tt.departure_time AS departureTime, tt.arrival_time AS arrivalTime,
+               tt.status AS status, os.code AS originCode, os.name AS originName,
+               ds.code AS destinationCode, ds.name AS destinationName,
+               ti.id AS ticketItemId, ti.seat_class AS seatClass, ti.price_original AS priceOriginal, ti.price_flash AS price,
+               ti.stock_initial AS seatsTotal,
+               (SELECT COUNT(*) FROM seat_hold h WHERE h.ticket_item_id = ti.id) AS seatsHeld
+        FROM train_trip tt
+        JOIN route r ON r.id = tt.route_id
+        JOIN station os ON os.id = r.origin_station_id
+        JOIN station ds ON ds.id = r.destination_station_id
+        JOIN ticket_item ti ON ti.trip_id = tt.id
+    </sql>
+
+    <select id="findTrips" resultType="com.vetautet.ddd.domain.model.valueobject.TripAdminRow">
+        <include refid="tripRows"/>
+        JOIN (
+            SELECT t.id
+            FROM train_trip t
+            JOIN route tr ON tr.id = t.route_id
+            JOIN station o ON o.id = tr.origin_station_id
+            JOIN station d ON d.id = tr.destination_station_id
+            WHERE t.departure_time &gt;= #{from} AND t.departure_time &lt; #{to}
+            <if test="originCode != null">AND o.code = #{originCode}</if>
+            <if test="destinationCode != null">AND d.code = #{destinationCode}</if>
+            ORDER BY t.departure_time, t.id
+            LIMIT #{limit}
+        ) page ON page.id = tt.id
+        ORDER BY tt.departure_time, tt.id, ti.id
+    </select>
+
+    <select id="findTrip" resultType="com.vetautet.ddd.domain.model.valueobject.TripAdminRow">
+        <include refid="tripRows"/>
+        WHERE tt.id = #{tripId}
+        ORDER BY ti.id
+    </select>
+
+    <insert id="insertRouteIfAbsent">
+        INSERT IGNORE INTO route (origin_station_id, destination_station_id)
+        SELECT o.id, d.id FROM station o JOIN station d ON d.code = #{destinationCode} AND d.id != o.id
+        WHERE o.code = #{originCode}
+    </insert>
+
+    <select id="findRoute" resultType="java.lang.Long">
+        SELECT r.id FROM route r
+        JOIN station o ON o.id = r.origin_station_id AND o.code = #{originCode}
+        JOIN station d ON d.id = r.destination_station_id AND d.code = #{destinationCode}
+    </select>
+
+    <select id="countTrips" resultType="int">
+        SELECT COUNT(*) FROM train_trip
+        WHERE route_id = #{routeId} AND train_name = #{trainName} AND departure_time = #{departure} AND status = 1
+    </select>
+
+    <!-- activity_id: every train ticket belongs to the general sale the first seed created. -->
+    <insert id="insertSeatClass" useGeneratedKeys="true" keyProperty="item.id">
+        INSERT INTO ticket_item (name, description, stock_initial, stock_available, is_stock_prepared, price_original, price_flash,
+                                 sale_start_time, sale_end_time, status, activity_id, trip_id, seat_class)
+        SELECT #{item.name}, #{item.description}, #{item.stockInitial}, #{item.stockInitial}, 0, #{item.priceOriginal}, #{item.priceFlash},
+               CURRENT_TIMESTAMP, #{saleEnds}, 1, COALESCE(MIN(t.id), 0), #{item.tripId}, #{item.seatClass}
+        FROM ticket t
+    </insert>
+
+    <insert id="insertSeats">
+        INSERT INTO seat (ticket_item_id, seat_number, status) VALUES
+        <foreach collection="seatNumbers" item="seat" separator=",">(#{ticketItemId}, #{seat}, 0)</foreach>
+    </insert>
+
+    <select id="findForUpdate" resultType="com.vetautet.ddd.domain.model.entity.TrainTrip">
+        SELECT id, route_id AS routeId, train_name AS trainName, departure_time AS departureTime,
+               arrival_time AS arrivalTime, status
+        FROM train_trip WHERE id = #{tripId} FOR UPDATE
+    </select>
+
+    <update id="updateTrip">
+        UPDATE train_trip
+        SET train_name = #{trainName}, departure_time = #{departure}, arrival_time = #{arrival}, updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{tripId}
+    </update>
+
+    <update id="updateSaleEnd">
+        UPDATE ticket_item SET sale_end_time = #{saleEnds}, updated_at = CURRENT_TIMESTAMP WHERE trip_id = #{tripId}
+    </update>
+
+    <update id="updatePrice">
+        UPDATE ticket_item
+        SET price_original = #{priceOriginal}, price_flash = #{price}, updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{ticketItemId} AND trip_id = #{tripId}
+    </update>
+
+    <update id="cancelTrip">
+        UPDATE train_trip SET status = 0, updated_at = CURRENT_TIMESTAMP WHERE id = #{tripId}
+    </update>
+
+    <select id="seatsHeld" resultType="int">
+        SELECT COUNT(*) FROM seat_hold h JOIN ticket_item ti ON ti.id = h.ticket_item_id WHERE ti.trip_id = #{tripId}
+    </select>
+
+    <select id="findOrdersOnCancelledTrips" resultType="java.lang.String">
+        SELECT DISTINCT h.order_number
+        FROM train_trip tt
+        JOIN ticket_item ti ON ti.trip_id = tt.id
+        JOIN seat_hold h ON h.ticket_item_id = ti.id
+        WHERE tt.status = 0
+        LIMIT #{limit}
+    </select>
+
+    <select id="findOrdersToRemind" resultType="com.vetautet.ddd.domain.model.valueobject.DepartingOrder">
+        SELECT DISTINCT h.order_number AS orderNumber, tt.departure_time AS departureTime
+        FROM train_trip tt
+        JOIN ticket_item ti ON ti.trip_id = tt.id
+        JOIN seat_hold h ON h.ticket_item_id = ti.id
+        LEFT JOIN departure_reminder r ON r.order_number = h.order_number
+        WHERE tt.status = 1 AND tt.departure_time &gt; #{from} AND tt.departure_time &lt;= #{to}
+          AND r.order_number IS NULL
+        ORDER BY departureTime
+        LIMIT #{limit}
+    </select>
+
+    <insert id="markReminded">
+        INSERT IGNORE INTO departure_reminder (order_number) VALUES (#{orderNumber})
+    </insert>
+
+</mapper>

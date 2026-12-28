@@ -1,5 +1,10 @@
 package com.vetautet.ddd.application.service.order.impl;
 
+import com.vetautet.ddd.application.service.order.TicketChangeWriter;
+
+import com.vetautet.ddd.domain.model.enums.PassengerType;
+import java.util.stream.IntStream;
+
 import com.vetautet.ddd.application.messaging.OrderContext;
 import com.vetautet.ddd.application.model.order.OrderDetailDTO;
 import com.vetautet.ddd.application.model.order.PayOrderCommand;
@@ -10,6 +15,7 @@ import com.vetautet.ddd.application.service.order.OrderAppService;
 import com.vetautet.ddd.application.service.order.OrderContextStore;
 import com.vetautet.ddd.application.service.order.OrderPaymentTimeoutService;
 import com.vetautet.ddd.application.service.order.OrderTransactionalWriter;
+import com.vetautet.ddd.application.service.order.PromotionSoldOutException;
 import com.vetautet.ddd.application.service.payment.OnlinePaymentService;
 import com.vetautet.ddd.domain.gateway.OnlinePaymentProvider;
 import com.vetautet.ddd.domain.model.entity.PaymentTransaction;
@@ -124,6 +130,19 @@ public class OrderAppServiceImpl implements OrderAppService {
             return idempotencyResult;
         }
 
+        try {
+            return reserveAndCreate(command);
+        } catch (RuntimeException e) {
+            // Clients retry with the same key: without this they would hear "still being processed".
+            idempotencyStore.release(userId, idempotencyKey);
+            throw e;
+        }
+    }
+
+    private PlaceOrderResult reserveAndCreate(PlaceOrderCommand command) {
+        Long userId = command.getUserId();
+        String idempotencyKey = command.getIdempotencyKey();
+
         TicketDetail ticketItem = ticketDetailDomainService.getTicketDetailById(command.getTicketItemId());
         if (ticketItem == null) {
             log.warn("Unknown ticket item {} requested by user {}", command.getTicketItemId(), userId);
@@ -159,8 +178,34 @@ public class OrderAppServiceImpl implements OrderAppService {
             }
         }
 
-        BigDecimal unitPrice = unitPriceOf(ticketItem);
+        if (tripRouteInfo != null && (tripRouteInfo.isCancelled() || !tripRouteInfo.getDepartureTime().isAfter(LocalDateTime.now()))) {
+            idempotencyStore.release(userId, idempotencyKey);
+            return PlaceOrderResult.rejected("TRIP_NOT_ON_SALE", "This train has left or was cancelled");
+        }
 
+        PlaceOrderResult notPairable = rejectIfNotPairable(command, tripRouteInfo);
+        if (notPairable != null) {
+            idempotencyStore.release(userId, idempotencyKey);
+            return notPairable;
+        }
+
+        long regularPrice = ticketItem.getPriceFlash() != null ? ticketItem.getPriceFlash() : ticketItem.getPriceOriginal();
+        RunningSale sale = saleFor(ticketItem.getId(), regularPrice, command.getQuantity());
+        BigDecimal unitPrice = BigDecimal.valueOf(sale == null ? regularPrice : sale.getSalePrice());
+        if (command.getExpectedUnitPrice() != null
+                && unitPrice.compareTo(BigDecimal.valueOf(command.getExpectedUnitPrice())) > 0) {
+            idempotencyStore.release(userId, idempotencyKey);
+            return priceChanged();
+        }
+        List<BigDecimal> ticketPrices = ticketPrices(command, regularPrice, sale);
+        BigDecimal totalAmount = totalAmount(command, ticketPrices);
+        if (command.getExpectedTotal() != null && totalAmount.compareTo(BigDecimal.valueOf(command.getExpectedTotal())) > 0) {
+            idempotencyStore.release(userId, idempotencyKey);
+            return priceChanged();
+        }
+
+        // Known before anything is reserved: the reservation is recorded under it (see AbandonedReservationJob).
+        String orderNumber = OrderNumber.generate();
         List<String> assignedSeats = null;
 
         if (hasSeatInventory) {
@@ -179,9 +224,9 @@ public class OrderAppServiceImpl implements OrderAppService {
 
             SeatReserveResult seatReserveResult = requestedSeats != null
                     ? stockReservation.reserveSpecificSeats(
-                            command.getTicketItemId(), userId, requestedSeats, maxTicketsPerUser)
+                            command.getTicketItemId(), userId, requestedSeats, maxTicketsPerUser, orderNumber)
                     : stockReservation.reserveSeats(
-                            command.getTicketItemId(), userId, command.getQuantity(), maxTicketsPerUser);
+                            command.getTicketItemId(), userId, command.getQuantity(), maxTicketsPerUser, orderNumber);
             if (!seatReserveResult.isSuccess()) {
                 idempotencyStore.release(userId, idempotencyKey);
                 return toRejection(seatReserveResult.status());
@@ -189,7 +234,7 @@ public class OrderAppServiceImpl implements OrderAppService {
             assignedSeats = seatReserveResult.seatNumbers();
         } else {
             StockReserveResult reserveResult = stockReservation.reserve(
-                    command.getTicketItemId(), userId, command.getQuantity(), maxTicketsPerUser);
+                    command.getTicketItemId(), userId, command.getQuantity(), maxTicketsPerUser, orderNumber);
 
             if (!reserveResult.isSuccess()) {
                 idempotencyStore.release(userId, idempotencyKey);
@@ -198,16 +243,62 @@ public class OrderAppServiceImpl implements OrderAppService {
         }
 
         // Stock/seats are held from here on, so every failure path below must give them back.
-        return createOrderAwaitingPayment(command, ticketItem, unitPrice, assignedSeats, tripRouteInfo);
+        return createOrderAwaitingPayment(command, orderNumber, ticketItem, sale, ticketPrices, totalAmount, assignedSeats, tripRouteInfo);
     }
 
-    /** The regular price, or the price of the promotion running right now when that is lower. */
-    private BigDecimal unitPriceOf(TicketDetail ticketItem) {
-        long regular = ticketItem.getPriceFlash() != null ? ticketItem.getPriceFlash() : ticketItem.getPriceOriginal();
+    /** One price per ticket, by the kind of passenger; without passengers everybody is an adult. */
+    private static List<BigDecimal> ticketPrices(PlaceOrderCommand command, long regularPrice, RunningSale sale) {
+        Long salePrice = sale == null ? null : sale.getSalePrice();
+        boolean named = command.getPassengers() != null && !command.getPassengers().isEmpty();
+        return IntStream.range(0, command.getQuantity())
+                .mapToObj(i -> named ? PassengerType.of(command.getPassengers().get(i).getPassengerType()) : PassengerType.ADULT)
+                .map(type -> BigDecimal.valueOf(type.price(regularPrice, salePrice)))
+                .toList();
+    }
+
+    /** An exchange costs its fee and whatever the new ticket is more expensive; a cheaper one gives nothing back. */
+    private static BigDecimal totalAmount(PlaceOrderCommand command, List<BigDecimal> ticketPrices) {
+        PlaceOrderCommand.Exchange exchange = command.getExchange();
+        BigDecimal total = BigDecimal.ZERO;
+        for (int i = 0; i < ticketPrices.size(); i++) {
+            total = total.add(exchange == null ? ticketPrices.get(i)
+                    : ticketPrices.get(i).subtract(exchange.paid().get(i)).max(BigDecimal.ZERO)
+                            .add(BigDecimal.valueOf(exchange.feePerTicket())));
+        }
+        return total;
+    }
+
+    /** The way back starts where the way out ends, after the train has arrived. */
+    private PlaceOrderResult rejectIfNotPairable(PlaceOrderCommand command, TripRouteInfo back) {
+        if (command.getPairedWith() == null) {
+            return null;
+        }
+        TicketOrder outward = OrderNumber.isValid(command.getPairedWith())
+                ? orderDomainService.findByOrderNumber(command.getPairedWith()) : null;
+        if (outward == null || !command.getUserId().equals(outward.getUserId()) || outward.getPairedOrder() != null
+                || outward.getExchangeOf() != null || outward.statusEnum() != OrderStatus.CREATED) {
+            return PlaceOrderResult.rejected("PAIR_NOT_POSSIBLE", "The outward order cannot be combined any more");
+        }
+        TicketDetail outwardItem = ticketDetailDomainService.getTicketDetailById(outward.getTicketItemId());
+        TripRouteInfo out = outwardItem == null ? null : trainTripDomainService.getTripRouteInfo(outwardItem.getTripId());
+        boolean matches = out != null && back != null
+                && out.getOriginStationCode().equals(back.getDestinationStationCode())
+                && out.getDestinationStationCode().equals(back.getOriginStationCode())
+                && back.getDepartureTime().isAfter(out.getArrivalTime());
+        return matches ? null
+                : PlaceOrderResult.rejected("RETURN_TRIP_MISMATCH", "The way back must leave after the way out has arrived, on the same route");
+    }
+
+    /** The promotion this order is sold at: running, cheaper, and with enough tickets left for the whole order. */
+    private RunningSale saleFor(Long ticketItemId, long regularPrice, int quantity) {
         RunningSale sale = promotionRepository
-                .findRunningSales(List.of(ticketItem.getId()), LocalDateTime.now())
-                .get(ticketItem.getId());
-        return BigDecimal.valueOf(sale == null ? regular : Math.min(regular, sale.getSalePrice()));
+                .findAvailableSales(List.of(ticketItemId), LocalDateTime.now(), quantity)
+                .get(ticketItemId);
+        return sale != null && sale.getSalePrice() < regularPrice ? sale : null;
+    }
+
+    private static PlaceOrderResult priceChanged() {
+        return PlaceOrderResult.rejected("PRICE_CHANGED", "The price is higher than the one shown: the promotion ended or sold out");
     }
 
     // null = no seat picked by the client (caller falls back to random SPOP assignment, same as
@@ -291,33 +382,51 @@ public class OrderAppServiceImpl implements OrderAppService {
                 "An identical request is being processed, please retry shortly");
     }
 
-    private PlaceOrderResult createOrderAwaitingPayment(PlaceOrderCommand command, TicketDetail ticketItem,
-                                                         BigDecimal unitPrice, List<String> assignedSeats, TripRouteInfo tripRouteInfo) {
+    private PlaceOrderResult createOrderAwaitingPayment(PlaceOrderCommand command, String orderNumber, TicketDetail ticketItem,
+                                                         RunningSale sale, List<BigDecimal> ticketPrices, BigDecimal totalAmount,
+                                                         List<String> assignedSeats, TripRouteInfo tripRouteInfo) {
         Long userId = command.getUserId();
         String idempotencyKey = command.getIdempotencyKey();
-        String orderNumber = OrderNumber.generate();
 
-        BigDecimal totalAmount;
         TicketOrder order;
         try {
             // Building the rows is inside the try too: e.g. LocalDateTime.parse on a malformed
             // client-supplied departureTime must not strand the seats already held in Redis.
-            totalAmount = unitPrice.multiply(BigDecimal.valueOf(command.getQuantity()));
             order = buildOrder(command, orderNumber, totalAmount);
-            orderTransactionalWriter.persistOrder(order,
-                    buildItems(command, orderNumber, unitPrice, ticketItem, assignedSeats, tripRouteInfo),
-                    command.getPaymentMethod());
-        } catch (RuntimeException e) {
-            // No order row means nothing will ever expire it, so the Redis stock must be returned here.
-            log.error("Failed to persist order {} - returning reserved stock", orderNumber, e);
-            if (assignedSeats != null) {
-                stockReservation.releaseSeats(command.getTicketItemId(), userId, assignedSeats, orderNumber);
+            List<TicketOrderItem> items = buildItems(command, orderNumber, ticketPrices, ticketItem, assignedSeats, tripRouteInfo);
+            // Not used up when every passenger's concession is cheaper.
+            RunningSale usedSale = sale != null && ticketPrices.contains(BigDecimal.valueOf(sale.getSalePrice())) ? sale : null;
+            if (command.getExchange() != null) {
+                orderTransactionalWriter.persistExchange(order, items, command.getPaymentMethod(), usedSale, command.getExchange().itemIds());
             } else {
-                stockReservation.release(
-                        command.getTicketItemId(), userId, command.getQuantity(), orderNumber);
+                orderTransactionalWriter.persistOrder(order, items, command.getPaymentMethod(), usedSale);
             }
+        } catch (PromotionSoldOutException e) {
+            log.info("{} - returning reserved stock", e.getMessage());
+            returnReservation(command, orderNumber, assignedSeats);
             idempotencyStore.release(userId, idempotencyKey);
-            throw e;
+            return priceChanged();
+        } catch (TicketChangeWriter.TicketChangedException e) {
+            log.info("{} - returning reserved stock", e.getMessage());
+            returnReservation(command, orderNumber, assignedSeats);
+            idempotencyStore.release(userId, idempotencyKey);
+            return PlaceOrderResult.rejected("TICKET_CHANGED", "The tickets were returned, used or exchanged in the meantime");
+        } catch (RuntimeException e) {
+            TicketOrder saved = findSavedOrder(userId, idempotencyKey, e);
+            if (saved == null || !orderNumber.equals(saved.getOrderNumber())) {
+                // No order row means nothing will ever expire it, so the Redis stock must be returned here.
+                log.error("Failed to persist order {} - returning reserved stock", orderNumber, e);
+                returnReservation(command, orderNumber, assignedSeats);
+                if (saved == null) {
+                    throw e;
+                }
+                // A repeated key that Redis had forgotten: the UNIQUE key refused the second order.
+                idempotencyStore.rememberResult(userId, idempotencyKey, saved.getOrderNumber());
+                return PlaceOrderResult.duplicate(saved.getOrderNumber());
+            }
+            log.warn("Order {} was committed although saving it reported an error", orderNumber, e);
+            order = saved;
+            totalAmount = saved.getTotalAmount();
         }
 
         // The order is committed: failures below must not release stock; the safety-net job covers a missed ZADD.
@@ -326,6 +435,7 @@ public class OrderAppServiceImpl implements OrderAppService {
                     orderPaymentTimeoutService.paymentTimeout().plus(CONTEXT_TTL_MARGIN));
             orderPaymentTimeoutService.schedule(order);
             idempotencyStore.rememberResult(userId, idempotencyKey, orderNumber);
+            stockReservation.confirmHold(command.getTicketItemId(), orderNumber);
         } catch (Exception e) {
             log.error("Order {} persisted but post-commit Redis writes failed", orderNumber, e);
         }
@@ -336,6 +446,24 @@ public class OrderAppServiceImpl implements OrderAppService {
         return PlaceOrderResult.accepted(orderNumber)
                 .setMessage("Order created, awaiting payment")
                 .setPaymentDeadline(deadline);
+    }
+
+    private void returnReservation(PlaceOrderCommand command, String orderNumber, List<String> assignedSeats) {
+        if (assignedSeats != null) {
+            stockReservation.releaseSeats(command.getTicketItemId(), command.getUserId(), assignedSeats, orderNumber);
+        } else {
+            stockReservation.release(command.getTicketItemId(), command.getUserId(), command.getQuantity(), orderNumber);
+        }
+    }
+
+    private TicketOrder findSavedOrder(Long userId, String idempotencyKey, RuntimeException saveFailure) {
+        try {
+            return orderDomainService.findByIdempotencyKey(userId, idempotencyKey);
+        } catch (RuntimeException e) {
+            // Nobody knows whether the order exists: AbandonedReservationJob settles the seats once MySQL answers.
+            saveFailure.addSuppressed(e);
+            throw saveFailure;
+        }
     }
 
     @Override
@@ -359,13 +487,18 @@ public class OrderAppServiceImpl implements OrderAppService {
             return PlaceOrderResult.rejected("PAYMENT_EXPIRED", "The payment window for this order has closed");
         }
 
+        TicketOrder paired = unpaidOtherHalf(order);
+        if (paired != null && orderPaymentTimeoutService.paymentDeadlineOf(paired).isBefore(deadline)) {
+            deadline = orderPaymentTimeoutService.paymentDeadlineOf(paired);
+        }
+
         OrderContext context = contextStore.load(order);
         if (command.getPaymentMethod() != null && !command.getPaymentMethod().isBlank()) {
             context.setPaymentMethod(command.getPaymentMethod());
         }
 
         if (onlinePaymentService.handles(context.getPaymentMethod())) {
-            return sendToPaymentPage(order, context.getPaymentMethod(), deadline, command);
+            return sendToPaymentPage(order, paired, context.getPaymentMethod(), deadline, command);
         }
 
         if (!orderTransactionalWriter.startPaymentSaga(orderNumber, context)) {
@@ -375,16 +508,30 @@ public class OrderAppServiceImpl implements OrderAppService {
         }
 
         contextStore.discardAfterPayment(orderNumber);
+        if (paired != null && orderTransactionalWriter.startPaymentSaga(paired.getOrderNumber(),
+                contextStore.load(paired).setPaymentMethod(context.getPaymentMethod()))) {
+            contextStore.discardAfterPayment(paired.getOrderNumber());
+        }
         return PlaceOrderResult.accepted(orderNumber).setMessage("Payment processing");
     }
 
+    /** The other half of a round trip, when it can still be paid together with this one. */
+    private TicketOrder unpaidOtherHalf(TicketOrder order) {
+        if (order.getPairedOrder() == null) {
+            return null;
+        }
+        TicketOrder paired = orderDomainService.findByOrderNumber(order.getPairedOrder());
+        return paired != null && paired.statusEnum() == OrderStatus.CREATED
+                && LocalDateTime.now().isBefore(orderPaymentTimeoutService.paymentDeadlineOf(paired)) ? paired : null;
+    }
+
     /** The order stays CREATED: OnlinePaymentService starts the saga once the provider confirms the money. */
-    private PlaceOrderResult sendToPaymentPage(TicketOrder order, String method, LocalDateTime deadline, PayOrderCommand command) {
+    private PlaceOrderResult sendToPaymentPage(TicketOrder order, TicketOrder paired, String method, LocalDateTime deadline, PayOrderCommand command) {
         if (command.getCallbackBaseUrl() == null || command.getCallbackBaseUrl().isBlank()) {
             return PlaceOrderResult.rejected("INVALID_REQUEST", method + " needs a callback address: pay through the gateway");
         }
         try {
-            String url = onlinePaymentService.start(order, method, deadline,
+            String url = onlinePaymentService.start(order, paired, method, deadline,
                     new OnlinePaymentProvider.CheckoutInfo(command.getClientIp(), command.getLocale(), command.getCallbackBaseUrl()),
                     command.getReturnUrl());
             return PlaceOrderResult.accepted(order.getOrderNumber())
@@ -423,7 +570,19 @@ public class OrderAppServiceImpl implements OrderAppService {
             return PlaceOrderResult.rejected("INVALID_REQUEST",
                     "Passenger count must match the quantity");
         }
+        if (command.getPassengers() != null && command.getPassengers().stream().anyMatch(p -> !isPassengerType(p.getPassengerType()))) {
+            return PlaceOrderResult.rejected("INVALID_REQUEST", "Unknown passenger type");
+        }
         return null;
+    }
+
+    private static boolean isPassengerType(String name) {
+        try {
+            PassengerType.of(name);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     private PlaceOrderResult toRejection(StockReserveResult reserveResult) {
@@ -451,10 +610,12 @@ public class OrderAppServiceImpl implements OrderAppService {
                 .setOrderDate(LocalDateTime.now())
                 .setOrderNotes(command.getOrderNotes())
                 .setIdempotencyKey(command.getIdempotencyKey())
+                .setPairedOrder(command.getPairedWith())
+                .setExchangeOf(command.getExchange() == null ? null : command.getExchange().orderNumber())
                 .withStatus(OrderStatus.CREATED);
     }
 
-    private List<TicketOrderItem> buildItems(PlaceOrderCommand command, String orderNumber, BigDecimal unitPrice,
+    private List<TicketOrderItem> buildItems(PlaceOrderCommand command, String orderNumber, List<BigDecimal> ticketPrices,
                                              TicketDetail ticketItem, List<String> assignedSeats,
                                              TripRouteInfo tripRouteInfo) {
         List<TicketOrderItem> items = new ArrayList<>();
@@ -474,7 +635,8 @@ public class OrderAppServiceImpl implements OrderAppService {
                             ? null : LocalDateTime.parse(passenger.getDepartureTime()))
                     .setSeatClass(passenger.getSeatClass())
                     .setSeatNumber(passenger.getSeatNumber())
-                    .setTicketPrice(unitPrice);
+                    .setPassengerType(PassengerType.of(passenger.getPassengerType()).name())
+                    .setTicketPrice(ticketPrices.get(index));
 
             // Trip-linked booking: overwrite whatever the client sent with the real catalog data
             // and the seat this order actually, atomically, reserved.
@@ -543,6 +705,8 @@ public class OrderAppServiceImpl implements OrderAppService {
                 .setOrderDate(order.getOrderDate())
                 .setOrderNotes(order.getOrderNotes())
                 .setPaymentDeadline(orderPaymentTimeoutService.paymentDeadlineOf(order))
+                .setPairedOrder(order.getPairedOrder())
+                .setExchangeOf(order.getExchangeOf())
                 .setStatus(order.statusEnum().name());
 
         if (!withDetails) {
@@ -559,12 +723,15 @@ public class OrderAppServiceImpl implements OrderAppService {
         if (payment != null) {
             dto.setPaymentStatus(payment.statusEnum().name());
             dto.setPaymentMethod(payment.getPaymentMethod());
+            dto.setRefundAmount(payment.getRefundAmount());
         }
 
         ShippingOrder shipping = shippingDomainService.findByOrderNumber(order.getOrderNumber());
         if (shipping != null) {
             dto.setShippingStatus(shipping.statusEnum().name());
             dto.setTrackingCode(shipping.getTrackingCode());
+            dto.setRecipientName(shipping.getRecipientName());
+            dto.setRecipientContact(shipping.getRecipientContact());
         }
 
         List<TicketOrderItem> items = orderDomainService.findItems(order.getOrderNumber());
@@ -578,7 +745,12 @@ public class OrderAppServiceImpl implements OrderAppService {
                     .setDepartureTime(item.getDepartureTime())
                     .setSeatClass(item.getSeatClass())
                     .setSeatNumber(item.getSeatNumber())
-                    .setTicketPrice(item.getTicketPrice()));
+                    .setTicketPrice(item.getTicketPrice())
+                    .setPassengerType(item.getPassengerType())
+                    .setReturnedAt(item.getReturnedAt())
+                    .setRefundAmount(item.getRefundAmount())
+                    .setExchangedTo(item.getExchangedTo())
+                    .setUsedAt(item.getUsedAt()));
         }
         dto.setPassengers(passengers);
         return dto;

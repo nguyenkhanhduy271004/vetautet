@@ -4,6 +4,7 @@ import com.vetautet.ddd.application.messaging.OrderContext;
 import com.vetautet.ddd.application.messaging.OrderEvent;
 import com.vetautet.ddd.application.messaging.OrderEventPublisher;
 import com.vetautet.ddd.application.service.order.StockReleaseCoordinator;
+import com.vetautet.ddd.application.service.order.TicketChangeWriter;
 import com.vetautet.ddd.domain.messaging.MessageTopics;
 import com.vetautet.ddd.domain.model.entity.SagaInstance;
 import com.vetautet.ddd.domain.model.enums.OrderStatus;
@@ -39,6 +40,7 @@ class OrderSagaCoordinatorTest {
     @Mock OrderDomainService orderDomainService;
     @Mock StockReleaseCoordinator stockReleaseCoordinator;
     @Mock OrderEventPublisher orderEvents;
+    @Mock TicketChangeWriter ticketChanges;
 
     private OrderSagaCoordinator coordinator;
     private final OrderContext context = new OrderContext()
@@ -47,7 +49,7 @@ class OrderSagaCoordinatorTest {
     @BeforeEach
     void setUp() {
         coordinator = new OrderSagaCoordinator(publisher, sagaDomainService, orderDomainService, stockReleaseCoordinator,
-                orderEvents);
+                orderEvents, ticketChanges);
     }
 
     @Test
@@ -81,11 +83,15 @@ class OrderSagaCoordinatorTest {
     void lastStepCompletesTheSagaAndTheOrder() {
         SagaInstance saga = saga(SagaStep.SHIPPING, SagaStatus.RUNNING);
         when(sagaDomainService.advance(saga, SagaStep.DONE, SagaStatus.COMPLETED, null)).thenReturn(true);
+        when(orderDomainService.advanceStatus(any(), any(), any())).thenReturn(false);
+        when(orderDomainService.advanceStatus(ORDER, OrderStatus.SHIPPING_ARRANGED, OrderStatus.COMPLETED)).thenReturn(true);
 
         receive(saga, reply(SagaStep.SHIPPING, false, true));
 
-        verify(orderDomainService).advanceStatus(ORDER, OrderStatus.SHIPPING_ARRANGED, OrderStatus.COMPLETED);
         verify(publisher, never()).enqueue(anyString(), any());
+        OrderEvent completed = publishedOrderEvent();
+        assertThat(completed.getType()).isEqualTo(OrderEvent.Type.ORDER_COMPLETED);
+        assertThat(completed.getOrderNumber()).isEqualTo(ORDER);
     }
 
     @Test
@@ -155,6 +161,28 @@ class OrderSagaCoordinatorTest {
         OrderEvent cancelled = publishedOrderEvent();
         assertThat(cancelled.getType()).isEqualTo(OrderEvent.Type.ORDER_CANCELLED);
         assertThat(cancelled.getReason()).isEqualTo("declined");
+    }
+
+    @Test
+    void aCustomerReturnFreesTheSeatsBeforeTheRefund() {
+        SagaInstance saga = saga(SagaStep.INVENTORY, SagaStatus.COMPENSATING).setLastError(OrderEvent.CUSTOMER_RETURN);
+        when(sagaDomainService.advance(saga, SagaStep.PAYMENT, SagaStatus.COMPENSATING, OrderEvent.CUSTOMER_RETURN))
+                .thenReturn(true);
+
+        receive(saga, reply(SagaStep.INVENTORY, true, true));
+
+        verify(stockReleaseCoordinator).release(100L, 7L, 2, ORDER);
+        assertThat(enqueuedOn(MessageTopics.COMMAND_PAYMENT).isCompensate()).isTrue();
+    }
+
+    @Test
+    void aRefundedCustomerReturnIsNotReportedOrReleasedAgain() {
+        SagaInstance saga = saga(SagaStep.PAYMENT, SagaStatus.COMPENSATING).setLastError(OrderEvent.CUSTOMER_RETURN);
+
+        receive(saga, reply(SagaStep.PAYMENT, true, true));
+
+        verify(sagaDomainService).advance(saga, SagaStep.ORDER, SagaStatus.COMPENSATED, OrderEvent.CUSTOMER_RETURN);
+        verifyNoInteractions(stockReleaseCoordinator, orderEvents, orderDomainService);
     }
 
     private SagaInstance saga(SagaStep step, SagaStatus status) {

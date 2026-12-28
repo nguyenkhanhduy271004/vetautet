@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/Logo";
+import { isAuthPage } from "@/lib/auth-pages";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { MessageKey } from "@/i18n/translate";
 
@@ -16,7 +17,7 @@ const FOOTER_LINKS: [string, MessageKey][] = [
 export function SiteFooter() {
   const pathname = usePathname();
   const { t } = useI18n();
-  if (pathname === "/login" || pathname === "/register" || pathname.startsWith("/admin")) {
+  if (isAuthPage(pathname) || pathname.startsWith("/admin")) {
     return null;
   }
 

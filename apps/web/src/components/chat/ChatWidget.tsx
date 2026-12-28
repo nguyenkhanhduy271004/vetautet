@@ -7,6 +7,7 @@ import { Bot, Loader2, MessageCircle, RotateCcw, SendHorizontal, X } from "lucid
 import { useAuth } from "@/context/auth-context";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { MessageKey } from "@/i18n/translate";
+import { isAuthPage } from "@/lib/auth-pages";
 import { ApiError, getErrorMessage } from "@/lib/api-client";
 import { createConversation, getHistory, sendMessage } from "@/lib/chat-client";
 import type { ChatStreamEvent } from "@/types/api";
@@ -19,8 +20,7 @@ interface UiMessage {
   text: string;
 }
 
-const HIDDEN_PATHS = ["/login", "/register"];
-const TOOL_KEYS = ["search_knowledge", "list_stations", "search_trips", "price_calendar", "my_orders", "get_order"];
+const TOOL_KEYS = ["search_knowledge", "list_stations", "search_trips", "price_calendar", "list_promotions", "my_orders", "get_order"];
 
 const storageKey = (owner: string) => `vetautet.chat.conversation.${owner}`;
 
@@ -28,7 +28,7 @@ const storageKey = (owner: string) => `vetautet.chat.conversation.${owner}`;
 export function ChatWidget() {
   const pathname = usePathname();
   const { user, role, isLoading } = useAuth();
-  if (isLoading || role === "ADMIN" || pathname.startsWith("/admin") || HIDDEN_PATHS.includes(pathname)) return null;
+  if (isLoading || role === "ADMIN" || pathname.startsWith("/admin") || isAuthPage(pathname)) return null;
   // Remounts on login/logout, so guests and each account only see their own conversation.
   const owner = user ? String(user.id) : "guest";
   return <ChatPanel key={owner} owner={owner} signedIn={!!user} loginHref={`/login?returnTo=${encodeURIComponent(pathname)}`} />;

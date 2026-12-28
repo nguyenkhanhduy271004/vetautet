@@ -7,16 +7,16 @@
 
     <sql id="columns">
         id, txn_ref, order_number, user_id, provider, payment_method, amount, status,
-        provider_txn_id, failure_code, return_url, created_at, expires_at, updated_at
+        provider_txn_id, failure_code, return_url, paired_order, created_at, expires_at, updated_at
     </sql>
 
     <insert id="insert">
         INSERT INTO payment_attempt (
             txn_ref, order_number, user_id, provider, payment_method, amount, status,
-            return_url, created_at, expires_at, updated_at
+            return_url, paired_order, created_at, expires_at, updated_at
         ) VALUES (
             #{a.txnRef}, #{a.orderNumber}, #{a.userId}, #{a.provider}, #{a.paymentMethod}, #{a.amount}, #{a.status},
-            #{a.returnUrl}, #{a.createdAt}, #{a.expiresAt}, #{a.createdAt}
+            #{a.returnUrl}, #{a.pairedOrder}, #{a.createdAt}, #{a.expiresAt}, #{a.createdAt}
         )
     </insert>
 
@@ -26,7 +26,7 @@
 
     <select id="findByOrder" resultType="com.vetautet.ddd.domain.model.entity.PaymentAttempt">
         SELECT <include refid="columns"/> FROM payment_attempt
-        WHERE order_number = #{orderNumber} AND status = #{status}
+        WHERE (order_number = #{orderNumber} OR paired_order = #{orderNumber}) AND status = #{status}
         ORDER BY id
     </select>
 

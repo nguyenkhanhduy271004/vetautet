@@ -1,7 +1,7 @@
 // Shared API types for the vetautet frontend.
 // These mirror the REST contract exposed by the NestJS API gateway.
 
-export type UserRole = "USER" | "ADMIN";
+export type UserRole = "USER" | "ADMIN" | "STAFF";
 
 export interface User {
   id: number | string;
@@ -26,36 +26,17 @@ export interface ApiErrorBody {
   error: string;
 }
 
-export interface TicketDetail {
-  id: number | string;
-  name: string;
-  description: string;
-  stockInitial: number;
-  stockAvailable: number;
-  stockPrepared: number;
-  priceOriginal: number;
-  priceFlash: number;
-  saleStartTime: string;
-  saleEndTime: string;
-  status: number;
-  activityId: number | string;
-  updatedAt: string;
-  createdAt: string;
-  version: number;
-}
-
-export interface TicketsResponse {
-  tickets: TicketDetail[];
-}
-
 export type PaymentMethod = "CASH" | "VNPAY" | "MOMO" | "CREDIT_CARD";
 export type DeliveryMethod = "E_TICKET" | "POSTAL";
 
+export type PassengerType = "ADULT" | "CHILD" | "SENIOR" | "STUDENT" | "DISABLED";
+
 export interface PassengerInput {
+  /** Missing = an adult. Decides the fare. */
+  passengerType?: PassengerType;
   passengerName: string;
   passengerId: string;
-  // Optional: the backend auto-fills these for trip-linked ticket items (trip search/booking
-  // flow). Non-trip ticket purchases (/tickets/[id]) still collect and send all of them.
+  // Filled in by the backend from the trip; empty for tickets that belong to no trip. Never asked of the customer.
   departureStation?: string;
   arrivalStation?: string;
   departureTime?: string;
@@ -66,6 +47,12 @@ export interface PassengerInput {
 export interface PlaceOrderRequest {
   ticketItemId: number | string;
   quantity: number;
+  /** The price per ticket on screen: the server refuses a higher one instead of charging it. */
+  expectedUnitPrice?: number;
+  /** The same for the whole order, concessions included. */
+  expectedTotal?: number;
+  /** The unpaid order of the way out, when this is the way back. */
+  pairedWith?: string;
   idempotencyKey: string;
   paymentMethod: PaymentMethod;
   deliveryMethod: DeliveryMethod;
@@ -88,6 +75,34 @@ export interface PlaceOrderResponse {
 
 export interface PassengerDetail extends PassengerInput {
   ticketPrice: string;
+  /** What the ticket's QR code says; only while the ticket is valid. */
+  ticketCode?: string;
+  /** Set when this ticket alone was returned or exchanged. */
+  returnedAt?: string;
+  refundAmount?: string;
+  /** The order replacing this ticket; it waits for payment until returnedAt is set. */
+  exchangedTo?: string;
+  usedAt?: string;
+}
+
+/** What returning an order costs and gives back; message says why when it is refused. */
+export interface CancellationResponse {
+  accepted: boolean;
+  failureCode: string;
+  message: string;
+  feePercent: number;
+  feeAmount: string;
+  refundAmount: string;
+}
+
+/** What moving tickets to another train costs. */
+export interface ExchangeQuote {
+  accepted: boolean;
+  failureCode: string;
+  message: string;
+  feeAmount: string;
+  difference: string;
+  total: string;
 }
 
 export interface OrderDetail {
@@ -107,6 +122,12 @@ export interface OrderDetail {
   paymentMethod: string;
   shippingStatus: string;
   trackingCode: string;
+  /** Empty unless money goes or went back. */
+  refundAmount?: string;
+  /** The other half of a round trip. */
+  pairedOrder?: string;
+  /** The order whose tickets this one replaces. */
+  exchangeOf?: string;
   passengers: PassengerDetail[];
 }
 
@@ -191,6 +212,18 @@ export interface SeatClassOption {
   /** The running promotion behind priceFlash; empty outside promotions. */
   promotionName?: string;
   promotionEndsAt?: string;
+  /** What it costs outside promotions; priceOriginal is the list price. */
+  regularPrice?: number;
+  /** An order for more tickets pays regularPrice; 0 = no limit. */
+  promotionTicketsLeft?: number;
+  /** Per kind of passenger; regularPrice is without the promotion. */
+  fares?: { passengerType: PassengerType; price: number; regularPrice: number }[];
+}
+
+export interface SeatWatch {
+  tripId: number;
+  ticketItemId: number;
+  quantity: number;
 }
 
 export interface TripSearchResult {
@@ -366,6 +399,10 @@ export interface Promotion {
   published: boolean;
   itemCount: number;
   items: PromotionItem[];
+  /** Tickets sold at the promotion price at most; 0 = no limit. */
+  maxTickets: number;
+  /** Only counted while there is a limit. */
+  ticketsSold: number;
 }
 
 /** GET /home: everything the home screen needs. */
@@ -375,6 +412,30 @@ export interface HomeResponse {
 }
 
 // --- Back office ---
+
+export interface AdminTripClass {
+  /** 0 or missing for a class of a new trip. */
+  ticketItemId: number;
+  seatClass: string;
+  seatsTotal: number;
+  seatsHeld: number;
+  /** The list price, shown struck through when price is lower. */
+  priceOriginal: number;
+  price: number;
+}
+
+export interface AdminTrip {
+  id: number;
+  trainName: string;
+  departureTime: string;
+  arrivalTime: string;
+  originCode: string;
+  originName: string;
+  destinationCode: string;
+  destinationName: string;
+  cancelled: boolean;
+  seatClasses: AdminTripClass[];
+}
 
 export interface SalesTotals {
   revenue: number;

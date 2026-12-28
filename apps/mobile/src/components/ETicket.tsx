@@ -3,12 +3,13 @@ import { FlatList, useWindowDimensions, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import { Ionicons } from "@expo/vector-icons";
 import { useI18n } from "@/context/i18n";
+import { ticketState } from "@/lib/fares";
 import { formatDayMonth, formatTime, seatClassName } from "@/lib/format";
 import { colors, radius, shadow } from "@/lib/theme";
 import type { OrderDetail, PassengerDetail } from "@/lib/types";
 import { Badge, Row, Text } from "./ui";
 
-/** Swipeable boarding passes, one per passenger, each with a QR of the booking reference. */
+/** Swipeable boarding passes, one per passenger, each with the QR code that is also in the ticket email. */
 export function ETickets({ order }: { order: OrderDetail }) {
   const { width } = useWindowDimensions();
   const cardW = width - 32;
@@ -40,7 +41,10 @@ export function ETickets({ order }: { order: OrderDetail }) {
 function Ticket({ order, p, no, width }: { order: OrderDetail; p: PassengerDetail; no: number; width: number }) {
   const { t } = useI18n();
   const issued = order.status?.toUpperCase() === "COMPLETED";
-  const qrValue = `VETAUTET|${order.orderNumber}|${p.passengerId}|${p.seatNumber ?? ""}`;
+  const state = ticketState(p);
+  const gone = state === "returned" || state === "exchanged";
+  // Without a code (a server that signs none) it is only the booking reference: no ID number in a QR anyone can read.
+  const qrValue = p.ticketCode ?? order.orderNumber;
   return (
     <View style={{ width, backgroundColor: colors.surface, borderRadius: radius.xl, ...shadow.card }}>
       <View style={{ padding: 16, gap: 12 }}>
@@ -53,9 +57,9 @@ function Ticket({ order, p, no, width }: { order: OrderDetail; p: PassengerDetai
           </Row>
           <View style={{ flex: 1 }} />
           <Badge
-            label={issued ? t("ticket.issued") : t("ticket.notIssued")}
-            bg={issued ? colors.successLight : colors.goldLight}
-            fg={issued ? colors.success : colors.warning}
+            label={t(!issued ? "ticket.notIssued" : state === "valid" ? "ticket.issued" : `ticket.${state}`)}
+            bg={gone ? colors.border : issued ? colors.successLight : colors.goldLight}
+            fg={gone ? colors.text2 : issued ? colors.success : colors.warning}
           />
         </Row>
         <Row>
@@ -81,11 +85,13 @@ function Ticket({ order, p, no, width }: { order: OrderDetail; p: PassengerDetai
         <View style={{ width: 10, height: 20, borderTopLeftRadius: 10, borderBottomLeftRadius: 10, backgroundColor: colors.bg }} />
       </Row>
       <Row gap={14} align="center" style={{ padding: 16 }}>
-        <View style={{ padding: 6, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, opacity: issued ? 1 : 0.25 }}>
-          <QRCode value={qrValue} size={104} color={colors.text} backgroundColor="#fff" />
-        </View>
+        {gone ? null : (
+          <View style={{ padding: 6, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, opacity: issued && state !== "used" ? 1 : 0.25 }}>
+            <QRCode value={qrValue} size={104} color={colors.text} backgroundColor="#fff" />
+          </View>
+        )}
         <View style={{ flex: 1, gap: 8 }}>
-          <KV k={t("ticket.passenger")} v={p.passengerName} />
+          <KV k={t("ticket.passenger")} v={p.passengerType && p.passengerType !== "ADULT" ? `${p.passengerName} · ${t(`type.${p.passengerType}`)}` : p.passengerName} />
           <KV k={t("ticket.classSeat")} v={`${seatClassName(p.seatClass || "-")} · ${p.seatNumber ? t("common.seat", { seats: p.seatNumber }) : t("ticket.assigning")}`} />
           <KV k={t("ticket.reference")} v={order.orderNumber} color={colors.vermilion} />
         </View>

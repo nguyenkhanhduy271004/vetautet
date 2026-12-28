@@ -2,6 +2,7 @@ package com.vetautet.ddd.domain.gateway;
 
 import com.vetautet.ddd.domain.model.entity.PaymentAttempt;
 
+import java.math.BigDecimal;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -26,8 +27,13 @@ public interface OnlinePaymentProvider {
 
     PaymentReport query(PaymentAttempt attempt);
 
-    /** Full refund. Must be safe to repeat. */
-    PaymentGateway.RefundResult refund(PaymentAttempt attempt);
+    /**
+     * Gives back all or part of a payment. Must be safe to repeat.
+     *
+     * @param alreadyRefunded what earlier refunds of this payment gave back
+     * @param maybeSent       an earlier request for this same refund may have gone through
+     */
+    PaymentGateway.RefundResult refund(PaymentAttempt attempt, BigDecimal amount, BigDecimal alreadyRefunded, boolean maybeSent);
 
     /** @param callbackBaseUrl public address of the BFF, without a trailing slash */
     record CheckoutInfo(String clientIp, String locale, String callbackBaseUrl) {
@@ -44,6 +50,13 @@ public interface OnlinePaymentProvider {
         }
 
         public ProviderException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+
+    /** The provider has been failing, so the call was not made: this says nothing about the payment. */
+    class ProviderNotCalledException extends ProviderException {
+        public ProviderNotCalledException(String message, Throwable cause) {
             super(message, cause);
         }
     }

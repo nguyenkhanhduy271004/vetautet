@@ -16,6 +16,13 @@ service AuthService {
   // Rotates the refresh token: the one sent stops working.
   rpc Refresh (RefreshTokenRequest) returns (Session);
   rpc Logout (RefreshTokenRequest) returns (LogoutResponse);
+  // Makes a single-use token for the reset link; the BFF mails it. Needs the "x-admin-token" metadata:
+  // whoever holds the token can take over the account.
+  rpc RequestPasswordReset (PasswordResetRequest) returns (PasswordResetTicket);
+  // Also signs the account out everywhere.
+  rpc ResetPassword (ResetPasswordRequest) returns (LogoutResponse);
+  // Signs every other device out; the caller goes on with the session returned.
+  rpc ChangePassword (ChangePasswordRequest) returns (Session);
 }
 
 // GetUserById and GetUsersByIds are also called by the order service, to confirm a user still
@@ -51,6 +58,29 @@ message RefreshTokenRequest {
 }
 
 message LogoutResponse {}
+
+message PasswordResetRequest {
+  string username = 1;
+}
+
+// All empty when there is no such active account, or it has no email address.
+message PasswordResetTicket {
+  string token = 1;
+  string username = 2;
+  string email = 3;
+  int32 valid_minutes = 4;
+}
+
+message ResetPasswordRequest {
+  string token = 1;
+  string new_password = 2;
+}
+
+message ChangePasswordRequest {
+  int64 user_id = 1;
+  string current_password = 2;
+  string new_password = 3;
+}
 
 message Session {
   string access_token = 1;

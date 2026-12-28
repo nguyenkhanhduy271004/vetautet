@@ -9,6 +9,8 @@ import {
   X,
 } from "lucide-react";
 import { apiGet, getErrorMessage } from "@/lib/api-client";
+import { Coach, Locomotive, isSleeper } from "@/components/TrainArt";
+import { comparePrice } from "@/lib/promotion";
 import { coachLayout, splitSeat, type CoachLayout } from "@/lib/seat-layout";
 import type { SeatClassOption, SeatInfo, SeatMapResponse } from "@/types/api";
 import { Badge } from "@/components/ui/Badge";
@@ -822,10 +824,9 @@ export function CoachStrip({
     <div className="flex gap-1 overflow-x-auto p-1">
       {classes.map((sc) => {
         const id = String(sc.ticketItemId);
-        const isFlash = sc.priceFlash > 0 && sc.priceFlash !== sc.priceOriginal;
+        const compare = comparePrice(sc);
         const selected = id === selectedId;
         const soldOut = sc.stockAvailable <= 0;
-        const sleeper = /nằm/i.test(sc.seatClass);
         return (
           <button
             key={id}
@@ -839,25 +840,16 @@ export function CoachStrip({
               soldOut && "cursor-not-allowed opacity-50",
             )}
           >
-            <svg viewBox="0 0 104 46" className={cn("h-14", selected ? "text-primary" : "text-coach-idle")} aria-hidden="true">
-              <path d="M8 2h88a7 7 0 0 1 7 7v23H1V9a7 7 0 0 1 7-7z" fill="currentColor" />
-              {(sleeper ? [10, 40, 70] : [8, 27, 46, 65, 84]).map((x) => (
-                <rect key={x} x={x} y={10} width={sleeper ? 24 : 12} height={10} rx={2} className="fill-surface" />
-              ))}
-              <rect x={1} y={25} width={102} height={2.5} className="fill-surface" opacity={0.55} />
-              {[17, 30, 74, 87].map((x) => (
-                <circle key={x} cx={x} cy={38} r={5} className="fill-muted-foreground" />
-              ))}
-            </svg>
+            <Coach sleeper={isSleeper(sc.seatClass)} className={cn("h-14", selected ? "text-primary" : "text-coach-idle")} />
             <span className={cn("font-semibold", selected ? "text-primary" : "text-foreground")}>
               {seatClassLabel(t, sc.seatClass)}
             </span>
             <span className="tabular-nums">
-              <span className={cn("font-semibold", isFlash ? "text-accent" : "text-foreground")}>
-                {formatVnd(isFlash ? sc.priceFlash : sc.priceOriginal)}
+              <span className={cn("font-semibold", compare ? "text-accent" : "text-foreground")}>
+                {formatVnd(sc.priceFlash > 0 ? sc.priceFlash : sc.priceOriginal)}
               </span>
-              {isFlash && (
-                <span className="ml-1.5 text-xs text-muted-foreground line-through">{formatVnd(sc.priceOriginal)}</span>
+              {compare && (
+                <span className="ml-1.5 text-xs text-muted-foreground line-through">{formatVnd(compare)}</span>
               )}
             </span>
             {sc.promotionName && <span className="max-w-40 truncate text-xs text-accent">{sc.promotionName}</span>}
@@ -868,15 +860,7 @@ export function CoachStrip({
         );
       })}
       <div className="flex shrink-0 flex-col items-center text-sm">
-        <svg viewBox="0 0 72 46" className="h-14" aria-hidden="true">
-          <path d="M1 2h42c14 0 24 12 28 24v6H1z" className="fill-accent" />
-          <path d="M44 9c8 1 14 7 17 13H44z" className="fill-surface" />
-          <rect x={9} y={10} width={12} height={10} rx={2} className="fill-surface" />
-          <rect x={26} y={10} width={12} height={10} rx={2} className="fill-surface" />
-          {[14, 27, 49, 61].map((x) => (
-            <circle key={x} cx={x} cy={38} r={5} className="fill-muted-foreground" />
-          ))}
-        </svg>
+        <Locomotive className="h-14 text-accent" />
         <span className="font-semibold text-accent">{trainName}</span>
       </div>
     </div>
@@ -887,17 +871,13 @@ export function CoachStrip({
 export function AssignedSeatBadge({
   seatNumber,
   autoAssign,
-  emptyLabel,
-  autoLabel,
 }: {
   seatNumber?: string;
   autoAssign: boolean;
-  emptyLabel?: string;
-  autoLabel?: string;
 }) {
   const { t } = useI18n();
   if (autoAssign) {
-    return <Badge variant="info">{autoLabel ?? t("booking.seatMap.autoAssigned")}</Badge>;
+    return <Badge variant="info">{t("booking.seatMap.autoAssigned")}</Badge>;
   }
   if (seatNumber) {
     return (
@@ -906,7 +886,7 @@ export function AssignedSeatBadge({
       </Badge>
     );
   }
-  return <Badge variant="warning">{emptyLabel ?? t("booking.seatMap.notSelected")}</Badge>;
+  return <Badge variant="warning">{t("booking.seatMap.notSelected")}</Badge>;
 }
 
 /** Sidebar summary row + inline validation prompt for the all-or-nothing seat constraint. */

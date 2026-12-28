@@ -18,11 +18,13 @@ import { ErrorBanner } from "@/components/ErrorBanner";
 import { BookingStepper } from "@/components/BookingStepper";
 import { NearestDays } from "@/components/NearestDays";
 import { TripSearchForm } from "@/components/TripSearchForm";
+import { ReturnTripNotice } from "@/components/ReturnTripNotice";
 import { TripResultCard } from "@/components/TripResultCard";
 import { SkeletonCard } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { FieldError, Form } from "@/components/ui/Form";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { Select } from "@/components/ui/Select";
@@ -95,6 +97,9 @@ function TripsPageInner() {
   const maxPrice = searchParams.get("maxPrice") ?? "";
   const timeOfDay = searchParams.get("timeOfDay") ?? "";
   const sort = searchParams.get("sort") ?? "";
+  const returnDate = searchParams.get("returnDate") ?? "";
+  /** The unpaid order of the way out: this search is for the way back. */
+  const pair = searchParams.get("pair") ?? "";
 
   const hasQuery = !!(origin && destination && date);
 
@@ -103,13 +108,15 @@ function TripsPageInner() {
   const [originDraft, setOriginDraft] = useState(origin);
   const [destinationDraft, setDestinationDraft] = useState(destination);
   const [dateDraft, setDateDraft] = useState(date || todayIso());
+  const [returnDraft, setReturnDraft] = useState(returnDate);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sync edit-bar drafts when the URL query changes
     setOriginDraft(origin);
     setDestinationDraft(destination);
     setDateDraft(date || todayIso());
-  }, [origin, destination, date]);
+    setReturnDraft(returnDate);
+  }, [origin, destination, date, returnDate]);
 
   useEffect(() => {
     let cancelled = false;
@@ -214,6 +221,7 @@ function TripsPageInner() {
   }, [calendar]);
 
   const totalPages = Math.max(1, Math.ceil(total / limit));
+  const tripCarry: Record<string, string> = pair ? { pair } : returnDate ? { returnDate } : {};
 
   function pushParams(next: URLSearchParams) {
     router.push(`/trips?${next.toString()}`);
@@ -243,7 +251,7 @@ function TripsPageInner() {
   }
 
   function clearFilters() {
-    const next = new URLSearchParams();
+    const next = new URLSearchParams(tripCarry);
     next.set("origin", origin);
     next.set("destination", destination);
     next.set("date", date);
@@ -255,6 +263,8 @@ function TripsPageInner() {
     e.preventDefault();
     if (!originDraft || !destinationDraft || originDraft === destinationDraft || !dateDraft) return;
     const next = new URLSearchParams();
+    if (pair) next.set("pair", pair);
+    else if (returnDraft) next.set("returnDate", returnDraft);
     next.set("origin", originDraft);
     next.set("destination", destinationDraft);
     next.set("date", dateDraft);
@@ -304,6 +314,8 @@ function TripsPageInner() {
               origin={originDraft}
               destination={destinationDraft}
               date={dateDraft}
+              returnDate={returnDraft}
+              onReturnDateChange={pair ? undefined : setReturnDraft}
               onOriginChange={setOriginDraft}
               onDestinationChange={setDestinationDraft}
               onDateChange={setDateDraft}
@@ -318,6 +330,7 @@ function TripsPageInner() {
 
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-6">
         <BookingStepper currentStep={1} />
+        {pair && <ReturnTripNotice pair={pair} />}
 
         {/* Price Calendar Strip */}
         {calendar && calendar.length > 0 && (
@@ -467,7 +480,7 @@ function TripsPageInner() {
                     </div>
                   </div>
 
-                  <form
+                  <Form
                     className="flex flex-col gap-2.5 border-t border-border pt-4"
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -503,6 +516,7 @@ function TripsPageInner() {
                     </div>
                     <div className="flex items-center gap-2">
                       <Input
+                        id="min-price"
                         type="number"
                         min={0}
                         placeholder={t("trips.filters.priceFrom")}
@@ -512,6 +526,7 @@ function TripsPageInner() {
                       />
                       <span className="text-muted-foreground">-</span>
                       <Input
+                        id="max-price"
                         type="number"
                         min={0}
                         placeholder={t("trips.filters.priceTo")}
@@ -520,10 +535,12 @@ function TripsPageInner() {
                         className="h-9 text-xs"
                       />
                     </div>
+                    <FieldError id="min-price" />
+                    <FieldError id="max-price" />
                     <Button type="submit" variant="outline" size="sm">
                       {t("trips.filters.applyPrice")}
                     </Button>
-                  </form>
+                  </Form>
                 </CardContent>
               </Card>
             </div>
@@ -612,6 +629,7 @@ function TripsPageInner() {
                   origin={origin}
                   destination={destination}
                   date={date}
+                  carry={tripCarry}
                 />
               ))}
             </div>

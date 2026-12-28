@@ -1,4 +1,6 @@
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { CustomerEmailRepository } from '../customer-email/customer-email.repository.js';
+import { CustomerEmailWorker } from '../customer-email/customer-email.worker.js';
 import { NotificationListenerService } from './notification-listener.service.js';
 import { NotificationQueueService } from './notification-queue.service.js';
 import { NotificationRepository } from './notification.repository.js';
@@ -10,6 +12,7 @@ import { OrderEventsConsumer } from './order-events.consumer.js';
  * blocks the gateway from booting (auth + ordering keep working; only admin notifications pause):
  *
  *   Kafka vetautet.order.events -> pg-boss job -> admin_notification row -> pg_notify -> SSE
+ *                               -> pg-boss job -> email to the customer (tickets, cancellations)
  *
  * Each stage retries on its own until its dependency is reachable.
  */
@@ -26,6 +29,8 @@ export class NotificationService implements OnApplicationBootstrap, OnModuleDest
     private readonly listener: NotificationListenerService,
     private readonly worker: OrderEventWorker,
     private readonly consumer: OrderEventsConsumer,
+    private readonly emailRepository: CustomerEmailRepository,
+    private readonly emailWorker: CustomerEmailWorker,
   ) {}
 
   onApplicationBootstrap() {
@@ -41,9 +46,11 @@ export class NotificationService implements OnApplicationBootstrap, OnModuleDest
   private async boot(attempt = 0): Promise<void> {
     try {
       await this.repository.ensureSchema();
+      await this.emailRepository.ensureSchema();
       if (!this.queue.ready) {
         await this.queue.start();
         await this.queue.workOrderEvents((job) => this.worker.handle(job));
+        if (this.emailWorker.enabled) await this.queue.workCustomerEmails((job) => this.emailWorker.handle(job));
       }
       await this.listener.start();
       this.logger.log('Admin notification pipeline is up');

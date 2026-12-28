@@ -46,6 +46,12 @@
           AND status = 0
     </update>
 
+    <update id="reduce">
+        UPDATE inventory_reservation
+        SET quantity = quantity - #{quantity}, updated_at = CURRENT_TIMESTAMP
+        WHERE order_number = #{orderNumber} AND status = 1 AND quantity > #{quantity}
+    </update>
+
     <!-- status IN (0,1) makes release exactly-once: only the caller that gets 1 row may add stock back. -->
     <update id="release">
         UPDATE inventory_reservation

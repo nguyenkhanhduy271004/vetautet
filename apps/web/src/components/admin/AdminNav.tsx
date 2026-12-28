@@ -9,6 +9,7 @@ import {
   Languages,
   ReceiptText,
   TicketPercent,
+  TrainFront,
   Users,
   Wrench,
   type LucideIcon,
@@ -25,6 +26,7 @@ const GROUPS: { title: MessageKey; links: { href: string; label: MessageKey; ico
     links: [
       { href: "/admin", label: "admin.tabs.overview", icon: LayoutDashboard },
       { href: "/admin/orders", label: "admin.tabs.orders", icon: ReceiptText },
+      { href: "/admin/trips", label: "admin.tabs.trips", icon: TrainFront },
       { href: "/admin/promotions", label: "admin.tabs.promotions", icon: TicketPercent },
     ],
   },

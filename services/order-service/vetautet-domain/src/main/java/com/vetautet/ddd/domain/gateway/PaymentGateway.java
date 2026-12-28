@@ -7,8 +7,11 @@ public interface PaymentGateway {
     /** Must be idempotent on {@code idempotencyKey} so a retry never charges twice. */
     ChargeResult charge(String idempotencyKey, Long userId, BigDecimal amount, String method);
 
-    /** Must also be idempotent. */
-    RefundResult refund(String gatewayTxnId, BigDecimal amount);
+    /**
+     * Gives back all or part of a payment. A payment may be refunded several times under different keys; repeating
+     * a {@code refundKey} never sends the money twice.
+     */
+    RefundResult refund(String gatewayTxnId, BigDecimal amount, String refundKey);
 
     record ChargeResult(boolean success, String gatewayTxnId, String failureReason) {
 

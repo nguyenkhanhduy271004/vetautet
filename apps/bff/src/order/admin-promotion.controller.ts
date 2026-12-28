@@ -52,6 +52,6 @@ export class AdminPromotionController {
   }
 
   private save(id: number, dto: SavePromotionDto) {
-    return this.javaOrderClient.adminSavePromotion({ ...dto, id, description: dto.description ?? '' });
+    return this.javaOrderClient.adminSavePromotion({ ...dto, id, description: dto.description ?? '', maxTickets: dto.maxTickets ?? 0 });
   }
 }

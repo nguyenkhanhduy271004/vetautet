@@ -6,6 +6,7 @@ import { Camera, Save, ShieldCheck, TicketCheck, TrainFront, UploadCloud } from 
 import { useAuth } from "@/context/auth-context";
 import { apiPatch, apiPostForm, getErrorMessage, resolveApiUrl } from "@/lib/api-client";
 import type { User } from "@/types/api";
+import { ChangePasswordCard } from "@/components/ChangePasswordCard";
 import { ErrorBanner, SuccessBanner } from "@/components/ErrorBanner";
 import { Spinner } from "@/components/Spinner";
 import { useFormat } from "@/i18n/use-format";
@@ -13,12 +14,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { Label } from "@/components/ui/Label";
+import { Field, Form } from "@/components/ui/Form";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { MessageKey } from "@/i18n/translate";
 
 const ROLE_LABELS: Record<string, MessageKey> = {
   ADMIN: "profile.roles.ADMIN",
+  STAFF: "profile.roles.STAFF",
   USER: "profile.roles.USER",
 };
 
@@ -230,12 +232,11 @@ export default function ProfilePage() {
             <CardHeader>
               <CardTitle>{t("profile.email.title")}</CardTitle>
             </CardHeader>
-            <form onSubmit={handleEmailSave}>
+            <Form onSubmit={handleEmailSave}>
               <CardContent className="flex flex-col gap-4">
                 <ErrorBanner message={emailError} />
                 <SuccessBanner message={emailSuccess} />
-                <div>
-                  <Label htmlFor="email">{t("profile.email.label")}</Label>
+                <Field id="email" label={t("profile.email.label")}>
                   <Input
                     id="email"
                     type="email"
@@ -243,14 +244,16 @@ export default function ProfilePage() {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
                   />
-                </div>
+                </Field>
                 <Button type="submit" variant="primary" loading={savingEmail} className="w-fit">
                   <Save className="h-4 w-4" />
                   {savingEmail ? t("common.saving") : t("profile.email.submit")}
                 </Button>
               </CardContent>
-            </form>
+            </Form>
           </Card>
+
+          <ChangePasswordCard />
         </div>
       </div>
     </div>
