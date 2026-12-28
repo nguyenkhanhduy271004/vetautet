@@ -45,7 +45,7 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     }
 
     @Override
-    public RefundResult refund(String gatewayTxnId, BigDecimal amount) {
+    public RefundResult refund(String gatewayTxnId, BigDecimal amount, String refundKey) {
         log.info("Simulated refund of {} for txn {}", amount, gatewayTxnId);
         return RefundResult.ok();
     }

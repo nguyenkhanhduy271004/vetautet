@@ -28,7 +28,15 @@
       "expo-router",
       "expo-status-bar",
       "expo-secure-store",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "VéTàuTết dùng camera để nhân viên quét mã QR trên vé.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "scheme": "vetautet",
     "primaryColor": "#003c71"

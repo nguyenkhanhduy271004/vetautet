@@ -1,6 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { PassengerInput } from "@/types/api";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
@@ -23,12 +22,11 @@ vi.mock("@/lib/api-client", () => ({
 
 const { usePlaceOrder } = await import("./use-place-order");
 
-const emptyPassenger = (): PassengerInput => ({ passengerName: "", passengerId: "" });
 const messages = { missingItem: "pick a class", seatsNotReady: "pick seats", notAccepted: "rejected" };
 
 function setup(ticketItemId: number | null = 5, maxQuantity = 3) {
   return renderHook((props: { max: number }) =>
-    usePlaceOrder({ ticketItemId, maxQuantity: props.max, emptyPassenger, messages }),
+    usePlaceOrder({ ticketItemId, maxQuantity: props.max, messages }),
     { initialProps: { max: maxQuantity } },
   );
 }
@@ -60,15 +58,30 @@ describe("usePlaceOrder", () => {
     act(() => result.current.adjustQuantity(+1));
     act(() => result.current.updatePassenger(0, "passengerName", "An"));
 
-    await act(() => result.current.submit({ orderNotes: "window" }));
+    await act(() => result.current.submit());
 
     const body = apiPost.mock.calls[0][1];
-    expect(body).toMatchObject({ ticketItemId: 5, quantity: 2, orderNotes: "window" });
+    expect(body).toMatchObject({ ticketItemId: 5, quantity: 2 });
     expect(body.passengers).toEqual([
       { passengerName: "An", passengerId: "", seatNumber: "A1" },
       { passengerName: "", passengerId: "", seatNumber: "A2" },
     ]);
     expect(push).toHaveBeenCalledWith("/checkout/ORD9");
+  });
+
+  it("sends the price on screen and asks for new prices when it is refused", async () => {
+    apiPost.mockResolvedValue({ accepted: false, failureCode: "PRICE_CHANGED", message: "changed" });
+    const onRejected = vi.fn();
+    const { result } = renderHook(() =>
+      usePlaceOrder({ ticketItemId: 5, maxQuantity: 3, messages, total: (people) => people.length * 855_000, onRejected }),
+    );
+    act(() => result.current.adjustQuantity(+1));
+
+    await act(() => result.current.submit());
+
+    expect(apiPost.mock.calls[0][1]).toMatchObject({ quantity: 2, expectedTotal: 1_710_000 });
+    expect(result.current.submitError).toBe("changed");
+    expect(onRejected).toHaveBeenCalledOnce();
   });
 
   it("omits seat numbers when seats are auto-assigned", async () => {
@@ -94,6 +107,34 @@ describe("usePlaceOrder", () => {
     const [first, second] = sentKeys();
     expect(first).toBeTruthy();
     expect(second).not.toBe(first);
+  });
+
+  it("repeats the key after a lost answer, so the same order comes back", async () => {
+    apiPost.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    apiPost.mockResolvedValueOnce({ accepted: false, failureCode: "DUPLICATE_IN_PROGRESS", message: "wait" });
+    apiPost.mockResolvedValueOnce({ accepted: true, orderNumber: "ORD1" });
+    const { result } = setup();
+
+    await act(() => result.current.submit());
+    act(() => result.current.setPaymentMethod("MOMO")); // still the same order
+    await act(() => result.current.submit());
+    await act(() => result.current.submit());
+
+    expect(new Set(sentKeys()).size).toBe(1);
+    expect(seatState.refreshSeats).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith("/checkout/ORD1");
+  });
+
+  it("does not repeat the key when the customer changed the order after a lost answer", async () => {
+    apiPost.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    apiPost.mockResolvedValueOnce({ accepted: true, orderNumber: "ORD2" });
+    const { result } = setup();
+
+    await act(() => result.current.submit());
+    act(() => result.current.adjustQuantity(+1));
+    await act(() => result.current.submit());
+
+    expect(new Set(sentKeys()).size).toBe(2);
   });
 
   it("does not call the API when nothing can be ordered yet", async () => {

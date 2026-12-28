@@ -17,7 +17,9 @@ import { Spinner } from "@/components/Spinner";
 import { AdminHeader } from "@/components/AdminHeader";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { FieldError, Form } from "@/components/ui/Form";
 import { Input } from "@/components/ui/Input";
+import { RequiredMark } from "@/components/ui/Label";
 import { Badge, type BadgeVariant } from "@/components/ui/Badge";
 import { SkeletonRow } from "@/components/ui/Skeleton";
 import { Table, TableBody, TableContainer, TableHead, TableRow, Td, Th } from "@/components/ui/Table";
@@ -306,18 +308,20 @@ export default function AdminKnowledgePage() {
         <div ref={editorRef} className="mt-6 scroll-mt-6">
           <Card>
             <CardContent className="p-4">
-              <form onSubmit={save} className="space-y-4">
+              <Form onSubmit={save} className="space-y-4">
                 <h2 className="text-base font-semibold text-foreground">
                   {editor.mode === "create" ? t("admin.knowledge.editor.createTitle") : t("admin.knowledge.editor.editTitle")}
                 </h2>
                 <div className="space-y-1">
                   <label htmlFor="kg-slug" className="text-sm font-medium text-foreground">
                     {t("admin.knowledge.editor.slug")}
+                    <RequiredMark />
                   </label>
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-sm text-muted-foreground">policy:</span>
                     <Input
                       id="kg-slug"
+                      required
                       value={editor.slug}
                       disabled={editor.mode === "edit"}
                       onChange={(e) => setEditor({ ...editor, slug: e.target.value.trim().toLowerCase() })}
@@ -325,12 +329,14 @@ export default function AdminKnowledgePage() {
                       placeholder="doi-tra-ve"
                     />
                   </div>
+                  <FieldError id="kg-slug" />
                   <p className="text-xs text-muted-foreground">{t("admin.knowledge.editor.slugHint")}</p>
                 </div>
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
                     <label htmlFor="kg-content" className="text-sm font-medium text-foreground">
                       {t("admin.knowledge.editor.content")}
+                      <RequiredMark />
                     </label>
                     <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-primary hover:underline">
                       <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -340,11 +346,13 @@ export default function AdminKnowledgePage() {
                   </div>
                   <textarea
                     id="kg-content"
+                    required
                     value={editor.content}
                     onChange={(e) => setEditor({ ...editor, content: e.target.value })}
                     className={textareaClass}
                     spellCheck={false}
                   />
+                  <FieldError id="kg-content" />
                   <p className="text-xs text-muted-foreground">{t("admin.knowledge.editor.contentHint")}</p>
                 </div>
                 <ErrorBanner message={editorError} />
@@ -356,7 +364,7 @@ export default function AdminKnowledgePage() {
                     {t("admin.knowledge.editor.save")}
                   </Button>
                 </div>
-              </form>
+              </Form>
             </CardContent>
           </Card>
         </div>

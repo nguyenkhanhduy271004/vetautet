@@ -56,7 +56,7 @@
   ]
  },
  "policy:dat-ve#het-ve-va-cho-trong": {
-  "hash": "10e20904323e4bbc284ac9420b9dd67c587acc041e074792ba6130872ba2f523",
+  "hash": "34dde456437246cb21f8a6a905a9bf6f899bff72297c5167ccceaf5f3a7d31f9",
   "entities": [
    {
     "name": "Hết vé (SOLD_OUT)",
@@ -82,6 +82,11 @@
     "name": "Đơn bị huỷ (CANCELLED)",
     "type": "ORDER_STATUS",
     "description": "Chỗ của đơn bị huỷ được trả lại để người khác mua."
+   },
+   {
+    "name": "Báo khi có chỗ",
+    "type": "POLICY",
+    "description": "Khách đã đăng nhập đăng ký để nhận email khi hạng ghế đã hết có chỗ trở lại; email không giữ chỗ."
    }
   ],
   "relations": [
@@ -245,28 +250,67 @@
    }
   ]
  },
- "policy:doi-tra-ve#cach-gui-yeu-cau-doi-hoac-tra-ve": {
-  "hash": "5aa754fb088c571b5c455b2979946ada0003679cee210af70d9c2d45f64c4c1a",
+ "policy:dat-ve#ve-khu-hoi": {
+  "hash": "4187c2f94bfdd1c3f62fc275d934305e422edac98e9278c9bad05fe21028ac33",
   "entities": [
    {
-    "name": "Quầy bán vé",
-    "type": "CHANNEL",
-    "description": "Quầy bán vé ở nhà ga nhận yêu cầu đổi, trả vé."
-   },
-   {
-    "name": "Tổng đài hỗ trợ",
-    "type": "CHANNEL",
-    "description": "Tổng đài nhận yêu cầu đổi hoặc trả vé."
+    "name": "Vé khứ hồi",
+    "type": "POLICY",
+    "description": "Đặt chuyến đi rồi thêm chuyến về; mỗi chiều một đơn, thanh toán một lần cho cả hai; không giảm giá thêm."
    },
    {
     "name": "Đổi vé",
     "type": "POLICY",
-    "description": "Gửi yêu cầu đổi vé tại quầy hoặc qua tổng đài kèm mã đơn hàng và giấy tờ người đặt."
+    "description": "Từng chiều của vé khứ hồi được đổi riêng."
    },
    {
     "name": "Trả vé",
     "type": "POLICY",
-    "description": "Gửi yêu cầu trả vé tại quầy hoặc qua tổng đài; chưa hỗ trợ trên website và ứng dụng."
+    "description": "Từng chiều của vé khứ hồi được trả riêng."
+   }
+  ],
+  "relations": [
+   {
+    "source": "Vé khứ hồi",
+    "type": "ALLOWS",
+    "target": "Đổi vé",
+    "description": "Mỗi chiều được đổi riêng sau khi thanh toán."
+   },
+   {
+    "source": "Vé khứ hồi",
+    "type": "ALLOWS",
+    "target": "Trả vé",
+    "description": "Mỗi chiều được trả riêng sau khi thanh toán."
+   }
+  ]
+ },
+ "policy:doi-tra-ve#cach-gui-yeu-cau-doi-hoac-tra-ve": {
+  "hash": "4a1e0c4a904b45d8cb014afa5b2111b7ad008e2f5a007206fcb662d4364d7de6",
+  "entities": [
+   {
+    "name": "Website và ứng dụng",
+    "type": "CHANNEL",
+    "description": "Khách tự đổi vé, trả vé trên website và ứng dụng."
+   },
+   {
+    "name": "Quầy bán vé",
+    "type": "CHANNEL",
+    "description": "Quầy bán vé ở nhà ga hỗ trợ khách đổi, trả vé."
+   },
+   {
+    "name": "Tổng đài hỗ trợ",
+    "type": "CHANNEL",
+    "description": "Tổng đài hỗ trợ khách đổi, trả vé."
+   },
+   {
+    "name": "Đổi vé",
+    "type": "POLICY",
+    "description": "Đổi vé ngay trên website và ứng dụng ở mục Đơn hàng của tôi: chọn vé, ngày và chuyến mới rồi thanh toán phí đổi; vé cũ dùng được tới khi thanh toán xong."
+   },
+   {
+    "name": "Trả vé",
+    "type": "POLICY",
+    "description": "Trả một vài vé hoặc cả đơn ngay trên website và ứng dụng ở mục Đơn hàng của tôi."
    },
    {
     "name": "Mã đơn hàng",
@@ -288,26 +332,38 @@
    {
     "source": "Trả vé",
     "type": "VIA",
+    "target": "Website và ứng dụng",
+    "description": "Trả một vài vé hoặc cả đơn trên website và ứng dụng."
+   },
+   {
+    "source": "Đổi vé",
+    "type": "VIA",
+    "target": "Website và ứng dụng",
+    "description": "Đổi vé trên website và ứng dụng, thanh toán phí đổi ngay tại đó."
+   },
+   {
+    "source": "Trả vé",
+    "type": "VIA",
     "target": "Quầy bán vé",
-    "description": "Yêu cầu trả vé gửi tại quầy bán vé ở bất kỳ nhà ga nào."
+    "description": "Cần giúp trả vé thì tới quầy bán vé."
    },
    {
     "source": "Trả vé",
     "type": "VIA",
     "target": "Tổng đài hỗ trợ",
-    "description": "Yêu cầu trả vé có thể gửi qua tổng đài hỗ trợ."
+    "description": "Cần giúp trả vé thì tới tổng đài hỗ trợ."
    },
    {
     "source": "Đổi vé",
     "type": "VIA",
     "target": "Quầy bán vé",
-    "description": "Yêu cầu đổi vé gửi tại quầy bán vé."
+    "description": "Cần giúp đổi vé thì tới quầy bán vé."
    },
    {
     "source": "Đổi vé",
     "type": "VIA",
     "target": "Tổng đài hỗ trợ",
-    "description": "Yêu cầu đổi vé có thể gửi qua tổng đài hỗ trợ."
+    "description": "Cần giúp đổi vé thì tới tổng đài hỗ trợ."
    },
    {
     "source": "Trả vé",
@@ -369,12 +425,12 @@
   ]
  },
  "policy:doi-tra-ve#doi-ve": {
-  "hash": "950186d9334c2854103fd2a0c60d91308ba36dd1afa3ef130b7d0d70b0ea6308",
+  "hash": "962b86c84cecd3718cf38bcc7f4218504714dceb9b39f5c45a9fae209928612d",
   "entities": [
    {
     "name": "Đổi vé",
     "type": "POLICY",
-    "description": "Đổi sang chuyến, ngày hoặc hạng ghế khác cùng tuyến nếu yêu cầu trước giờ chạy ít nhất 24 giờ và chuyến mới còn chỗ; mỗi vé đổi tối đa một lần."
+    "description": "Đổi sang chuyến, ngày hoặc hạng ghế khác cùng tuyến nếu yêu cầu trước giờ chạy ít nhất 24 giờ và chuyến mới còn chỗ; mỗi vé đổi tối đa một lần. Vé đã đổi không trả lại được."
    },
    {
     "name": "Phí đổi vé",
@@ -847,7 +903,7 @@
   ]
  },
  "policy:tau-va-hang-ghe#cac-ga-ho-tro-dat-ve-truc-tuyen": {
-  "hash": "332526edd96f265f3913bb63d180f0d221e113b2f1aee73a2a0e293543248a5a",
+  "hash": "8543183d4a6ba632b635576048907882fecd80162b6a5d3f88ba9829ec96a3df",
   "entities": [
    {
     "name": "Ga Sài Gòn",
@@ -883,6 +939,11 @@
     "name": "Quầy bán vé",
     "type": "CHANNEL",
     "description": "Đi ga khác ngoài 5 ga trực tuyến thì mua tại quầy nhà ga."
+   },
+   {
+    "name": "Ga chưa bán vé trực tuyến",
+    "type": "STATION",
+    "description": "Vinh, Thanh Hoá, Đồng Hới, Quy Nhơn, Biên Hoà và các ga khác chưa đặt vé online được, mua tại quầy nhà ga."
    }
   ],
   "relations": [
@@ -915,6 +976,12 @@
     "type": "SERVES",
     "target": "Ga Nha Trang",
     "description": "Bán vé trực tuyến cho ga Nha Trang (NTR)."
+   },
+   {
+    "source": "Ga chưa bán vé trực tuyến",
+    "type": "VIA",
+    "target": "Quầy bán vé",
+    "description": "Vé đi các ga này mua tại quầy nhà ga."
    }
   ]
  },
@@ -1239,7 +1306,7 @@
   ]
  },
  "policy:uu-dai#nguoi-cao-tuoi-sinh-vien-va-nguoi-khuyet-tat": {
-  "hash": "d3a093c27f6828a512f591a4d2241cda9457150f8e0c6734a9b117a8cdfa1e6d",
+  "hash": "26b88e0f7d2c8f1c9b071fdacdefdefe595e5c0923e30cce88d1b49cd1f35fbf",
   "entities": [
    {
     "name": "Người cao tuổi",
@@ -1259,12 +1326,12 @@
    {
     "name": "Giảm giá đối tượng",
     "type": "POLICY",
-    "description": "Mỗi vé hưởng một mức giảm cao nhất, không cộng dồn, không áp dụng cho vé giá khuyến mãi; mang giấy tờ chứng minh khi lên tàu."
+    "description": "Giảm trên giá thường, không cộng dồn; vé đang khuyến mãi thì trả mức thấp hơn trong hai giá; mang giấy tờ chứng minh khi lên tàu."
    },
    {
     "name": "Giá khuyến mãi",
     "type": "FEE",
-    "description": "Giảm giá đối tượng không áp dụng trên vé giá khuyến mãi."
+    "description": "Khi vé có giá khuyến mãi, khách ưu đãi trả mức thấp hơn trong hai giá."
    }
   ],
   "relations": [
@@ -1288,9 +1355,9 @@
    },
    {
     "source": "Giảm giá đối tượng",
-    "type": "EXCLUDES",
+    "type": "COMPARED_WITH",
     "target": "Giá khuyến mãi",
-    "description": "Không áp dụng giảm giá đối tượng trên vé giá khuyến mãi, không cộng dồn."
+    "description": "Vé đang khuyến mãi thì khách ưu đãi trả mức thấp hơn trong hai giá, không cộng dồn."
    }
   ]
  },

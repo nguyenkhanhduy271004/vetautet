@@ -1,5 +1,6 @@
-import { Controller } from '@nestjs/common';
+import { Controller, UseGuards } from '@nestjs/common';
 import { GrpcMethod } from '@nestjs/microservices';
+import { AdminTokenGuard } from '../grpc/admin-token.guard.js';
 import { AuthService } from './auth.service.js';
 
 const SERVICE = 'AuthService';
@@ -27,5 +28,22 @@ export class AuthController {
   async logout({ refreshToken }: { refreshToken: string }) {
     await this.auth.logout(refreshToken);
     return {};
+  }
+
+  @UseGuards(AdminTokenGuard)
+  @GrpcMethod(SERVICE, 'RequestPasswordReset')
+  requestPasswordReset({ username }: { username: string }) {
+    return this.auth.requestPasswordReset(username);
+  }
+
+  @GrpcMethod(SERVICE, 'ResetPassword')
+  async resetPassword({ token, newPassword }: { token: string; newPassword: string }) {
+    await this.auth.resetPassword(token, newPassword);
+    return {};
+  }
+
+  @GrpcMethod(SERVICE, 'ChangePassword')
+  changePassword({ userId, currentPassword, newPassword }: { userId: number; currentPassword: string; newPassword: string }) {
+    return this.auth.changePassword(userId, currentPassword, newPassword);
   }
 }

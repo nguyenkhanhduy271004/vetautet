@@ -15,6 +15,7 @@ import { cn } from "@/components/ui/cn";
 import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { isAuthPage } from "@/lib/auth-pages";
 import { useI18n } from "@/i18n/i18n-provider";
 import type { MessageKey } from "@/i18n/translate";
 
@@ -31,7 +32,7 @@ export function NavBar() {
   const { isAuthenticated, user, logout, isLoading } = useAuth();
   const { t } = useI18n();
 
-  if (pathname === "/login" || pathname === "/register" || pathname.startsWith("/admin")) {
+  if (isAuthPage(pathname) || pathname.startsWith("/admin")) {
     return null;
   }
 

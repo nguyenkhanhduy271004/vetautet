@@ -14,7 +14,7 @@ function makeService(affected: number) {
   const jwt = { sign: vi.fn().mockReturnValue('access') };
   const config = { get: vi.fn((_k: string, d: string) => d) };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const service = new AuthService(userService as any, jwt as any, config as any, repo as any);
+  const service = new AuthService(userService as any, jwt as any, config as any, repo as any, {} as any);
   return { service, repo };
 }
 
@@ -32,5 +32,49 @@ describe('AuthService.refresh', () => {
     const { service, repo } = makeService(0);
     await expect(service.refresh('token')).rejects.toMatchObject({ error: { code: status.UNAUTHENTICATED, message: 'auth.refresh_invalid' } });
     expect(repo.save).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService passwords', () => {
+  function setup(reset: object | null = null) {
+    const user = { id: 1, username: 'an', email: 'an@example.com', role: 'USER', isActive: true, password: 'hash', createdAt: new Date(0), updatedAt: new Date(0) };
+    const tokens = { update: vi.fn().mockResolvedValue({ affected: 1 }), create: vi.fn((x: unknown) => x), save: vi.fn() };
+    const resets = { findOne: vi.fn().mockResolvedValue(reset), update: vi.fn().mockResolvedValue({ affected: 1 }), delete: vi.fn(), create: vi.fn((x: unknown) => x), save: vi.fn() };
+    const users = { findByUsername: vi.fn().mockResolvedValue(user), findById: vi.fn().mockResolvedValue(user), verifyPassword: vi.fn().mockResolvedValue(true), assertPassword: vi.fn(), setPassword: vi.fn() };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const service = new AuthService(users as any, { sign: () => 'access' } as any, { get: (_k: string, d: string) => d } as any, tokens as any, resets as any);
+    return { service, users, user, tokens, resets };
+  }
+
+  it('hands out a token whose hash alone is stored, and nothing for an account without email', async () => {
+    const { service, resets, user } = setup();
+    const ticket = await service.requestPasswordReset('an');
+    expect(ticket).toMatchObject({ username: 'an', email: 'an@example.com', validMinutes: 30 });
+    expect(JSON.stringify(resets.save.mock.calls)).not.toContain(ticket.token);
+    user.email = '';
+    expect((await service.requestPasswordReset('an')).token).toBe('');
+  });
+
+  it('resets once, then signs every device out', async () => {
+    const { service, users, tokens, resets } = setup({ id: 3, userId: 1, used: false, expiresAt: new Date(Date.now() + 1000) });
+    await service.resetPassword('t', 'new-password');
+    expect(users.setPassword).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }), 'new-password');
+    expect(tokens.update).toHaveBeenCalledWith({ userId: 1, revoked: false }, { revoked: true });
+    resets.update.mockResolvedValue({ affected: 0 });
+    await expect(service.resetPassword('t', 'new-password')).rejects.toMatchObject({ error: { message: 'auth.reset_invalid' } });
+  });
+
+  it('refuses an expired or unknown link', async () => {
+    const expired = setup({ id: 3, userId: 1, used: false, expiresAt: new Date(Date.now() - 1) });
+    await expect(expired.service.resetPassword('t', 'new-password')).rejects.toMatchObject({ error: { message: 'auth.reset_invalid' } });
+    await expect(setup(null).service.resetPassword('t', 'new-password')).rejects.toMatchObject({ error: { message: 'auth.reset_invalid' } });
+  });
+
+  it('changes a password only with the current one', async () => {
+    const { service, users } = setup();
+    expect((await service.changePassword(1, 'old', 'new-password')).accessToken).toBe('access');
+    users.verifyPassword.mockResolvedValue(false);
+    await expect(service.changePassword(1, 'bad', 'new-password')).rejects.toMatchObject({ error: { code: status.INVALID_ARGUMENT, message: 'auth.wrong_password' } });
+    expect(users.setPassword).toHaveBeenCalledTimes(1);
   });
 });

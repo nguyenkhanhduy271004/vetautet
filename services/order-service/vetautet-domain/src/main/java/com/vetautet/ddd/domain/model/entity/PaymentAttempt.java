@@ -16,6 +16,8 @@ public class PaymentAttempt {
     /** Our reference at the provider (vnp_TxnRef / MoMo orderId), new for every attempt. */
     private String txnRef;
     private String orderNumber;
+    /** The other half of a round trip, paid with the same payment. */
+    private String pairedOrder;
     private Long userId;
     private String provider;
     private String paymentMethod;

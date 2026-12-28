@@ -2,7 +2,7 @@ import { memo, useMemo } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { useI18n } from "@/context/i18n";
-import { effectivePrice, formatVndShort, isFlash, seatClassName } from "@/lib/format";
+import { comparePrice, effectivePrice, formatVndShort, seatClassName } from "@/lib/format";
 import { coachLayout, splitSeat } from "@/lib/seat-layout";
 import { colors } from "@/lib/theme";
 import type { SeatClassOption, SeatInfo } from "@/lib/types";
@@ -257,7 +257,7 @@ export function CoachStrip({
             <Text v="smallStrong" color={on ? colors.navy : colors.text} style={{ textAlign: "center" }}>
               {seatClassName(sc.seatClass)}
             </Text>
-            <Text v="smallStrong" color={isFlash(sc) ? colors.vermilion : colors.navy}>
+            <Text v="smallStrong" color={comparePrice(sc) ? colors.vermilion : colors.navy}>
               {formatVndShort(effectivePrice(sc))}
             </Text>
             <Text v="caption" color={!out && sc.stockAvailable <= 10 ? colors.danger : colors.text2}>

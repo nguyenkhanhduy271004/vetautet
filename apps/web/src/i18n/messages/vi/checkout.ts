@@ -61,6 +61,53 @@ const checkout = {
     backToOrders: "Về danh sách đơn hàng",
     secured: "Giao dịch được bảo vệ & đồng bộ trực tiếp"
   },
+  ticketQr: {
+    title: "Mã QR lên tàu",
+    hint: "Mỗi hành khách đưa mã của mình kèm giấy tờ tùy thân bản gốc. Không chia sẻ mã này cho người khác.",
+    alt: "Mã QR vé của {name}"
+  },
+  ticketState: {
+    used: "Đã soát vé",
+    exchanging: "Đang chờ đổi",
+    exchanged: "Đã đổi",
+    returned: "Đã trả"
+  },
+  pair: {
+    title: "Vé khứ hồi",
+    other: "Chiều còn lại",
+    totalBoth: "Tổng cả hai chiều",
+    paidTogether: "Bạn thanh toán cả hai chiều trong một lần.",
+    add: "Đặt thêm chuyến về"
+  },
+  exchange: {
+    start: "Đổi sang chuyến khác",
+    title: "Đổi vé",
+    rules: "Mỗi vé đổi được một lần, trước giờ tàu chạy ít nhất 24 giờ, trên cùng tuyến. Vé đã đổi thì không trả lại được.",
+    date: "Ngày đi mới",
+    noTrips: "Ngày này không có chuyến nào đủ chỗ. Hãy chọn ngày khác.",
+    fee: "Phí đổi vé",
+    difference: "Chênh lệch giá vé",
+    total: "Cần thanh toán",
+    cheaper: "Chuyến mới rẻ hơn thì không được hoàn phần chênh lệch.",
+    confirm: "Đổi vé và thanh toán",
+    pending: "Vé cũ vẫn dùng được cho tới khi bạn thanh toán xong.",
+    replaces: "Đơn này đổi từ đơn",
+    replacedBy: "Vé đã được đổi sang đơn khác",
+    openNew: "Xem đơn mới"
+  },
+  chooseTickets: "Chọn vé",
+  returnTicket: {
+    start: "Trả vé",
+    done: "Bạn đã trả vé của đơn này",
+    title: "Trả {count} vé?",
+    fee: "Phí trả vé ({percent}%)",
+    refund: "Bạn nhận lại",
+    warning: "Mã QR sẽ hết hiệu lực ngay và không thể hoàn tác.",
+    keep: "Giữ vé",
+    confirm: "Xác nhận trả vé",
+    refunded: "Số tiền hoàn lại: {amount}, về nguồn thanh toán ban đầu trong 3 đến 7 ngày làm việc.",
+    refundedCash: "Số tiền hoàn lại: {amount}, nhận tại quầy bán vé."
+  },
   payment: {
     unavailable: "Tạm chưa hỗ trợ",
     methods: {

@@ -62,6 +62,53 @@ const checkout: typeof vi = {
     backToOrders: "Back to my orders",
     secured: "Secure, real-time synced transaction"
   },
+  ticketQr: {
+    title: "Boarding QR codes",
+    hint: "Each passenger shows their own code with their original ID. Do not share these codes.",
+    alt: "Ticket QR code for {name}"
+  },
+  ticketState: {
+    used: "Used",
+    exchanging: "Exchange pending",
+    exchanged: "Exchanged",
+    returned: "Returned"
+  },
+  pair: {
+    title: "Round trip",
+    other: "The other way",
+    totalBoth: "Total for both ways",
+    paidTogether: "You pay for both ways at once.",
+    add: "Add a return trip"
+  },
+  exchange: {
+    start: "Change to another train",
+    title: "Exchange tickets",
+    rules: "Each ticket can be exchanged once, at least 24 hours before departure, on the same route. An exchanged ticket cannot be returned.",
+    date: "New date",
+    noTrips: "No train has enough seats on this day. Try another date.",
+    fee: "Exchange fee",
+    difference: "Price difference",
+    total: "To pay",
+    cheaper: "If the new train is cheaper, the difference is not refunded.",
+    confirm: "Exchange and pay",
+    pending: "Your old tickets stay valid until you have paid.",
+    replaces: "This order replaces tickets of order",
+    replacedBy: "These tickets were exchanged for another order",
+    openNew: "Open the new order"
+  },
+  chooseTickets: "Choose tickets",
+  returnTicket: {
+    start: "Return tickets",
+    done: "You have returned the tickets of this order",
+    title: "Return {count} ticket(s)?",
+    fee: "Return fee ({percent}%)",
+    refund: "You get back",
+    warning: "The QR codes stop working at once. This cannot be undone.",
+    keep: "Keep tickets",
+    confirm: "Return tickets",
+    refunded: "Refund: {amount}, to your original payment method within 3 to 7 working days.",
+    refundedCash: "Refund: {amount}, paid out at the ticket counter."
+  },
   payment: {
     unavailable: "Not available yet",
     methods: {

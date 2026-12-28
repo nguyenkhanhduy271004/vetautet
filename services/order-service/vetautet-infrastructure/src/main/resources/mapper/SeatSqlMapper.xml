@@ -24,13 +24,29 @@
         ORDER BY seat_number
     </select>
 
-    <!-- status = 0 (AVAILABLE) - this feeds the Redis seat SET at warm-up. -->
+    <!-- Feeds the Redis seat SET at warm-up. Nothing updates seat.status when a seat is sold: the order
+         details say who holds it. ${table} is safe: the names come from findOrderDetailTables. -->
     <select id="findAvailableSeatNumbers" resultType="java.lang.String">
-        SELECT seat_number
-        FROM seat
-        WHERE ticket_item_id = #{ticketItemId}
-          AND status = 0
-        ORDER BY seat_number
+        SELECT s.seat_number
+        FROM seat s
+        WHERE s.ticket_item_id = #{ticketItemId}
+          AND s.status = 0
+        <foreach collection="detailTables" item="table">
+          AND NOT EXISTS (
+            SELECT 1 FROM `${table}` d
+            WHERE d.ticket_item_id = s.ticket_item_id
+              AND d.seat_number = s.seat_number
+              AND d.seat_held = 1)
+        </foreach>
+        ORDER BY s.seat_number
+    </select>
+
+    <select id="findOrderDetailTables" resultType="java.lang.String">
+        SELECT table_name
+        FROM information_schema.columns
+        WHERE table_schema = DATABASE()
+          AND column_name = 'seat_held'
+          AND table_name REGEXP '^ticket_order_details_[0-9]{6}$'
     </select>
 
     <insert id="insert" parameterType="com.vetautet.ddd.domain.model.entity.Seat" useGeneratedKeys="true" keyProperty="id">

@@ -29,6 +29,12 @@ const common: typeof vi = {
   language: "Language",
   languages: { vi: "Tiếng Việt", en: "English" },
   theme: { light: "Light theme", dark: "Dark theme", toggle: "Toggle theme" },
+  validation: {
+    required: "This field is required",
+    select: "Please choose an option",
+    email: "Enter a valid email address",
+    invalid: "Invalid value",
+  },
   time: { justNow: "just now" },
 };
 

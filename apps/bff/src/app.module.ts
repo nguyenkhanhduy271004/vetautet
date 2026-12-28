@@ -14,6 +14,9 @@ import { MyLoggerDev } from './logger/my.logger.dev.js';
 import { NotificationModule } from './notification/notification.module.js';
 import { OrderModule } from './order/order.module.js';
 import { I18nModule } from './i18n/i18n.module.js';
+import { RateLimitGuard } from './rate-limit/rate-limit.guard.js';
+import { SeatWatchModule } from './seat-watch/seat-watch.module.js';
+import { TicketModule } from './ticket/ticket.module.js';
 import { UserModule } from './user/user.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -28,7 +31,9 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     UserModule,
     OrderModule,
+    TicketModule,
     NotificationModule,
+    SeatWatchModule,
     LlmModule,
     KnowledgeModule,
     ChatModule,
@@ -39,6 +44,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     MyLoggerDev,
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: RateLimitGuard },
   ],
 })
 export class AppModule {}

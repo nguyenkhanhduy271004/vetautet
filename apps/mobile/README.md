@@ -20,7 +20,7 @@ The app resolves the API URL like this:
 2. otherwise the host Metro is served from, port 3002 (works for a phone on the same Wi-Fi and for emulators)
 3. web: `http://localhost:3002`
 
-`react-native-qrcode-svg` / `react-native-svg` are in Expo Go, so no development build is needed.
+`react-native-qrcode-svg` / `react-native-svg` are in Expo Go, and so is `expo-camera` (ticket check), so no development build is needed. A browser only gives the camera to `https://` or `localhost`.
 
 ## Screens
 
@@ -30,10 +30,11 @@ The app resolves the API URL like this:
 | `trips/index` | Results: ±3-day fare strip, seat-class chips, filter sheet (sort, class, time of day, price), pull to refresh, infinite scroll; a day without trains offers the closest days that have some |
 | `trips/[tripId]` | Train drawing to pick the coach (one per seat class), quantity (≤ stock, ≤ 10), live coach chart like the railway's own (zigzag seat numbers, berths by compartment and tier; see `lib/seat-layout.ts`) or "system picks"; seats taken meanwhile are dropped |
 | `trips/[tripId]/passengers` | Recipient, passengers (name + CMND/CCCD/passport validation, no duplicates), delivery method, notes; passengers can be saved in the device keychain and filled in with one tap → `POST /orders` with an idempotency key |
-| `checkout/[orderNumber]` | Hold countdown, payment method → `POST /orders/:n/pay`, saga progress polled every 3 s, success screen with one QR e-ticket per passenger, share |
+| `checkout/[orderNumber]` | Hold countdown, payment method → `POST /orders/:n/pay`, saga progress polled every 3 s, success screen with one QR e-ticket per passenger, share; add the way back and pay both, exchange tickets, return all or some |
 | `(tabs)/orders` | My orders: upcoming / past / cancelled, live progress, pay / track / view ticket / rebook |
 | `(tabs)/assistant` | Support chatbot, no login needed: streamed answers about policies, trips and seats; signed-in users can also ask about their own orders. The last conversation is restored, separately for guests and each account |
 | `(tabs)/account` | Profile, edit email (`PATCH /users/me`), language (Vietnamese / English), logout (revokes the refresh token) |
+| `scan` | Ticket check for STAFF and ADMIN (opened from the account tab): camera QR scan, passenger and seat to compare with the ID, confirm boarding once |
 | `login`, `register` | JWT auth; returns to where the user was going (e.g. booking) |
 
 Auth: access + refresh tokens in SecureStore (localStorage on web), one shared refresh on 401, session dropped app-wide when refresh fails.

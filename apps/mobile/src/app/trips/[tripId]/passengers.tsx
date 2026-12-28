@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -6,17 +6,19 @@ import { useI18n } from "@/context/i18n";
 import { useAuth } from "@/context/auth";
 import { useBooking } from "@/context/booking";
 import { api, errorMessage } from "@/lib/api";
-import { effectivePrice, formatDateTime, formatVnd, isFlash, seatClassName } from "@/lib/format";
+import { fareOf, PASSENGER_TYPES, totalOf } from "@/lib/fares";
+import { comparePrice, effectivePrice, formatDateTime, formatVnd, promotionApplies, seatClassName } from "@/lib/format";
 import { t as translate } from "@/lib/i18n";
 import { loadSavedPassengers, removeSavedPassenger, savePassengers, type SavedPassenger } from "@/lib/saved-passengers";
 import { colors, radius } from "@/lib/theme";
-import type { DeliveryMethod, PlaceOrderRequest, PlaceOrderResponse } from "@/lib/types";
-import { uuid } from "@/lib/uuid";
-import { AppBar, Badge, Banner, BookingStepper, BottomBar, Button, Card, Divider, Field, Line, Loading, Row, Segmented, Text } from "@/components/ui";
+import type { DeliveryMethod, OrderDetail, PassengerType, PlaceOrderRequest, PlaceOrderResponse } from "@/lib/types";
+import { OrderKey } from "@/lib/order-key";
+import { AppBar, Badge, Banner, BookingStepper, BottomBar, Button, Card, Chip, Divider, Field, Line, Loading, Row, Segmented, Text } from "@/components/ui";
 
 interface PassengerForm {
   name: string;
   idNumber: string;
+  type: PassengerType;
 }
 
 const PHONE_RE = /^(\+?84|0)\d{9,10}$/;
@@ -39,9 +41,10 @@ export default function PassengersScreen() {
   const { t } = useI18n();
   const { tripId } = useLocalSearchParams<{ tripId: string }>();
   const { status, user } = useAuth();
-  const { draft, requestSeatRefresh } = useBooking();
-  const [recipientName, setRecipientName] = useState("");
-  const [recipientContact, setRecipientContact] = useState(user?.email ?? "");
+  const { draft, recipient, setRecipient, requestSeatRefresh } = useBooking();
+  const wayBack = draft?.pairedWith;
+  const [recipientName, setRecipientName] = useState((wayBack && recipient?.name) || "");
+  const [recipientContact, setRecipientContact] = useState((wayBack && recipient?.contact) || (user?.email ?? ""));
   const [delivery, setDelivery] = useState<DeliveryMethod>("E_TICKET");
   const [notes, setNotes] = useState("");
   const [rows, setRows] = useState<PassengerForm[]>([]);
@@ -50,7 +53,7 @@ export default function PassengersScreen() {
   const [error, setError] = useState<string | null>(null);
   const [seatConflict, setSeatConflict] = useState(false);
   const [showDetail, setShowDetail] = useState(false);
-  const keyRef = useRef("");
+  const [orderKey] = useState(() => new OrderKey());
   const [saved, setSaved] = useState<SavedPassenger[]>([]);
   const [remember, setRemember] = useState(false);
   const userId = user?.id;
@@ -64,17 +67,36 @@ export default function PassengersScreen() {
     };
   }, [userId]);
 
+  // The same people travel back; nothing typed yet is overwritten.
+  useEffect(() => {
+    if (!wayBack || userId === undefined) return;
+    let cancelled = false;
+    api
+      .get<OrderDetail>(`/orders/${encodeURIComponent(wayBack)}`)
+      .then((o) => {
+        if (cancelled) return;
+        const people = o.passengers.map((p) => ({ name: p.passengerName, idNumber: p.passengerId, type: p.passengerType ?? "ADULT" }));
+        setRows((typed) => (typed.length ? typed : people));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [wayBack, userId]);
+
   // One form row per ticket in the draft (rows beyond what was typed start empty).
-  const passengers: PassengerForm[] = Array.from({ length: draft?.quantity ?? 1 }, (_, i) => rows[i] ?? { name: "", idNumber: "" });
+  const passengers: PassengerForm[] = Array.from({ length: draft?.quantity ?? 1 }, (_, i) => rows[i] ?? { name: "", idNumber: "", type: "ADULT" });
 
   if (status === "loading") return <Loading />;
   if (status === "guest") return <Redirect href={{ pathname: "/login", params: { returnTo: `/trips/${tripId}/passengers` } }} />;
   if (!draft || String(draft.trip.tripId) !== String(tripId)) return <Redirect href={{ pathname: "/trips/[tripId]", params: { tripId } }} />;
 
   const { trip, seatClass, quantity, seats, autoAssign } = draft;
-  const price = effectivePrice(seatClass);
-  const total = price * quantity;
-  const savings = isFlash(seatClass) ? (seatClass.priceOriginal - seatClass.priceFlash) * quantity : 0;
+  const price = effectivePrice(seatClass, quantity);
+  const total = totalOf(seatClass, passengers.map((p) => p.type));
+  const concessions = price * quantity - total;
+  const compare = comparePrice(seatClass, quantity);
+  const savings = compare ? (compare - price) * quantity : 0;
 
   const contact = recipientContact.trim();
   const errors = {
@@ -104,15 +126,15 @@ export default function PassengersScreen() {
       setError(duplicateId ? t("pax.duplicate") : t("pax.check"));
       return;
     }
-    if (!keyRef.current) keyRef.current = uuid();
     setError(null);
     setSeatConflict(false);
     setSubmitting(true);
     try {
-      const body: PlaceOrderRequest = {
+      const order: Omit<PlaceOrderRequest, "idempotencyKey"> = {
         ticketItemId: Number(seatClass.ticketItemId),
         quantity,
-        idempotencyKey: keyRef.current,
+        expectedTotal: total,
+        pairedWith: wayBack,
         paymentMethod: "VNPAY", // final method is chosen on the payment screen (POST /orders/:n/pay)
         deliveryMethod: delivery,
         recipientName: recipientName.trim(),
@@ -121,18 +143,26 @@ export default function PassengersScreen() {
         passengers: passengers.map((p, i) => ({
           passengerName: p.name.trim(),
           passengerId: p.idNumber.trim(),
+          passengerType: p.type,
           ...(autoAssign ? {} : { seatNumber: seats[i] }),
         })),
       };
+      const body: PlaceOrderRequest = { ...order, idempotencyKey: orderKey.keyFor(order) };
       const res = await api.post<PlaceOrderResponse>("/orders", body);
+      if (!res.accepted) orderKey.rejected(res.failureCode);
+      if (res.failureCode === "PRICE_CHANGED") {
+        setError(res.message);
+        setSeatConflict(true); // offers the way back to the seat screen, which loads the new price
+        requestSeatRefresh();
+        return;
+      }
       if (!res.accepted) throw new Error(res.message || res.failureCode || t("pax.rejected"));
+      setRecipient({ name: recipientName.trim(), contact });
       // The order is placed: failing to remember names must not look like a failed booking.
       if (remember && userId !== undefined)
         await savePassengers(userId, passengers.map((p) => ({ name: p.name.trim(), idNumber: p.idNumber.trim() }))).catch(() => undefined);
       router.replace({ pathname: "/checkout/[orderNumber]", params: { orderNumber: res.orderNumber } });
     } catch (e) {
-      // A rejected attempt is a new order next time: never reuse its idempotency key.
-      keyRef.current = uuid();
       const msg = errorMessage(e);
       setError(msg);
       if (!autoAssign && /seat|ghế|chỗ/i.test(msg)) {
@@ -176,7 +206,7 @@ export default function PassengersScreen() {
                   <View key={s.idNumber} style={{ flexDirection: "row", borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm }}>
                     <Pressable
                       disabled={freeRow < 0}
-                      onPress={() => update(freeRow, s)}
+                      onPress={() => update(freeRow, { name: s.name, idNumber: s.idNumber })}
                       accessibilityRole="button"
                       accessibilityLabel={t("pax.savedUse", { name: s.name })}
                       style={{ paddingLeft: 12, paddingVertical: 11, opacity: freeRow < 0 ? 0.5 : 1 }}
@@ -215,8 +245,24 @@ export default function PassengersScreen() {
               </Row>
               <Field label={t("pax.name")} value={p.name} onChangeText={(name) => update(i, { name })} placeholder={t("pax.nameEx")} autoCapitalize="words" error={touched ? errors.passengers[i]?.name : null} />
               <Field label={t("pax.id")} icon="card-outline" value={p.idNumber} onChangeText={(idNumber) => update(i, { idNumber })} placeholder={t("pax.idEx")} autoCapitalize="characters" error={touched ? errors.passengers[i]?.id : null} />
+              <View style={{ gap: 6 }}>
+                <Text v="captionStrong" color={colors.text2}>
+                  {t("type.label")}
+                </Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                  {PASSENGER_TYPES.map((type) => (
+                    <Chip key={type} label={t(`type.${type}`)} active={p.type === type} onPress={() => update(i, { type })} />
+                  ))}
+                </View>
+                <Text v="small" color={colors.text2}>
+                  {formatVnd(fareOf(seatClass, p.type, quantity))}
+                </Text>
+              </View>
             </View>
           ))}
+          <Text v="caption" color={colors.text2}>
+            {t("type.hint")}
+          </Text>
           <Pressable
             onPress={() => setRemember((r) => !r)}
             accessibilityRole="checkbox"
@@ -251,7 +297,8 @@ export default function PassengersScreen() {
             <Line k={t("common.seatClass")} v={seatClassName(seatClass.seatClass)} />
             <Line k={t("pax.unitPrice")} v={formatVnd(price)} />
             <Line k={t("pax.quantity")} v={`× ${t("common.tickets", { n: quantity })}`} />
-            {savings ? <Line k={t("pax.saving")} v={`−${formatVnd(savings)}`} color={colors.success} /> : null}
+            {savings ? <Line k={t(promotionApplies(seatClass, quantity) ? "pax.promotionSaving" : "pax.saving")} v={`−${formatVnd(savings)}`} color={colors.success} /> : null}
+            {concessions > 0 ? <Line k={t("pax.concession")} v={`−${formatVnd(concessions)}`} color={colors.success} /> : null}
             <Divider />
             <Line k={t("common.total")} v={formatVnd(total)} color={colors.vermilion} strong />
           </Card>

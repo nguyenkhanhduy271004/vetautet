@@ -11,6 +11,8 @@ import java.util.List;
 @Configuration
 public class StockLuaScripts {
 
+    // Every reservation also writes a hold under its order number. Same script, so a crash can never leave
+    // inventory taken without a trace of who took it.
     // Returns 1 reserved, 0 sold out, -1 over user cap, -2 stock key missing (not warmed; must not be read as 0 or unlimited).
     public static final String RESERVE_STOCK = """
             local stock = redis.call('GET', KEYS[1])
@@ -37,11 +39,13 @@ public class StockLuaScripts {
                 redis.call('INCRBY', KEYS[2], quantity)
                 redis.call('EXPIRE', KEYS[2], tonumber(ARGV[3]))
             end
+            redis.call('HSET', KEYS[3], ARGV[4], ARGV[5])
             return 1
             """;
 
     // SET NX rollback marker makes release idempotent under Kafka redelivery; returns 0 if already released.
     public static final String RELEASE_STOCK = """
+            redis.call('HDEL', KEYS[4], ARGV[3])
             if not redis.call('SET', KEYS[3], '1', 'NX', 'EX', ARGV[2]) then
                 return 0
             end
@@ -61,13 +65,18 @@ public class StockLuaScripts {
     // Always returns an array; element 0 is the status code as a string (same codes as above),
     // followed by the assigned seat numbers on success (code "1").
     //
-    // KEYS[1] = seat set, KEYS[2] = buyer quota counter (shared with RESERVE_STOCK's key scheme)
-    // ARGV[1] = quantity, ARGV[2] = user limit, ARGV[3] = buyer quota TTL seconds
+    // KEYS[1] = seat set, KEYS[2] = buyer quota counter (shared with RESERVE_STOCK's key scheme),
+    // KEYS[3] = seats-warmed marker, KEYS[4] = reservation holds
+    // ARGV[1] = quantity, ARGV[2] = user limit, ARGV[3] = buyer quota TTL seconds,
+    // ARGV[4] = order number, ARGV[5] = hold without its seats
     public static final String RESERVE_SEATS = """
             local quantity = tonumber(ARGV[1])
             local userLimit = tonumber(ARGV[2])
 
             if redis.call('EXISTS', KEYS[1]) == 0 then
+                if redis.call('EXISTS', KEYS[3]) == 1 then
+                    return {'0'}
+                end
                 return {'-2'}
             end
 
@@ -92,6 +101,7 @@ public class StockLuaScripts {
                 redis.call('INCRBY', KEYS[2], quantity)
                 redis.call('EXPIRE', KEYS[2], tonumber(ARGV[3]))
             end
+            redis.call('HSET', KEYS[4], ARGV[4], ARGV[5] .. table.concat(seats, ','))
 
             local result = {'1'}
             for i = 1, #seats do
@@ -104,13 +114,18 @@ public class StockLuaScripts {
     // for (from the seat map UI) instead of a random SPOP. All requested seats are checked with
     // SISMEMBER before any are removed, so a partially-taken request fails closed with none held.
     //
-    // KEYS[1] = seat set, KEYS[2] = buyer quota counter
-    // ARGV[1] = quantity, ARGV[2] = user limit, ARGV[3] = buyer quota TTL seconds, ARGV[4..] = requested seat numbers
+    // KEYS[1] = seat set, KEYS[2] = buyer quota counter, KEYS[3] = seats-warmed marker,
+    // KEYS[4] = reservation holds
+    // ARGV[1] = quantity, ARGV[2] = user limit, ARGV[3] = buyer quota TTL seconds,
+    // ARGV[4] = order number, ARGV[5] = hold without its seats, ARGV[6..] = requested seat numbers
     public static final String RESERVE_SPECIFIC_SEATS = """
             local quantity = tonumber(ARGV[1])
             local userLimit = tonumber(ARGV[2])
 
             if redis.call('EXISTS', KEYS[1]) == 0 then
+                if redis.call('EXISTS', KEYS[3]) == 1 then
+                    return {'0'}
+                end
                 return {'-2'}
             end
 
@@ -122,37 +137,45 @@ public class StockLuaScripts {
             end
 
             for i = 1, quantity do
-                if redis.call('SISMEMBER', KEYS[1], ARGV[3 + i]) == 0 then
+                if redis.call('SISMEMBER', KEYS[1], ARGV[5 + i]) == 0 then
                     return {'0'}
                 end
             end
 
             for i = 1, quantity do
-                redis.call('SREM', KEYS[1], ARGV[3 + i])
+                redis.call('SREM', KEYS[1], ARGV[5 + i])
             end
 
             if userLimit > 0 then
                 redis.call('INCRBY', KEYS[2], quantity)
                 redis.call('EXPIRE', KEYS[2], tonumber(ARGV[3]))
             end
+            redis.call('HSET', KEYS[4], ARGV[4], ARGV[5] .. table.concat(ARGV, ',', 6))
 
             local result = {'1'}
             for i = 1, quantity do
-                table.insert(result, ARGV[3 + i])
+                table.insert(result, ARGV[5 + i])
             end
             return result
             """;
 
-    // KEYS[1] = seat set, KEYS[2] = buyer quota counter, KEYS[3] = rollback marker
-    // ARGV[1] = quantity, ARGV[2] = rollback marker TTL seconds, ARGV[3..] = seat numbers to return
+    // KEYS[1] = seat set, KEYS[2] = buyer quota counter, KEYS[3] = rollback marker, KEYS[4] = seats-warmed marker,
+    // KEYS[5] = reservation holds
+    // ARGV[1] = quantity, ARGV[2] = rollback marker TTL seconds, ARGV[3] = order number,
+    // ARGV[4..] = seat numbers to return
+    // Nothing loaded (Redis lost its data): adding only these seats would look like the whole inventory.
+    // The warm-up reads them from MySQL instead, where the order has already let go of them.
     public static final String RELEASE_SEATS = """
+            redis.call('HDEL', KEYS[5], ARGV[3])
             if not redis.call('SET', KEYS[3], '1', 'NX', 'EX', ARGV[2]) then
                 return 0
             end
 
             local quantity = tonumber(ARGV[1])
-            for i = 1, quantity do
-                redis.call('SADD', KEYS[1], ARGV[2 + i])
+            if redis.call('EXISTS', KEYS[4]) == 1 or redis.call('EXISTS', KEYS[1]) == 1 then
+                for i = 1, quantity do
+                    redis.call('SADD', KEYS[1], ARGV[3 + i])
+                end
             end
 
             local alreadyBought = tonumber(redis.call('GET', KEYS[2]) or '0')
@@ -160,6 +183,45 @@ public class StockLuaScripts {
                 redis.call('DECRBY', KEYS[2], quantity)
             end
             return 1
+            """;
+
+    // Loads the seats once. A set without a marker was loaded by an older version: only seats that MySQL knows
+    // to be held are taken out of it; seats missing from it may be reserved by an order still being saved.
+    //
+    // KEYS[1] = seat set, KEYS[2] = seats-warmed marker; ARGV = available seat numbers
+    public static final String WARM_UP_SEATS = """
+            if not redis.call('SET', KEYS[2], '1', 'NX') then
+                return 0
+            end
+
+            if redis.call('EXISTS', KEYS[1]) == 1 then
+                local available = {}
+                for i = 1, #ARGV do
+                    available[ARGV[i]] = true
+                end
+                for _, seat in ipairs(redis.call('SMEMBERS', KEYS[1])) do
+                    if not available[seat] then
+                        redis.call('SREM', KEYS[1], seat)
+                    end
+                end
+                return 1
+            end
+
+            for i = 1, #ARGV do
+                redis.call('SADD', KEYS[1], ARGV[i])
+            end
+            return 1
+            """;
+
+    // Seat-numbered items sell from the seat set and never touch the counter, so the set is their stock.
+    //
+    // KEYS[1] = seat set, KEYS[2] = seats-warmed marker, KEYS[3] = stock counter
+    public static final String LIVE_STOCK = """
+            if redis.call('EXISTS', KEYS[2]) == 1 or redis.call('EXISTS', KEYS[1]) == 1 then
+                return redis.call('SCARD', KEYS[1])
+            end
+            local stock = redis.call('GET', KEYS[3])
+            return stock and tonumber(stock)
             """;
 
     @Bean("reserveSeatsScript")

@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, use, useEffect, useMemo, useState } from "react";
+import { Suspense, use, useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Clock, Minus, Plus, ShieldCheck, TrainFront } from "lucide-react";
 import { ApiError, apiGet, getErrorMessage } from "@/lib/api-client";
-import type { PassengerInput, SeatClassOption, TripSearchResult } from "@/types/api";
+import { PASSENGER_TYPES, fareOf, totalOf } from "@/lib/fares";
+import { comparePrice, promotionApplies, unitPrice } from "@/lib/promotion";
+import type { OrderDetail, PassengerInput, SeatClassOption, TripSearchResult } from "@/types/api";
 import { useFormat } from "@/i18n/use-format";
 import { usePlaceOrder } from "@/hooks/use-place-order";
 import { useRequireAuth } from "@/hooks/use-require-auth";
@@ -23,20 +25,20 @@ import {
   DeliveryMethodSelector,
   PaymentMethodSelector,
 } from "@/components/PaymentDeliverySelector";
+import { ReturnTripNotice } from "@/components/ReturnTripNotice";
+import { SeatWatchPanel } from "@/components/SeatWatchPanel";
+import { Select } from "@/components/ui/Select";
 import { SkeletonCard } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { Field, Form } from "@/components/ui/Form";
 import { Label } from "@/components/ui/Label";
+import { cn } from "@/components/ui/cn";
 import { seatClassLabel } from "@/components/SeatMap";
 import { useI18n } from "@/i18n/i18n-provider";
-
-// Trip-linked tickets: the backend fills stations/time/seat class from the trip itself.
-function emptyPassenger(): PassengerInput {
-  return { passengerName: "", passengerId: "" };
-}
 
 export default function TripDetailPage({
   params,
@@ -65,10 +67,14 @@ function TripDetailPageInner({
   const destination = searchParams.get("destination") ?? "";
   const date = searchParams.get("date") ?? "";
   const initialTicketItemId = searchParams.get("ticketItemId");
+  const returnDate = searchParams.get("returnDate") ?? "";
+  /** The unpaid order of the way out: this is the way back. */
+  const pair = searchParams.get("pair") ?? "";
 
   const [trip, setTrip] = useState<TripSearchResult | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [reload, setReload] = useState(0);
 
   const [selectedTicketItemId, setSelectedTicketItemId] = useState<string | null>(
     initialTicketItemId,
@@ -98,7 +104,7 @@ function TripDetailPageInner({
     return () => {
       cancelled = true;
     };
-  }, [tripId]);
+  }, [tripId, reload]);
 
   const selectedSeatClass = useMemo<SeatClassOption | null>(() => {
     if (!trip || !selectedTicketItemId) return null;
@@ -107,10 +113,32 @@ function TripDetailPageInner({
 
   const maxQuantity = selectedSeatClass ? Math.max(1, selectedSeatClass.stockAvailable) : 1;
 
+  const priceFor = useCallback(
+    (count: number) => (selectedSeatClass ? unitPrice(selectedSeatClass, count) : 0),
+    [selectedSeatClass],
+  );
+  const reloadTrip = useCallback(() => setReload((n) => n + 1), []);
+  const totalFor = useCallback(
+    (people: PassengerInput[]) => (selectedSeatClass ? totalOf(selectedSeatClass, people) : 0),
+    [selectedSeatClass],
+  );
+  const nextUrl = useCallback(
+    (orderNumber: string) => {
+      if (pair) return `/checkout/${pair}`;
+      if (!returnDate || !trip) return `/checkout/${orderNumber}`;
+      const back = { origin: trip.destinationCode, destination: trip.originCode, date: returnDate, pair: orderNumber };
+      return `/trips?${new URLSearchParams(back)}`;
+    },
+    [pair, returnDate, trip],
+  );
+
   const order = usePlaceOrder({
     ticketItemId: selectedSeatClass ? Number(selectedSeatClass.ticketItemId) : null,
     maxQuantity,
-    emptyPassenger,
+    total: totalFor,
+    pairedWith: pair || undefined,
+    nextUrl,
+    onRejected: reloadTrip,
     messages: {
       missingItem: t("booking.detail.selectSeatClassError"),
       seatsNotReady: t("booking.detail.seatsNotReady"),
@@ -122,6 +150,7 @@ function TripDetailPageInner({
     adjustQuantity,
     passengers,
     updatePassenger,
+    prefill,
     paymentMethod,
     setPaymentMethod,
     deliveryMethod,
@@ -136,23 +165,26 @@ function TripDetailPageInner({
     setSubmitError,
   } = order;
 
-  const effectivePrice = useMemo(() => {
-    if (!selectedSeatClass) return 0;
-    return selectedSeatClass.priceFlash > 0
-      ? selectedSeatClass.priceFlash
-      : selectedSeatClass.priceOriginal;
-  }, [selectedSeatClass]);
+  // The same people travel back.
+  useEffect(() => {
+    if (!pair || checkingSession) return;
+    let cancelled = false;
+    apiGet<OrderDetail>(`/orders/${encodeURIComponent(pair)}`)
+      .then((outward) => {
+        if (cancelled) return;
+        prefill(outward.passengers.map(({ passengerName, passengerId, passengerType }) => ({ passengerName, passengerId, passengerType })));
+      })
+      .catch(() => undefined); // only saves typing
+    return () => {
+      cancelled = true;
+    };
+  }, [pair, checkingSession, prefill]);
 
-  const flashSavings = useMemo(() => {
-    if (!selectedSeatClass) return 0;
-    if (
-      selectedSeatClass.priceFlash > 0 &&
-      selectedSeatClass.priceFlash < selectedSeatClass.priceOriginal
-    ) {
-      return (selectedSeatClass.priceOriginal - selectedSeatClass.priceFlash) * quantity;
-    }
-    return 0;
-  }, [selectedSeatClass, quantity]);
+  const effectivePrice = priceFor(quantity);
+  const total = totalFor(passengers);
+  const atPromotionPrice = selectedSeatClass !== null && promotionApplies(selectedSeatClass, quantity);
+  const compare = selectedSeatClass && comparePrice(selectedSeatClass, quantity);
+  const flashSavings = compare ? compare * quantity - total : effectivePrice * quantity - total;
 
   const selectSeatClass = (sc: SeatClassOption) => {
     setSelectedTicketItemId(String(sc.ticketItemId));
@@ -166,7 +198,7 @@ function TripDetailPageInner({
 
   const backToResultsHref =
     origin && destination && date
-      ? `/trips?${new URLSearchParams({ origin, destination, date, page: "1" }).toString()}`
+      ? `/trips?${new URLSearchParams({ origin, destination, date, page: "1", ...(pair ? { pair } : returnDate ? { returnDate } : {}) })}`
       : "/";
 
   if (checkingSession) {
@@ -230,8 +262,9 @@ function TripDetailPageInner({
       </div>
 
       <BookingStepper currentStep={2} />
+      {pair && <ReturnTripNotice pair={pair} />}
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <Form onSubmit={handleSubmit} className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Main booking column */}
         <div className="flex flex-col gap-5 lg:col-span-7">
           {/* Trip Summary Banner Card */}
@@ -285,6 +318,7 @@ function TripDetailPageInner({
                 selectedId={selectedTicketItemId}
                 onSelect={selectSeatClass}
               />
+              <SeatWatchPanel trip={trip} />
 
               {selectedSeatClass && (
                 <>
@@ -323,6 +357,20 @@ function TripDetailPageInner({
                     </div>
                   </div>
 
+                  {Boolean(selectedSeatClass.promotionTicketsLeft) && (
+                    <p
+                      role="status"
+                      className={cn(
+                        "rounded-lg border px-4 py-3 text-sm",
+                        atPromotionPrice ? "border-border bg-surface text-foreground" : "border-warning/40 bg-warning-light text-warning",
+                      )}
+                    >
+                      {t(atPromotionPrice ? "booking.detail.promotionLeft" : "booking.detail.promotionNotEnough", {
+                        count: selectedSeatClass.promotionTicketsLeft ?? 0,
+                      })}
+                    </p>
+                  )}
+
                   <SeatMap
                     seats={seatSelection.seats}
                     loading={seatSelection.loading}
@@ -351,8 +399,7 @@ function TripDetailPageInner({
                   <CardTitle>{t("booking.detail.stepRecipient")}</CardTitle>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <Label htmlFor="recipientName">{t("booking.detail.recipientName")}</Label>
+                  <Field id="recipientName" label={t("booking.detail.recipientName")} required>
                     <Input
                       id="recipientName"
                       required
@@ -360,9 +407,8 @@ function TripDetailPageInner({
                       value={recipientName}
                       onChange={(e) => setRecipientName(e.target.value)}
                     />
-                  </div>
-                  <div>
-                    <Label htmlFor="recipientContact">{t("booking.detail.recipientContact")}</Label>
+                  </Field>
+                  <Field id="recipientContact" label={t("booking.detail.recipientContact")} required>
                     <Input
                       id="recipientContact"
                       required
@@ -370,7 +416,7 @@ function TripDetailPageInner({
                       onChange={(e) => setRecipientContact(e.target.value)}
                       placeholder={t("booking.detail.recipientContactPlaceholder")}
                     />
-                  </div>
+                  </Field>
                 </CardContent>
               </Card>
 
@@ -397,26 +443,40 @@ function TripDetailPageInner({
                           />
                         </div>
                       </div>
-                      <div>
-                        <Label className="text-xs">{t("booking.detail.passengerName")}</Label>
+                      <Field id={`passenger-${idx}-name`} label={t("booking.detail.passengerName")} required>
                         <Input
+                          id={`passenger-${idx}-name`}
                           required
                           placeholder={t("booking.detail.passengerNamePlaceholder")}
                           value={p.passengerName}
                           onChange={(e) => updatePassenger(idx, "passengerName", e.target.value)}
                         />
-                      </div>
-                      <div>
-                        <Label className="text-xs">{t("booking.detail.passengerId")}</Label>
+                      </Field>
+                      <Field id={`passenger-${idx}-id`} label={t("booking.detail.passengerId")} required>
                         <Input
+                          id={`passenger-${idx}-id`}
                           required
                           placeholder={t("booking.detail.passengerIdPlaceholder")}
                           value={p.passengerId}
                           onChange={(e) => updatePassenger(idx, "passengerId", e.target.value)}
                         />
-                      </div>
+                      </Field>
+                      <Field id={`passenger-${idx}-type`} label={t("booking.passengerType.label")} className="sm:col-span-2">
+                        <Select
+                          id={`passenger-${idx}-type`}
+                          value={p.passengerType ?? "ADULT"}
+                          onChange={(e) => updatePassenger(idx, "passengerType", e.target.value)}
+                        >
+                          {PASSENGER_TYPES.map((type) => (
+                            <option key={type} value={type}>
+                              {t(`booking.passengerType.${type}`)} - {formatVnd(fareOf(selectedSeatClass, type, quantity))}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
                     </div>
                   ))}
+                  <p className="text-xs leading-relaxed text-muted-foreground">{t("booking.passengerType.hint")}</p>
                 </CardContent>
               </Card>
 
@@ -427,11 +487,11 @@ function TripDetailPageInner({
                 </CardHeader>
                 <CardContent className="flex flex-col gap-5">
                   <div>
-                    <Label className="mb-2">{t("booking.detail.paymentMethod")}</Label>
+                    <Label required className="mb-2">{t("booking.detail.paymentMethod")}</Label>
                     <PaymentMethodSelector value={paymentMethod} onChange={setPaymentMethod} />
                   </div>
                   <div>
-                    <Label className="mb-2">{t("booking.detail.deliveryMethod")}</Label>
+                    <Label required className="mb-2">{t("booking.detail.deliveryMethod")}</Label>
                     <DeliveryMethodSelector value={deliveryMethod} onChange={setDeliveryMethod} />
                   </div>
                 </CardContent>
@@ -489,7 +549,7 @@ function TripDetailPageInner({
                     />
                     {flashSavings > 0 && (
                       <div className="flex items-center justify-between text-success">
-                        <dt>{t("booking.detail.flashSavings")}</dt>
+                        <dt>{t(atPromotionPrice ? "booking.detail.promotionSavings" : "booking.detail.flashSavings")}</dt>
                         <dd className="font-medium tabular-nums">-{formatVnd(flashSavings)}</dd>
                       </div>
                     )}
@@ -498,7 +558,7 @@ function TripDetailPageInner({
                   <div className="flex items-baseline justify-between border-t border-border pt-4">
                     <span className="text-sm font-semibold text-foreground">{t("booking.detail.total")}</span>
                     <span className="text-2xl font-medium tabular-nums text-foreground">
-                      {formatVnd(effectivePrice * quantity)}
+                      {formatVnd(total)}
                     </span>
                   </div>
 
@@ -528,7 +588,7 @@ function TripDetailPageInner({
             </CardContent>
           </Card>
         </div>
-      </form>
+      </Form>
     </div>
   );
 }

@@ -4,11 +4,16 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Check, CheckCircle2, Clock, CreditCard, Package, PartyPopper, RefreshCw, ShieldCheck, TicketCheck, Truck, X } from "lucide-react";
 import { apiGet, apiPost, getErrorMessage } from "@/lib/api-client";
-import type { OrderDetail, PaymentMethod, PlaceOrderResponse } from "@/types/api";
+import { isoDay } from "@/lib/date-range";
+import type { OrderDetail, PassengerDetail, PaymentMethod, PlaceOrderResponse } from "@/types/api";
+import { replacedBy, returnedByCustomer, ticketState } from "@/lib/fares";
 import { isTerminalOrderStatus } from "@/lib/format";
 import { useFormat } from "@/i18n/use-format";
 import { ErrorBanner, SuccessBanner } from "@/components/ErrorBanner";
 import { BookingStepper } from "@/components/BookingStepper";
+import { ExchangeTickets } from "@/components/ExchangeTickets";
+import { ReturnTickets } from "@/components/ReturnTickets";
+import { TicketQrCodes } from "@/components/TicketQrCodes";
 import {
   PaymentMethodSelector,
   paymentMethodLabel,
@@ -42,6 +47,29 @@ const STEPS: ReadonlyArray<{ key: string; label: MessageKey; icon: typeof Check 
   { key: "shipping", label: "checkout.steps.shipping", icon: Truck },
   { key: "completed", label: "checkout.steps.completed", icon: PartyPopper },
 ];
+
+function dayAfter(departureTime: string | undefined): string {
+  const [y, m, d] = (departureTime ?? "").slice(0, 10).split("-").map(Number);
+  return isoDay(y ? new Date(y, m - 1, d + 1) : new Date());
+}
+
+function TicketStateNote({ ticket }: { ticket: PassengerDetail }) {
+  const { t } = useI18n();
+  const { formatVnd } = useFormat();
+  const state = ticketState(ticket);
+  if (state === "valid") return null;
+  return (
+    <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-normal text-muted-foreground">
+      <Badge variant={state === "used" ? "success" : "neutral"}>{t(`checkout.ticketState.${state}`)}</Badge>
+      {state === "returned" && Number(ticket.refundAmount) > 0 && formatVnd(ticket.refundAmount!)}
+      {ticket.exchangedTo && (
+        <Link href={`/checkout/${ticket.exchangedTo}`} className="font-mono text-primary hover:underline">
+          {ticket.exchangedTo}
+        </Link>
+      )}
+    </span>
+  );
+}
 
 function computeStepIndex(order: OrderDetail): number {
   const status = order.status?.toUpperCase() ?? "";
@@ -80,6 +108,8 @@ export default function CheckoutPage({
   const { formatDate, formatVnd } = useFormat();
 
   const [order, setOrder] = useState<OrderDetail | null>(null);
+  /** The other half of a round trip. */
+  const [pair, setPair] = useState<OrderDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("VNPAY");
   const [payError, setPayError] = useState<string | null>(null);
@@ -93,6 +123,7 @@ export default function CheckoutPage({
     try {
       const data = await apiGet<OrderDetail>(`/orders/${orderNumber}`);
       setOrder(data);
+      setPair(data.pairedOrder ? await apiGet<OrderDetail>(`/orders/${data.pairedOrder}`) : null);
       setLoadError(null);
       if (isTerminalOrderStatus(data.status) && timerRef.current) {
         clearInterval(timerRef.current);
@@ -184,6 +215,12 @@ export default function CheckoutPage({
   }
 
   const canPay = order.status === "CREATED";
+  const newOrder = failed ? replacedBy(order) : "";
+  const returned = failed && returnedByCustomer(order);
+  /** Paying either half of a round trip pays both. */
+  const paidTogether = canPay && pair?.status === "CREATED";
+  const total = Number(order.totalAmount) + (paidTogether ? Number(pair.totalAmount) : 0);
+  const [firstTicket] = order.passengers;
   const isTerminal = isTerminalOrderStatus(order.status);
 
   return (
@@ -212,18 +249,27 @@ export default function CheckoutPage({
             {t("checkout.banner.viewMyOrders")}
           </Link>
         </div>
+      ) : newOrder ? (
+        <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-border bg-surface p-5 sm:flex-row sm:items-center">
+          <h1 className="text-lg font-semibold text-foreground">{t("checkout.exchange.replacedBy")}</h1>
+          <Link href={`/checkout/${newOrder}`} className="text-sm font-semibold text-primary hover:underline">
+            {t("checkout.exchange.openNew")} {newOrder}
+          </Link>
+        </div>
       ) : failed ? (
         <div className="flex items-start gap-3 rounded-xl border border-danger/30 bg-danger-light p-5 text-danger">
           <AlertCircle className="mt-0.5 h-6 w-6 shrink-0" />
           <div>
             <h1 className="text-lg font-semibold">
-              {t("checkout.banner.failedTitle", { status: statusLabel(t, order.status) })}
+              {returned ? t("checkout.returnTicket.done") : t("checkout.banner.failedTitle", { status: statusLabel(t, order.status) })}
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t("checkout.banner.failedBodyPrefix")}{" "}
-              <strong className="font-mono">{order.orderNumber}</strong>{" "}
-              {t("checkout.banner.failedBodySuffix", { status: statusLabel(t, order.status) })}
-            </p>
+            {!returned && (
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t("checkout.banner.failedBodyPrefix")}{" "}
+                <strong className="font-mono">{order.orderNumber}</strong>{" "}
+                {t("checkout.banner.failedBodySuffix", { status: statusLabel(t, order.status) })}
+              </p>
+            )}
           </div>
         </div>
       ) : canPay ? (
@@ -265,6 +311,8 @@ export default function CheckoutPage({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left column: Fulfillment Saga + Passengers + Details */}
         <div className="flex flex-col gap-5 lg:col-span-7">
+          {completed && <TicketQrCodes passengers={order.passengers} />}
+
           {/* 5-step Saga Fulfillment Pipeline */}
           <Card>
             <CardHeader className="flex-row items-center justify-between">
@@ -359,12 +407,20 @@ export default function CheckoutPage({
                   <TableBody>
                     {order.passengers.map((p, idx) => (
                       <TableRow key={idx}>
-                        <Td className="font-semibold">{p.passengerName}</Td>
-                        <Td>
-                          {p.seatClass} {p.seatNumber}
+                        <Td className="font-semibold">
+                          {p.passengerName}
+                          {p.passengerType && p.passengerType !== "ADULT" && (
+                            <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                              {t(`booking.passengerType.${p.passengerType}`)}
+                            </span>
+                          )}
+                          <TicketStateNote ticket={p} />
                         </Td>
                         <Td>
-                          {p.departureStation} &rarr; {p.arrivalStation}
+                          {[p.seatClass, p.seatNumber].filter(Boolean).join(" ") || "—"}
+                        </Td>
+                        <Td>
+                          {p.departureStation && p.arrivalStation ? `${p.departureStation} → ${p.arrivalStation}` : "—"}
                         </Td>
                         <Td className="text-xs text-muted-foreground">
                           {formatDate(p.departureTime)}
@@ -445,11 +501,50 @@ export default function CheckoutPage({
             </CardHeader>
             <CardContent className="flex flex-col gap-5 p-5">
               <div className="flex items-baseline justify-between rounded-xl bg-surface-muted p-4">
-                <span className="text-sm font-semibold text-muted-foreground">{t("checkout.pay.total")}</span>
+                <span className="text-sm font-semibold text-muted-foreground">
+                  {t(paidTogether ? "checkout.pair.totalBoth" : "checkout.pay.total")}
+                </span>
                 <span className="text-2xl font-medium tabular-nums text-foreground">
-                  {formatVnd(order.totalAmount)}
+                  {formatVnd(total)}
                 </span>
               </div>
+
+              {order.exchangeOf && (
+                <p className="text-sm text-muted-foreground">
+                  {t("checkout.exchange.replaces")}{" "}
+                  <Link href={`/checkout/${order.exchangeOf}`} className="font-mono font-medium text-primary hover:underline">
+                    {order.exchangeOf}
+                  </Link>
+                </p>
+              )}
+              {pair && (
+                <div className="flex flex-col gap-1 rounded-lg border border-border p-3 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">{t("checkout.pair.title")}</span>
+                    <Badge variant={statusBadgeVariant(pair.status)}>{statusLabel(t, pair.status)}</Badge>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <Link href={`/checkout/${pair.orderNumber}`} className="text-primary hover:underline">
+                      {t("checkout.pair.other")}: {pair.passengers[0]?.departureStation} → {pair.passengers[0]?.arrivalStation}
+                    </Link>
+                    <span className="tabular-nums">{formatVnd(pair.totalAmount)}</span>
+                  </div>
+                  {paidTogether && <p className="text-xs text-muted-foreground">{t("checkout.pair.paidTogether")}</p>}
+                </div>
+              )}
+              {canPay && !order.pairedOrder && !order.exchangeOf && firstTicket?.departureStation && firstTicket.arrivalStation && (
+                <Link
+                  href={`/trips?${new URLSearchParams({
+                    origin: firstTicket.arrivalStation,
+                    destination: firstTicket.departureStation,
+                    date: dayAfter(firstTicket.departureTime),
+                    pair: order.orderNumber,
+                  })}`}
+                  className="inline-flex h-10 w-full items-center justify-center rounded-lg border border-border-strong bg-surface text-sm font-semibold text-foreground hover:bg-surface-hover"
+                >
+                  {t("checkout.pair.add")}
+                </Link>
+              )}
 
               {canPay ? (
                 <form onSubmit={handlePay} className="flex flex-col gap-4">
@@ -496,6 +591,19 @@ export default function CheckoutPage({
                         {order.trackingCode}
                       </p>
                     </div>
+                  )}
+                  {failed && !newOrder && Number(order.refundAmount) > 0 && (
+                    <p className="rounded-lg border border-border bg-surface-muted p-3 text-sm text-foreground">
+                      {t(order.paymentMethod === "CASH" ? "checkout.returnTicket.refundedCash" : "checkout.returnTicket.refunded", {
+                        amount: formatVnd(order.refundAmount ?? 0),
+                      })}
+                    </p>
+                  )}
+                  {completed && !order.exchangeOf && (
+                    <>
+                      <ExchangeTickets order={order} />
+                      <ReturnTickets order={order} onReturned={loadOrder} />
+                    </>
                   )}
                   <Link
                     href="/orders"

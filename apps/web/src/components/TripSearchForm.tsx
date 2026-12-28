@@ -4,7 +4,8 @@ import { ArrowLeftRight, Calendar, MapPin, Search } from "lucide-react";
 import type { Station } from "@/types/api";
 import { Button } from "@/components/ui/Button";
 import { DateField } from "@/components/DateField";
-import { Label } from "@/components/ui/Label";
+import { FieldError, Form } from "@/components/ui/Form";
+import { Label, RequiredMark } from "@/components/ui/Label";
 import { Select } from "@/components/ui/Select";
 import { cn } from "@/components/ui/cn";
 import { useI18n } from "@/i18n/i18n-provider";
@@ -15,6 +16,9 @@ interface TripSearchFormProps {
   origin: string;
   destination: string;
   date: string;
+  /** Left out where a way back makes no sense. */
+  returnDate?: string;
+  onReturnDateChange?: (value: string) => void;
   minDate?: string;
   onOriginChange: (value: string) => void;
   onDestinationChange: (value: string) => void;
@@ -30,6 +34,8 @@ export function TripSearchForm({
   origin,
   destination,
   date,
+  returnDate = "",
+  onReturnDateChange,
   minDate,
   onOriginChange,
   onDestinationChange,
@@ -43,13 +49,17 @@ export function TripSearchForm({
   const isHero = variant === "hero";
 
   return (
-    <form
+    <Form
       onSubmit={onSubmit}
       className={cn(
-        "grid grid-cols-1 items-end gap-3",
-        isHero
-          ? "lg:grid-cols-[1.2fr_auto_1.2fr_0.95fr_auto]"
-          : "md:grid-cols-[1fr_auto_1fr_0.9fr_auto]",
+        "grid grid-cols-1 items-start gap-3",
+        onReturnDateChange
+          ? isHero
+            ? "lg:grid-cols-[1.1fr_auto_1.1fr_0.85fr_0.85fr_auto]"
+            : "lg:grid-cols-[1fr_auto_1fr_0.85fr_0.85fr_auto]"
+          : isHero
+            ? "lg:grid-cols-[1.2fr_auto_1.2fr_0.95fr_auto]"
+            : "md:grid-cols-[1fr_auto_1fr_0.9fr_auto]",
       )}
     >
       <div className="min-w-0">
@@ -58,7 +68,10 @@ export function TripSearchForm({
           className="mb-2 flex items-center gap-2 text-sm font-medium text-muted-foreground"
         >
           <MapPin className="h-4 w-4" strokeWidth={1.5} />
-          {t("trips.search.origin")}
+          <span>
+            {t("trips.search.origin")}
+            <RequiredMark />
+          </span>
         </Label>
         <Select
           id={`search-origin-${variant}`}
@@ -75,9 +88,10 @@ export function TripSearchForm({
             </option>
           ))}
         </Select>
+        <FieldError id={`search-origin-${variant}`} />
       </div>
 
-      <div className="flex justify-center pb-0.5">
+      <div className={cn("flex justify-center", isHero ? "lg:mt-7" : "md:mt-7")}>
         <button
           type="button"
           onClick={onSwap}
@@ -98,7 +112,10 @@ export function TripSearchForm({
           className="mb-2 flex items-center gap-2 text-sm font-medium text-muted-foreground"
         >
           <MapPin className="h-4 w-4" strokeWidth={1.5} />
-          {t("trips.search.destination")}
+          <span>
+            {t("trips.search.destination")}
+            <RequiredMark />
+          </span>
         </Label>
         <Select
           id={`search-destination-${variant}`}
@@ -115,6 +132,7 @@ export function TripSearchForm({
             </option>
           ))}
         </Select>
+        <FieldError id={`search-destination-${variant}`} />
       </div>
 
       <div className="min-w-0">
@@ -123,7 +141,10 @@ export function TripSearchForm({
           className="mb-2 flex items-center gap-2 text-sm font-medium text-muted-foreground"
         >
           <Calendar className="h-4 w-4" strokeWidth={1.5} />
-          {t("trips.search.date")}
+          <span>
+            {t("trips.search.date")}
+            <RequiredMark />
+          </span>
         </Label>
         <DateField
           id={`search-date-${variant}`}
@@ -131,20 +152,56 @@ export function TripSearchForm({
           value={date}
           origin={origin}
           destination={destination}
-          onChange={onDateChange}
+          onChange={(value) => {
+            onDateChange(value);
+            if (returnDate && returnDate < value) onReturnDateChange?.("");
+          }}
           className={cn(isHero && "h-12 text-base font-medium")}
         />
       </div>
+
+      {onReturnDateChange && (
+        <div className="min-w-0">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <label
+              htmlFor={`search-return-${variant}`}
+              className="flex items-center gap-2 text-sm font-medium text-muted-foreground"
+            >
+              <Calendar className="h-4 w-4" strokeWidth={1.5} />
+              <span>{t("trips.search.returnDate")}</span>
+            </label>
+            {returnDate && (
+              <button
+                type="button"
+                onClick={() => onReturnDateChange("")}
+                className="cursor-pointer text-xs font-medium text-primary hover:underline"
+              >
+                {t("trips.search.noReturn")}
+              </button>
+            )}
+          </div>
+          <DateField
+            id={`search-return-${variant}`}
+            min={date || minDate || isoDay(new Date())}
+            value={returnDate}
+            origin={destination}
+            destination={origin}
+            onChange={onReturnDateChange}
+            placeholder={t("trips.search.oneWay")}
+            className={cn(isHero && "h-12 text-base font-medium")}
+          />
+        </div>
+      )}
 
       <Button
         type="submit"
         variant="accent"
         size={isHero ? "lg" : "md"}
-        className={cn("w-full lg:w-auto", isHero ? "h-12 px-6 text-base" : "h-10 px-5")}
+        className={cn("w-full lg:w-auto", isHero ? "h-12 px-6 text-base lg:mt-7" : "h-10 px-5 md:mt-7")}
       >
         <Search className="h-4 w-4" strokeWidth={1.5} />
         {submitLabel ?? t("trips.search.submit")}
       </Button>
-    </form>
+    </Form>
   );
 }

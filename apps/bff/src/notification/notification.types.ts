@@ -1,12 +1,12 @@
-import { AdminNotificationType } from './notification.constants.js';
+import { AdminNotificationType, type OrderEventType } from './notification.constants.js';
 
 /**
  * An order lifecycle event as Java publishes it on Kafka (OrderEvent.java), and the payload of the
- * pg-boss job it becomes. totalAmount is a decimal string so money never passes through a float.
+ * pg-boss jobs it becomes. totalAmount is a decimal string so money never passes through a float.
  */
-export interface OrderEventJob {
+export interface OrderEvent {
   eventId: string;
-  type: AdminNotificationType;
+  type: OrderEventType;
   orderNumber: string;
   userId: number;
   quantity?: number;
@@ -14,6 +14,16 @@ export interface OrderEventJob {
   paymentMethod?: string | null;
   reason?: string | null;
   occurredAt: string;
+}
+
+/** Names an event across re-deliveries. An order returns tickets more than once; `reason` tells the returns apart. */
+export function eventKey({ type, orderNumber, reason }: Pick<OrderEvent, 'type' | 'orderNumber' | 'reason'>): string {
+  return type === 'ORDER_TICKETS_RETURNED' ? `${type}:${reason}` : `${type}:${orderNumber}`;
+}
+
+/** An event admins hear about. */
+export interface OrderEventJob extends OrderEvent {
+  type: AdminNotificationType;
 }
 
 export interface AdminNotification {

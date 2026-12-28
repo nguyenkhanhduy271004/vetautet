@@ -2,6 +2,7 @@ package com.vetautet.ddd.infrastructure.cache.redis;
 
 import com.vetautet.ddd.domain.port.StockReservationPort;
 import com.vetautet.ddd.domain.model.valueobject.StockReserveResult;
+import com.vetautet.ddd.domain.model.valueobject.ReservationHold;
 import com.vetautet.ddd.domain.model.valueobject.SeatReserveResult;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -12,6 +13,7 @@ import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Repository;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -22,6 +24,11 @@ import java.util.Set;
 @Repository
 @Slf4j
 public class StockRedisRepository implements StockReservationPort {
+
+    private static final DefaultRedisScript<Long> WARM_UP_SEATS_SCRIPT =
+            new DefaultRedisScript<>(StockLuaScripts.WARM_UP_SEATS, Long.class);
+    private static final DefaultRedisScript<Long> LIVE_STOCK_SCRIPT =
+            new DefaultRedisScript<>(StockLuaScripts.LIVE_STOCK, Long.class);
 
     private final StringRedisTemplate stringRedisTemplate;
     private final DefaultRedisScript<Long> reserveStockScript;
@@ -50,17 +57,20 @@ public class StockRedisRepository implements StockReservationPort {
         this.rollbackMarkerTtlSeconds = rollbackMarkerTtlSeconds;
     }
 
-    public StockReserveResult reserve(Long ticketItemId, Long userId, int quantity, int userLimit) {
+    public StockReserveResult reserve(Long ticketItemId, Long userId, int quantity, int userLimit, String orderNumber) {
         List<String> keys = Arrays.asList(
                 RedisKeys.stockItem(ticketItemId),
-                RedisKeys.buyerQuota(ticketItemId, userId));
+                RedisKeys.buyerQuota(ticketItemId, userId),
+                RedisKeys.reservationHolds(ticketItemId));
 
         Long code = stringRedisTemplate.execute(
                 reserveStockScript,
                 keys,
                 String.valueOf(quantity),
                 String.valueOf(userLimit),
-                String.valueOf(buyerQuotaTtlSeconds));
+                String.valueOf(buyerQuotaTtlSeconds),
+                orderNumber,
+                holdPrefix(userId, quantity));
 
         if (code == null) {
             // Fail closed: refusing a sale is recoverable, overselling is not.
@@ -83,13 +93,15 @@ public class StockRedisRepository implements StockReservationPort {
         List<String> keys = Arrays.asList(
                 RedisKeys.stockItem(ticketItemId),
                 RedisKeys.buyerQuota(ticketItemId, userId),
-                RedisKeys.reserveRollback(ticketItemId, orderNumber));
+                RedisKeys.reserveRollback(ticketItemId, orderNumber),
+                RedisKeys.reservationHolds(ticketItemId));
 
         Long code = stringRedisTemplate.execute(
                 releaseStockScript,
                 keys,
                 String.valueOf(quantity),
-                String.valueOf(rollbackMarkerTtlSeconds));
+                String.valueOf(rollbackMarkerTtlSeconds),
+                orderNumber);
 
         boolean released = code != null && code == 1L;
         if (released) {
@@ -103,17 +115,22 @@ public class StockRedisRepository implements StockReservationPort {
 
     // Seat-level reservation for trip-linked ticket_items: same quota/fail-closed semantics as
     // reserve(), but assigns real seat numbers atomically via SPOP instead of decrementing a counter.
-    public SeatReserveResult reserveSeats(Long ticketItemId, Long userId, int quantity, int userLimit) {
+    public SeatReserveResult reserveSeats(Long ticketItemId, Long userId, int quantity, int userLimit,
+                                          String orderNumber) {
         List<String> keys = Arrays.asList(
                 RedisKeys.seatSet(ticketItemId),
-                RedisKeys.buyerQuota(ticketItemId, userId));
+                RedisKeys.buyerQuota(ticketItemId, userId),
+                RedisKeys.seatsWarmed(ticketItemId),
+                RedisKeys.reservationHolds(ticketItemId));
 
         List<?> raw = stringRedisTemplate.execute(
                 reserveSeatsScript,
                 keys,
                 String.valueOf(quantity),
                 String.valueOf(userLimit),
-                String.valueOf(buyerQuotaTtlSeconds));
+                String.valueOf(buyerQuotaTtlSeconds),
+                orderNumber,
+                holdPrefix(userId, quantity));
 
         if (raw == null || raw.isEmpty()) {
             log.error("Reserve-seats script returned empty/null for item {} (user {}) - treating as sold out",
@@ -139,15 +156,20 @@ public class StockRedisRepository implements StockReservationPort {
     // User-picked counterpart to reserveSeats(): reserves exactly the seat numbers requested
     // (from the seat map UI) instead of random SPOP ones. Fails closed - and reserves nothing -
     // if any requested seat is no longer available.
-    public SeatReserveResult reserveSpecificSeats(Long ticketItemId, Long userId, List<String> seatNumbers, int userLimit) {
+    public SeatReserveResult reserveSpecificSeats(Long ticketItemId, Long userId, List<String> seatNumbers, int userLimit,
+                                                  String orderNumber) {
         List<String> keys = Arrays.asList(
                 RedisKeys.seatSet(ticketItemId),
-                RedisKeys.buyerQuota(ticketItemId, userId));
+                RedisKeys.buyerQuota(ticketItemId, userId),
+                RedisKeys.seatsWarmed(ticketItemId),
+                RedisKeys.reservationHolds(ticketItemId));
 
-        List<String> args = new ArrayList<>(seatNumbers.size() + 3);
+        List<String> args = new ArrayList<>(seatNumbers.size() + 5);
         args.add(String.valueOf(seatNumbers.size()));
         args.add(String.valueOf(userLimit));
         args.add(String.valueOf(buyerQuotaTtlSeconds));
+        args.add(orderNumber);
+        args.add(holdPrefix(userId, seatNumbers.size()));
         args.addAll(seatNumbers);
 
         List<?> raw = stringRedisTemplate.execute(reserveSpecificSeatsScript, keys, args.toArray(new String[0]));
@@ -180,11 +202,14 @@ public class StockRedisRepository implements StockReservationPort {
         List<String> keys = Arrays.asList(
                 RedisKeys.seatSet(ticketItemId),
                 RedisKeys.buyerQuota(ticketItemId, userId),
-                RedisKeys.seatReserveRollback(ticketItemId, orderNumber));
+                RedisKeys.seatReserveRollback(ticketItemId, orderNumber),
+                RedisKeys.seatsWarmed(ticketItemId),
+                RedisKeys.reservationHolds(ticketItemId));
 
-        List<String> args = new ArrayList<>(seatNumbers.size() + 2);
+        List<String> args = new ArrayList<>(seatNumbers.size() + 3);
         args.add(String.valueOf(seatNumbers.size()));
         args.add(String.valueOf(rollbackMarkerTtlSeconds));
+        args.add(orderNumber);
         args.addAll(seatNumbers);
 
         Long code = stringRedisTemplate.execute(releaseSeatsScript, keys, args.toArray(new String[0]));
@@ -198,18 +223,37 @@ public class StockRedisRepository implements StockReservationPort {
         return released;
     }
 
-    // Fills the seat set only if it doesn't exist yet - same "missing keys only" rule as
-    // warmUpStock, so a live sale's already-popped seats are never handed back by a restart.
-    public void warmUpSeats(Long ticketItemId, List<String> availableSeatNumbers) {
-        if (availableSeatNumbers == null || availableSeatNumbers.isEmpty()) {
-            return;
-        }
-        stringRedisTemplate.opsForSet().add(
-                RedisKeys.seatSet(ticketItemId), availableSeatNumbers.toArray(new String[0]));
+    // A hold is "reservedAtMillis|userId|quantity|seat,seat"; the scripts append the seats.
+    private static String holdPrefix(Long userId, int quantity) {
+        return System.currentTimeMillis() + "|" + userId + "|" + quantity + "|";
     }
 
-    public boolean seatSetExists(Long ticketItemId) {
-        return Boolean.TRUE.equals(stringRedisTemplate.hasKey(RedisKeys.seatSet(ticketItemId)));
+    public void confirmHold(Long ticketItemId, String orderNumber) {
+        stringRedisTemplate.opsForHash().delete(RedisKeys.reservationHolds(ticketItemId), orderNumber);
+    }
+
+    public List<ReservationHold> findHoldsOlderThan(Long ticketItemId, Duration age) {
+        long reservedBefore = System.currentTimeMillis() - age.toMillis();
+        List<ReservationHold> holds = new ArrayList<>();
+        stringRedisTemplate.<String, String>opsForHash().entries(RedisKeys.reservationHolds(ticketItemId))
+                .forEach((orderNumber, hold) -> {
+                    String[] parts = hold.split("\\|", 4);
+                    if (Long.parseLong(parts[0]) < reservedBefore) {
+                        holds.add(new ReservationHold(orderNumber, Long.valueOf(parts[1]), Integer.parseInt(parts[2]),
+                                parts[3].isEmpty() ? List.of() : List.of(parts[3].split(","))));
+                    }
+                });
+        return holds;
+    }
+
+    public void warmUpSeats(Long ticketItemId, List<String> availableSeatNumbers) {
+        stringRedisTemplate.execute(WARM_UP_SEATS_SCRIPT,
+                List.of(RedisKeys.seatSet(ticketItemId), RedisKeys.seatsWarmed(ticketItemId)),
+                availableSeatNumbers.toArray(new Object[0]));
+    }
+
+    public boolean seatsWarmedUp(Long ticketItemId) {
+        return Boolean.TRUE.equals(stringRedisTemplate.hasKey(RedisKeys.seatsWarmed(ticketItemId)));
     }
 
     public void setStock(Long ticketItemId, int stockAvailable) {
@@ -218,8 +262,11 @@ public class StockRedisRepository implements StockReservationPort {
     }
 
     public Integer getStock(Long ticketItemId) {
-        String value = stringRedisTemplate.opsForValue().get(RedisKeys.stockItem(ticketItemId));
-        return value == null ? null : Integer.valueOf(value);
+        Long stock = stringRedisTemplate.execute(LIVE_STOCK_SCRIPT, List.of(
+                RedisKeys.seatSet(ticketItemId),
+                RedisKeys.seatsWarmed(ticketItemId),
+                RedisKeys.stockItem(ticketItemId)));
+        return stock == null ? null : stock.intValue();
     }
 
     public void warmUpStock(Map<Long, Integer> stockByTicketItemId) {

@@ -73,6 +73,11 @@ export default function LoginScreen() {
               </Pressable>
             }
           />
+          <Pressable onPress={() => router.push("/forgot-password")} hitSlop={8} style={{ alignSelf: "flex-end" }}>
+            <Text v="smallStrong" color={colors.navy}>
+              {t("auth.forgot")}
+            </Text>
+          </Pressable>
           <Button title={t("common.login")} onPress={submit} loading={loading} />
           <Row justify="center" gap={6}>
             <Text v="small" color={colors.text2}>

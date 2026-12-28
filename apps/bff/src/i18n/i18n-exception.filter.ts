@@ -64,6 +64,11 @@ export class I18nExceptionFilter implements ExceptionFilter {
     if (exception instanceof HttpException) return this.fromHttp(exception, locale);
 
     if (isGrpcError(exception)) {
+      // The order service names some mistakes of the back office, e.g. TRIP_HAS_TICKETS.
+      const named = `order.error.${exception.details}`;
+      if (exception.code === GrpcStatus.INVALID_ARGUMENT && this.i18n.has(named)) {
+        return this.body(HttpStatus.BAD_REQUEST, named, this.i18n.t(named, locale));
+      }
       const [status, code] = GRPC_TO_HTTP[exception.code] ?? [HttpStatus.INTERNAL_SERVER_ERROR, 'http.500'];
       return this.body(status, code, this.i18n.t(code, locale));
     }

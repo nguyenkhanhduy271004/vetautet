@@ -11,7 +11,10 @@ import java.time.LocalDateTime;
 public class RunningSale {
 
     private Long ticketItemId;
+    private Long promotionId;
     private long salePrice;
     private String promotionName;
     private LocalDateTime endsAt;
+    /** How many tickets are left at this price; null = no limit. */
+    private Integer ticketsLeft;
 }

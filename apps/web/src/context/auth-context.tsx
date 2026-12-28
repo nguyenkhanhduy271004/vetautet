@@ -29,6 +29,7 @@ interface AuthContextValue {
   isLoading: boolean;
   login: (username: string, password: string) => Promise<UserRole | null>;
   register: (username: string, password: string, email?: string) => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   setUser: (user: User) => void;
@@ -95,6 +96,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applyAuthResponse],
   );
 
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      applyAuthResponse(await apiPost<AuthResponse>("/auth/change-password", { currentPassword, newPassword }));
+      await loadUser(); // the session answer leaves out the avatar and dates
+    },
+    [applyAuthResponse, loadUser],
+  );
+
   const logout = useCallback(async () => {
     const refreshToken = getRefreshToken();
     try {
@@ -122,6 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isLoading,
     login,
     register,
+    changePassword,
     logout,
     refreshUser: loadUser,
     setUser,

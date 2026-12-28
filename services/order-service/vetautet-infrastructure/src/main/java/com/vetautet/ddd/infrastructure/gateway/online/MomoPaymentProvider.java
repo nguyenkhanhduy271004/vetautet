@@ -8,6 +8,7 @@ import com.vetautet.ddd.domain.model.entity.PaymentAttempt;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -115,15 +116,17 @@ public class MomoPaymentProvider implements OnlinePaymentProvider {
     }
 
     @Override
-    public RefundResult refund(PaymentAttempt attempt) {
+    public RefundResult refund(PaymentAttempt attempt, BigDecimal amount, BigDecimal alreadyRefunded, boolean maybeSent) {
         // A retry must not refund twice: ask first what has already been given back.
         JSONArray refunds = queryTransaction(attempt).getJSONArray("refundTrans");
-        if (refunds != null) {
-            for (int i = 0; i < refunds.size(); i++) {
-                if (refunds.getJSONObject(i).getIntValue("resultCode") == 0) {
-                    return RefundResult.ok();
-                }
+        long returned = 0;
+        for (int i = 0; refunds != null && i < refunds.size(); i++) {
+            if (refunds.getJSONObject(i).getIntValue("resultCode") == 0) {
+                returned += refunds.getJSONObject(i).getLongValue("amount");
             }
+        }
+        if (returned >= alreadyRefunded.add(amount).longValueExact()) {
+            return RefundResult.ok();
         }
 
         Map<String, Object> signed = new LinkedHashMap<>();
@@ -131,7 +134,7 @@ public class MomoPaymentProvider implements OnlinePaymentProvider {
         signed.put("partnerCode", partnerCode);
         signed.put("orderId", refundId);
         signed.put("requestId", refundId);
-        signed.put("amount", attempt.amountInVnd());
+        signed.put("amount", amount.longValueExact());
         signed.put("transId", Long.parseLong(attempt.getProviderTxnId()));
         signed.put("description", "Hoan tien ve tau " + attempt.getOrderNumber());
         JSONObject response = send("/refund", signed, TIMEOUT, Map.of("lang", "vi"));
@@ -162,7 +165,7 @@ public class MomoPaymentProvider implements OnlinePaymentProvider {
         Map<String, Object> body = new LinkedHashMap<>(signed);
         body.putAll(unsigned);
         body.put("signature", sign(signed));
-        return http.post(apiUrl + path, body, timeout);
+        return http.post(name(), apiUrl + path, body, timeout);
     }
 
     private String sign(Map<String, Object> fields) {

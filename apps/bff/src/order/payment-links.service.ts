@@ -32,11 +32,28 @@ export class PaymentLinksService {
 
   /** The page to show after the provider's page. */
   landingUrl(result?: { orderNumber: string; paid: boolean; returnUrl: string }): string {
-    const web = this.allowedTargets.find((target) => target.startsWith('http')) ?? '/';
-    if (!result?.orderNumber) return new URL('/orders', web).href;
-    const url = new URL(result.returnUrl || new URL(`/checkout/${result.orderNumber}`, web));
+    if (!result?.orderNumber) return this.webUrl('/orders');
+    const url = new URL(result.returnUrl || this.orderUrl(result.orderNumber));
     url.searchParams.set('payment', result.paid ? 'success' : 'failed');
     return url.href;
+  }
+
+  /** The order's page on the website. */
+  orderUrl(orderNumber: string): string {
+    return this.webUrl(`/checkout/${orderNumber}`);
+  }
+
+  tripUrl(tripId: number): string {
+    return this.webUrl(`/trips/${tripId}`);
+  }
+
+  /** After "#", which browsers send to no server: the token stays out of access logs and Referer headers. */
+  resetPasswordUrl(token: string): string {
+    return this.webUrl(`/reset-password#${token}`);
+  }
+
+  private webUrl(path: string): string {
+    return new URL(path, this.allowedTargets.find((target) => target.startsWith('http'))).href;
   }
 
   private isAllowed(returnUrl: string): boolean {

@@ -21,6 +21,7 @@ const chat = {
     list_stations: "Đang xem danh sách ga…",
     search_trips: "Đang tra chuyến và chỗ trống…",
     price_calendar: "Đang xem lịch giá…",
+    list_promotions: "Đang xem khuyến mãi…",
     my_orders: "Đang xem đơn hàng của bạn…",
     get_order: "Đang xem chi tiết đơn…",
     default: "Đang tra cứu…",

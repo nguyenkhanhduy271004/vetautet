@@ -1,15 +1,22 @@
+"use client";
+
 import type { SelectHTMLAttributes } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "./cn";
+import { fieldErrorId, useFieldError } from "./Form";
 
 export type SelectProps = SelectHTMLAttributes<HTMLSelectElement>;
 
 export function Select({ className, children, ...props }: SelectProps) {
+  const error = useFieldError(props.id);
   return (
     <div className="relative">
       <select
+        aria-invalid={Boolean(error) || undefined}
+        aria-describedby={error && props.id ? fieldErrorId(props.id) : undefined}
         className={cn(
-          "h-10 w-full appearance-none rounded-lg border border-border-strong bg-surface px-3 pr-9 text-sm text-foreground transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25 disabled:cursor-not-allowed disabled:opacity-50",
+          "h-10 w-full appearance-none rounded-lg border bg-surface px-3 pr-9 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/25 disabled:cursor-not-allowed disabled:opacity-50",
+          error ? "border-danger!" : "border-border-strong focus:border-primary",
           className,
         )}
         {...props}

@@ -17,7 +17,7 @@ interface UiMessage {
   text: string;
 }
 
-const TOOLS = ["search_knowledge", "list_stations", "search_trips", "price_calendar", "my_orders", "get_order"] as const;
+const TOOLS = ["search_knowledge", "list_stations", "search_trips", "price_calendar", "list_promotions", "my_orders", "get_order"] as const;
 
 export default function AssistantScreen() {
   const { status, user } = useAuth();

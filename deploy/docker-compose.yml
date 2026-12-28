@@ -71,6 +71,13 @@ services:
       PUBLIC_API_URL: https://vetautet.duynk.asia/api
       PAYMENT_RETURN_TARGETS: "https://vetautet.duynk.asia,vetautet:"
       PAYMENT_DISABLED_METHODS: MOMO # MoMo only answers from Vietnam; this server is in Mumbai
+      # Ticket and cancellation emails; none are sent until all of these are in Parameter Store (deploy/README.md)
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      TICKET_QR_SECRET: ${TICKET_QR_SECRET:-}
     volumes:
       - nestjs-models:/app/.cache/models # embedding model (~120 MB) downloads once
       - nestjs-uploads:/app/uploads

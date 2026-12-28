@@ -13,5 +13,7 @@ public interface InventorySqlMapper {
 
     int confirm(@Param("orderNumber") String orderNumber);
 
+    int reduce(@Param("orderNumber") String orderNumber, @Param("quantity") int quantity);
+
     int release(@Param("orderNumber") String orderNumber);
 }

@@ -56,6 +56,15 @@ public class OrderPaymentTimeoutService {
 
     // Idempotent: duplicate timeout events find the order already EXPIRED, and the stock release is SET NX guarded.
     public void expire(String orderNumber) {
+        expire(orderNumber, false);
+    }
+
+    /** Closes an unpaid order before its time: its train does not run. */
+    public void expireNow(String orderNumber) {
+        expire(orderNumber, true);
+    }
+
+    private void expire(String orderNumber, boolean early) {
         TicketOrder order = orderDomainService.findByOrderNumber(orderNumber);
         if (order == null) {
             log.warn("Payment timeout for unknown order {} - ignored", orderNumber);
@@ -65,7 +74,7 @@ public class OrderPaymentTimeoutService {
         OrderStatus status = order.statusEnum();
         if (status == OrderStatus.CREATED) {
             LocalDateTime deadline = paymentDeadlineOf(order);
-            if (LocalDateTime.now().isBefore(deadline)) {
+            if (!early && LocalDateTime.now().isBefore(deadline)) {
                 log.info("Order {} is not due until {} - rescheduled", orderNumber, deadline);
                 schedule(order);
                 return;

@@ -28,6 +28,7 @@
         <result property="seatClass"        column="seat_class"/>
         <result property="priceOriginal"    column="price_original"/>
         <result property="priceFlash"       column="price_flash"/>
+        <result property="regularPrice"     column="regular_price"/>
         <result property="stockAvailable"   column="stock_available"/>
     </resultMap>
 
@@ -59,6 +60,7 @@
             FROM promotion_item pi
             JOIN promotion p ON p.id = pi.promotion_id
             WHERE p.published = 1 AND p.starts_at &lt;= #{now} AND p.ends_at &gt; #{now}
+              AND (p.max_tickets = 0 OR p.tickets_sold &lt; p.max_tickets)
             GROUP BY pi.ticket_item_id
         ) sale ON sale.ticket_item_id = ti.id
     </sql>
@@ -127,6 +129,7 @@
                ti.seat_class      AS seat_class,
                ti.price_original  AS price_original,
                LEAST(ti.price_flash, COALESCE(sale.sale_price, ti.price_flash)) AS price_flash,
+               ti.price_flash     AS regular_price,
                ti.stock_available AS stock_available
         FROM (
             SELECT tt.id AS trip_id,
@@ -172,6 +175,7 @@
                ti.seat_class      AS seat_class,
                ti.price_original  AS price_original,
                LEAST(ti.price_flash, COALESCE(sale.sale_price, ti.price_flash)) AS price_flash,
+               ti.price_flash     AS regular_price,
                ti.stock_available AS stock_available
         <include refid="joins"/>
         WHERE tt.id = #{tripId}

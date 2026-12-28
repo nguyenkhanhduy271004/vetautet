@@ -3,6 +3,8 @@ package com.vetautet.ddd.infrastructure.cache.redis;
 import com.vetautet.ddd.domain.port.ObjectCachePort;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
+
 @Component
 public class RedisObjectCacheAdapter implements ObjectCachePort {
 
@@ -18,8 +20,8 @@ public class RedisObjectCacheAdapter implements ObjectCachePort {
     }
 
     @Override
-    public void put(String key, Object value) {
-        redisInfrasService.setObject(key, value);
+    public void put(String key, Object value, Duration ttl) {
+        redisInfrasService.setObject(key, value, ttl);
     }
 
     @Override

@@ -18,6 +18,14 @@ export interface SessionWire {
   user: AccountWire;
 }
 
+/** All empty when there is nobody to mail. */
+export interface PasswordResetTicketWire {
+  token: string;
+  username: string;
+  email: string;
+  validMinutes: number;
+}
+
 export interface UserInfoWire {
   id: number;
   username: string;
@@ -32,6 +40,9 @@ export interface AuthServiceClient {
   login(request: { username: string; password: string }): Observable<SessionWire>;
   refresh(request: { refreshToken: string }): Observable<SessionWire>;
   logout(request: { refreshToken: string }): Observable<unknown>;
+  requestPasswordReset(request: { username: string }, metadata: Metadata): Observable<PasswordResetTicketWire>;
+  resetPassword(request: { token: string; newPassword: string }): Observable<unknown>;
+  changePassword(request: { userId: number; currentPassword: string; newPassword: string }): Observable<SessionWire>;
 }
 
 export interface AuthUserServiceClient {

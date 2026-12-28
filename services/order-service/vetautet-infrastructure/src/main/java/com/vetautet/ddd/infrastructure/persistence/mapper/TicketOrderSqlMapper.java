@@ -1,5 +1,7 @@
 package com.vetautet.ddd.infrastructure.persistence.mapper;
 
+import java.math.BigDecimal;
+
 import com.vetautet.ddd.domain.model.entity.TicketOrder;
 import com.vetautet.ddd.domain.model.entity.TicketOrderItem;
 import org.apache.ibatis.annotations.Mapper;
@@ -41,7 +43,32 @@ public interface TicketOrderSqlMapper {
                             @Param("expectedStatus") int expectedStatus,
                             @Param("nextStatus") int nextStatus);
 
+    /** Fails on a seat another order holds, whatever month that order was placed in. */
+    int holdSeats(@Param("items") List<TicketOrderItem> items);
+
+    int deleteSeatHolds(@Param("orderNumber") String orderNumber);
+
     int releaseSeats(@Param("table") String table, @Param("orderNumber") String orderNumber);
+
+    TicketOrder findForUpdate(@Param("table") String table, @Param("orderNumber") String orderNumber);
+
+    int closeItem(@Param("table") String table, @Param("id") Long id,
+                  @Param("refundAmount") BigDecimal refundAmount, @Param("now") LocalDateTime now);
+
+    int deleteSeatHold(@Param("item") TicketOrderItem item);
+
+    int shrink(@Param("table") String table, @Param("orderNumber") String orderNumber,
+               @Param("quantity") int quantity, @Param("amount") BigDecimal amount);
+
+    int lockForExchange(@Param("table") String table, @Param("id") Long id, @Param("newOrderNumber") String newOrderNumber);
+
+    int unlockExchange(@Param("table") String table, @Param("orderNumber") String orderNumber,
+                       @Param("newOrderNumber") String newOrderNumber);
+
+    int pair(@Param("table") String table, @Param("orderNumber") String orderNumber,
+             @Param("pairedOrder") String pairedOrder, @Param("status") int status);
+
+    int markUsed(@Param("table") String table, @Param("id") Long id, @Param("usedAt") LocalDateTime usedAt);
 
     int updateStatus(@Param("table") String table,
                      @Param("orderNumber") String orderNumber,

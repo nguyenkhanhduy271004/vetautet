@@ -24,7 +24,8 @@ public class AdminTokenServerInterceptor implements ServerInterceptor {
     private static final Set<String> ADMIN_METHODS =
             Set.of("AdminGetSaga", "AdminGetStock", "AdminEnsurePartitions", "AdminGetOverview", "AdminListOrders",
                     "AdminListPromotions", "AdminGetPromotion", "AdminSavePromotion", "AdminPublishPromotion",
-                    "AdminDeletePromotion", "AdminListSellableItems");
+                    "AdminDeletePromotion", "AdminListSellableItems",
+                    "AdminListTrips", "AdminGetTrip", "AdminSaveTrip", "AdminCancelTrip", "AdminCheckTicket");
 
     @Value("${vetautet.admin.token:}")
     private String expectedToken;

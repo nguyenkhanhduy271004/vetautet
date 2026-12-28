@@ -13,7 +13,7 @@ public class TicketDetailLocalCache {
     private final Cache<Long, TicketDetailCache> cache = CacheBuilder.newBuilder()
             .initialCapacity(10)
             .concurrencyLevel(12)
-            .expireAfterWrite(10, TimeUnit.MINUTES)
+            .expireAfterWrite(1, TimeUnit.MINUTES)
             .build();
 
     public TicketDetailCache get(Long id) {

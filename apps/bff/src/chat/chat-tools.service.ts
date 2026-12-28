@@ -12,6 +12,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH = /^\d{4}-\d{2}$/;
 const MONTHS_BEFORE = 5;
 const MONTHS_AFTER = 2;
+/** Trips listed per promotion; a big event can cover hundreds. */
+const PROMOTION_ITEMS = 15;
 
 /** The months (YYYY-MM) to look through for trains close to `date`; months that are over are left out. */
 function monthsAround(date: string, today: string): string[] {
@@ -46,6 +48,8 @@ export class ChatToolsService {
         return this.searchTrips(code(input, 'origin_code'), code(input, 'destination_code'), matching(input, 'date', DATE));
       case 'price_calendar':
         return this.priceCalendar(code(input, 'origin_code'), code(input, 'destination_code'), matching(input, 'month', MONTH));
+      case 'list_promotions':
+        return this.listPromotions();
       case 'my_orders':
         return this.myOrders(signedIn(user), clampInt(input.limit, 1, 10, 5));
       case 'get_order':
@@ -151,6 +155,32 @@ export class ChatToolsService {
       return `Không có chuyến ${origin} → ${destination} trong tháng ${month}.`;
     }
     return JSON.stringify(days.map((e) => ({ date: e.date, lowest_price: e.lowestPrice })));
+  }
+
+  private async listPromotions(): Promise<string> {
+    const { promotions } = await this.javaOrderClient.listPromotions();
+    if (!promotions?.length) return 'Hiện không có chương trình khuyến mãi nào đang chạy hoặc sắp mở.';
+    return JSON.stringify(
+      promotions.map((p) => ({
+        name: p.name,
+        kind: p.kind,
+        description: p.description || null,
+        discount_percent: p.discountPercent,
+        starts_at: p.startsAt,
+        ends_at: p.endsAt,
+        tickets_left: p.maxTickets ? Math.max(0, p.maxTickets - p.ticketsSold) : null, // null = no limit
+        trips_total: p.itemCount,
+        trips: (p.items ?? []).slice(0, PROMOTION_ITEMS).map((i) => ({
+          train: i.trainName,
+          departure: i.departureTime,
+          from: `${i.originName} (${i.originCode})`,
+          to: `${i.destinationName} (${i.destinationCode})`,
+          seat_class: i.seatClass,
+          regular_price: i.regularPrice,
+          sale_price: i.salePrice,
+        })),
+      })),
+    );
   }
 
   private async myOrders(user: AuthenticatedUser, limit: number): Promise<string> {

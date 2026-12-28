@@ -1,5 +1,7 @@
 package com.vetautet.ddd.application.service.route.impl;
 
+import com.vetautet.ddd.domain.model.enums.PassengerType;
+
 import com.vetautet.ddd.application.model.route.PriceCalendarEntryDTO;
 import com.vetautet.ddd.application.model.route.SearchTripsResultDTO;
 import com.vetautet.ddd.application.model.route.SeatClassOptionDTO;
@@ -100,8 +102,8 @@ public class RouteSearchAppServiceImpl implements RouteSearchAppService {
     // column (same "Redis is the live authority, DB catches up" pattern TicketDetailAppServiceImpl
     // already uses for listTickets()), falling back to the DB value only if Redis has nothing yet.
     private List<TripSearchResultDTO> groupByTrip(List<TripSearchRow> rows) {
-        Map<Long, RunningSale> sales = promotionRepository.findRunningSales(
-                rows.stream().map(TripSearchRow::getTicketItemId).toList(), LocalDateTime.now());
+        Map<Long, RunningSale> sales = promotionRepository.findAvailableSales(
+                rows.stream().map(TripSearchRow::getTicketItemId).toList(), LocalDateTime.now(), 1);
         Map<Long, TripSearchResultDTO> byTrip = new LinkedHashMap<>();
         for (TripSearchRow row : rows) {
             TripSearchResultDTO trip = byTrip.computeIfAbsent(row.getTripId(), tripId -> new TripSearchResultDTO()
@@ -125,9 +127,12 @@ public class RouteSearchAppServiceImpl implements RouteSearchAppService {
                     .setSeatClass(row.getSeatClass())
                     .setPriceOriginal(row.getPriceOriginal())
                     .setPriceFlash(row.getPriceFlash())
+                    .setRegularPrice(row.getRegularPrice())
                     .setStockAvailable(stockAvailable)
+                    .setFares(faresOf(row))
                     .setPromotionName(sale == null ? null : sale.getPromotionName())
-                    .setPromotionEndsAt(sale == null ? null : sale.getEndsAt()));
+                    .setPromotionEndsAt(sale == null ? null : sale.getEndsAt())
+                    .setPromotionTicketsLeft(sale == null ? null : sale.getTicketsLeft()));
         }
 
         for (TripSearchResultDTO trip : byTrip.values()) {
@@ -162,6 +167,14 @@ public class RouteSearchAppServiceImpl implements RouteSearchAppService {
                     .setLowestPrice(lowestPriceByDate.getOrDefault(day, 0L)));
         }
         return entries;
+    }
+
+    private static Map<String, Long> faresOf(TripSearchRow row) {
+        Map<String, Long> fares = new LinkedHashMap<>();
+        for (PassengerType type : PassengerType.values()) {
+            fares.put(type.name(), type.price(row.getRegularPrice(), row.getPriceFlash()));
+        }
+        return fares;
     }
 
     private static StationDTO toStationDTO(Station station) {

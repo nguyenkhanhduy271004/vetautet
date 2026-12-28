@@ -11,6 +11,11 @@ public final class RedisKeys {
 
     private static final String SEAT_SET = "ticket:seats:available:{%d}";
 
+    // Redis deletes a set with its last member, so "sold out" and "never loaded" need this to be told apart.
+    private static final String SEATS_WARMED = "ticket:seats:warmed:{%d}";
+
+    private static final String RESERVATION_HOLDS = "ticket:holds:{%d}";
+
     private static final String SEAT_RESERVE_ROLLBACK = "ticket:seats:rollback:{%d}:%s";
 
     private static final String ORDER_IDEMPOTENCY = "order:idem:%d:%s";
@@ -20,9 +25,6 @@ public final class RedisKeys {
     public static final String ORDER_PAYMENT_EXPIRY = "order:expire";
 
     private static final String ORDER_PAYMENT_CONTEXT = "order:ctx:%s";
-
-    public static final String TICKET_DETAIL_PREFIX = "PRO_TICKET:ITEM:";
-    public static final String TICKET_LOAD_LOCK_PREFIX = "PRO_LOCK_KEY_ITEM";
 
     private RedisKeys() {
     }
@@ -41,6 +43,14 @@ public final class RedisKeys {
 
     public static String seatSet(Long ticketItemId) {
         return String.format(SEAT_SET, ticketItemId);
+    }
+
+    public static String seatsWarmed(Long ticketItemId) {
+        return String.format(SEATS_WARMED, ticketItemId);
+    }
+
+    public static String reservationHolds(Long ticketItemId) {
+        return String.format(RESERVATION_HOLDS, ticketItemId);
     }
 
     public static String seatReserveRollback(Long ticketItemId, String orderNumber) {

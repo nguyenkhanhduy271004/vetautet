@@ -1,5 +1,19 @@
 package com.vetautet.ddd.controller.resource.grpc;
 
+import com.vetautet.ddd.application.service.order.TicketCheckService;
+import com.vetautet.ddd.application.service.order.TicketExchangeService;
+import com.vetautet.ddd.application.service.trip.TripAdminService;
+import com.vetautet.ddd.grpc.order.AdminListTripsRequest;
+import com.vetautet.ddd.grpc.order.AdminListTripsResponse;
+import com.vetautet.ddd.grpc.order.AdminSaveTripRequest;
+import com.vetautet.ddd.grpc.order.AdminTrip;
+import com.vetautet.ddd.grpc.order.AdminTripId;
+import com.vetautet.ddd.grpc.order.CheckTicketRequest;
+import com.vetautet.ddd.grpc.order.CheckTicketResponse;
+import com.vetautet.ddd.grpc.order.ExchangeQuoteRequest;
+import com.vetautet.ddd.grpc.order.ExchangeQuoteResponse;
+import com.vetautet.ddd.grpc.order.ExchangeTicketsRequest;
+
 import com.vetautet.ddd.application.model.TicketDetailDTO;
 import com.vetautet.ddd.application.model.order.OrderDetailDTO;
 import com.vetautet.ddd.application.model.order.PlaceOrderCommand;
@@ -8,6 +22,7 @@ import com.vetautet.ddd.application.model.order.SeatMapEntryDTO;
 import com.vetautet.ddd.application.model.route.PriceCalendarEntryDTO;
 import com.vetautet.ddd.application.model.route.SearchTripsResultDTO;
 import com.vetautet.ddd.application.service.order.OrderAppService;
+import com.vetautet.ddd.application.service.order.OrderCancellationService;
 import com.vetautet.ddd.application.service.admin.AdminReportAppService;
 import com.vetautet.ddd.application.service.payment.OnlinePaymentService;
 import com.vetautet.ddd.application.service.payment.PaymentCallbackResult;
@@ -30,6 +45,9 @@ import com.vetautet.ddd.grpc.order.AdminPublishPromotionRequest;
 import com.vetautet.ddd.grpc.order.AdminSagaInfo;
 import com.vetautet.ddd.grpc.order.AdminSavePromotionRequest;
 import com.vetautet.ddd.grpc.order.AdminStockInfo;
+import com.vetautet.ddd.grpc.order.CancelOrderRequest;
+import com.vetautet.ddd.grpc.order.CancellationQuoteRequest;
+import com.vetautet.ddd.grpc.order.CancellationResponse;
 import com.vetautet.ddd.grpc.order.Empty;
 import com.vetautet.ddd.grpc.order.GetOrderRequest;
 import com.vetautet.ddd.grpc.order.GetSeatMapRequest;
@@ -65,6 +83,7 @@ import io.grpc.stub.StreamObserver;
 import lombok.extern.slf4j.Slf4j;
 import net.devh.boot.grpc.server.service.GrpcService;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.time.YearMonth;
@@ -89,6 +108,10 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
     private final AdminReportAppService adminReportAppService;
     private final PromotionAppService promotionAppService;
     private final OnlinePaymentService onlinePaymentService;
+    private final OrderCancellationService orderCancellationService;
+    private final TicketExchangeService ticketExchangeService;
+    private final TicketCheckService ticketCheckService;
+    private final TripAdminService tripAdminService;
 
     public OrderGrpcService(OrderAppService orderAppService,
                             TicketDetailAppService ticketDetailAppService,
@@ -99,7 +122,11 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
                             RouteSearchAppService routeSearchAppService,
                             AdminReportAppService adminReportAppService,
                             PromotionAppService promotionAppService,
-                            OnlinePaymentService onlinePaymentService) {
+                            OnlinePaymentService onlinePaymentService,
+                            OrderCancellationService orderCancellationService,
+                            TicketExchangeService ticketExchangeService,
+                            TicketCheckService ticketCheckService,
+                            TripAdminService tripAdminService) {
         this.orderAppService = orderAppService;
         this.ticketDetailAppService = ticketDetailAppService;
         this.sagaDomainService = sagaDomainService;
@@ -110,6 +137,10 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
         this.adminReportAppService = adminReportAppService;
         this.promotionAppService = promotionAppService;
         this.onlinePaymentService = onlinePaymentService;
+        this.orderCancellationService = orderCancellationService;
+        this.ticketExchangeService = ticketExchangeService;
+        this.ticketCheckService = ticketCheckService;
+        this.tripAdminService = tripAdminService;
     }
 
     @Override
@@ -149,6 +180,62 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
                 .setReturnUrl(result.returnUrl() == null ? "" : result.returnUrl())
                 .build());
         responseObserver.onCompleted();
+    }
+
+    @Override
+    public void quoteCancellation(CancellationQuoteRequest request, StreamObserver<CancellationResponse> responseObserver) {
+        answer(responseObserver, () -> OrderGrpcMapper.toProto(
+                orderCancellationService.quote(request.getOrderNumber(), request.getUserId(), request.getTicketsList())));
+    }
+
+    @Override
+    public void cancelOrder(CancelOrderRequest request, StreamObserver<CancellationResponse> responseObserver) {
+        log.info("[gRPC] Cancel order request - order={} user={}", request.getOrderNumber(), request.getUserId());
+        answer(responseObserver, () -> OrderGrpcMapper.toProto(orderCancellationService.cancel(
+                request.getOrderNumber(), request.getUserId(), new BigDecimal(request.getExpectedRefund()), request.getTicketsList())));
+    }
+
+    @Override
+    public void quoteExchange(ExchangeQuoteRequest request, StreamObserver<ExchangeQuoteResponse> responseObserver) {
+        answer(responseObserver, () -> OrderGrpcMapper.toProto(ticketExchangeService.quote(
+                request.getOrderNumber(), request.getUserId(), request.getTicketsList(), request.getTicketItemId())));
+    }
+
+    @Override
+    public void exchangeTickets(ExchangeTicketsRequest request, StreamObserver<PlaceOrderResponse> responseObserver) {
+        log.info("[gRPC] Exchange request - order={} user={} item={}",
+                request.getOrderNumber(), request.getUserId(), request.getTicketItemId());
+        answer(responseObserver, () -> OrderGrpcMapper.toResponse(ticketExchangeService.exchange(
+                request.getOrderNumber(), request.getUserId(), request.getTicketsList(), request.getTicketItemId(),
+                request.getSeatNumbersList(), request.getExpectedTotal(), request.getIdempotencyKey())));
+    }
+
+    @Override
+    public void adminCheckTicket(CheckTicketRequest request, StreamObserver<CheckTicketResponse> responseObserver) {
+        answer(responseObserver, () -> OrderGrpcMapper.toProto(ticketCheckService.check(
+                request.getOrderNumber(), request.getTicket(), request.getMarkUsed())));
+    }
+
+    @Override
+    public void adminListTrips(AdminListTripsRequest request, StreamObserver<AdminListTripsResponse> responseObserver) {
+        answer(responseObserver, () -> TripGrpcMapper.toList(tripAdminService.list(
+                LocalDate.parse(request.getFrom()), LocalDate.parse(request.getTo()),
+                OrderGrpcMapper.blankToNull(request.getOriginCode()), OrderGrpcMapper.blankToNull(request.getDestinationCode()))));
+    }
+
+    @Override
+    public void adminGetTrip(AdminTripId request, StreamObserver<AdminTrip> responseObserver) {
+        answer(responseObserver, () -> TripGrpcMapper.toOne(tripAdminService.get(request.getId())));
+    }
+
+    @Override
+    public void adminSaveTrip(AdminSaveTripRequest request, StreamObserver<AdminTrip> responseObserver) {
+        answer(responseObserver, () -> TripGrpcMapper.toOne(tripAdminService.save(TripGrpcMapper.toCommand(request))));
+    }
+
+    @Override
+    public void adminCancelTrip(AdminTripId request, StreamObserver<AdminTrip> responseObserver) {
+        answer(responseObserver, () -> TripGrpcMapper.toOne(tripAdminService.cancel(request.getId())));
     }
 
     @Override
@@ -192,6 +279,12 @@ public class OrderGrpcService extends OrderServiceGrpc.OrderServiceImplBase {
     public void getTicket(GetTicketRequest request, StreamObserver<TicketDetail> responseObserver) {
         Long version = request.getVersion() == 0 ? null : request.getVersion();
         TicketDetailDTO dto = ticketDetailAppService.getTicketDetailById(request.getTicketId(), version);
+        if (dto == null) {
+            responseObserver.onError(Status.NOT_FOUND
+                    .withDescription("Ticket " + request.getTicketId() + " not found")
+                    .asRuntimeException());
+            return;
+        }
         responseObserver.onNext(OrderGrpcMapper.toProto(dto));
         responseObserver.onCompleted();
     }

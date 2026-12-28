@@ -83,7 +83,8 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
             return true;
         }
 
-        PaymentGateway.RefundResult result = paymentGateway.refund(payment.getGatewayTxnId(), payment.getAmount());
+        BigDecimal amount = payment.getRefundAmount() != null ? payment.getRefundAmount() : payment.getAmount();
+        PaymentGateway.RefundResult result = paymentGateway.refund(payment.getGatewayTxnId(), amount, "ORDER-" + orderNumber);
         if (!result.success()) {
             log.error("Refund failed for order {} (txn {}) - reason: {}",
                     orderNumber, payment.getGatewayTxnId(), result.failureReason());
@@ -91,7 +92,7 @@ public class PaymentDomainServiceImpl implements PaymentDomainService {
         }
 
         paymentRepository.markRefunded(orderNumber);
-        log.info("Refunded order {} - amount {}", orderNumber, payment.getAmount());
+        log.info("Refunded order {} - amount {}", orderNumber, amount);
         return true;
     }
 

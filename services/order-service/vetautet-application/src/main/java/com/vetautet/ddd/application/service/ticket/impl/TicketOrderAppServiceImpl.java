@@ -18,6 +18,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class TicketOrderAppServiceImpl implements TicketOrderAppService {
 
+    private static final int MAX_CAS_ATTEMPTS = 5;
+
     @Autowired
     private TicketDetailDomainService ticketDetailDomainService;
 
@@ -35,7 +37,8 @@ public class TicketOrderAppServiceImpl implements TicketOrderAppService {
                 log.info("Ticket with id: {} is not available", ticketId);
                 return false;
             }
-            return ticketDetailDomainService.decreaseStockLevel1(ticketId, quantity);
+            return orGiveBack(ticketId, quantity,
+                    () -> ticketDetailDomainService.decreaseStockLevel1(ticketId, quantity));
         });
     }
 
@@ -54,13 +57,39 @@ public class TicketOrderAppServiceImpl implements TicketOrderAppService {
     @Override
     public boolean decreaseStockLevel3Cas(Long ticketId, int quantity) {
         return guardAgainstLockFailures(ticketId, () -> {
-            int stockAvailable = stockCounter.decreaseAtomically(ticketId, quantity);
-            if (stockAvailable == 0) {
-                log.info("Case: stockAvailable < quantity | {}, {}", stockAvailable, quantity);
+            if (stockCounter.decreaseAtomically(ticketId, quantity) == 0) {
+                log.info("Ticket with id: {} is not available", ticketId);
                 return false;
             }
-            return ticketDetailDomainService.decreaseStockLevel3Cas(ticketId, stockAvailable, quantity);
+            return orGiveBack(ticketId, quantity, () -> decreaseWithCas(ticketId, quantity));
         });
+    }
+
+    /** A lost race only means the stock moved since it was read, so read it again. */
+    private boolean decreaseWithCas(Long ticketId, int quantity) {
+        for (int attempt = 0; attempt < MAX_CAS_ATTEMPTS; attempt++) {
+            int stockAvailable = ticketDetailDomainService.getStockAvailable(ticketId);
+            if (stockAvailable < quantity) {
+                return false;
+            }
+            if (ticketDetailDomainService.decreaseStockLevel3Cas(ticketId, stockAvailable, quantity)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Redis was already decreased: a sale the database refuses must not lose that stock. */
+    private boolean orGiveBack(Long ticketId, int quantity, Supplier<Boolean> databaseDecrease) {
+        boolean sold = false;
+        try {
+            sold = databaseDecrease.get();
+            return sold;
+        } finally {
+            if (!sold) {
+                stockCounter.increase(ticketId, quantity);
+            }
+        }
     }
 
     private boolean guardAgainstLockFailures(Long ticketId, Supplier<Boolean> operation) {

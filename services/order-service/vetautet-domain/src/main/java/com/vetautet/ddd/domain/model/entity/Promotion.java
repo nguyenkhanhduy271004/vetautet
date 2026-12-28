@@ -23,6 +23,14 @@ public class Promotion {
     private LocalDateTime endsAt;
     private boolean published;
     private int itemCount;
+    /** Tickets sold at the promotion price at most; 0 = no limit. */
+    private int maxTickets;
+    /** Only counted while there is a limit. */
+    private int ticketsSold;
+
+    public boolean isSoldOut() {
+        return maxTickets > 0 && ticketsSold >= maxTickets;
+    }
 
     /** Rounded down to a whole thousand, in the customer's favour. */
     public long salePriceOf(long regularPrice) {

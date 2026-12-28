@@ -60,8 +60,8 @@ export class UserController {
   @UseGuards(AdminTokenGuard)
   @GrpcMethod(SERVICE, 'AdminUpdateRole')
   async updateRole({ userId, role }: { userId: number; role: string }) {
-    if (role !== Role.USER && role !== Role.ADMIN) throw rpcError(status.INVALID_ARGUMENT, 'grpc.invalid_argument');
-    return toAccount(await this.users.update(userId, { role }));
+    if (!Object.values(Role).includes(role as Role)) throw rpcError(status.INVALID_ARGUMENT, 'grpc.invalid_argument');
+    return toAccount(await this.users.update(userId, { role: role as Role }));
   }
 
   @UseGuards(AdminTokenGuard)

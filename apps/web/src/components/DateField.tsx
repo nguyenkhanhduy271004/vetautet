@@ -31,6 +31,7 @@ export function DateField({
   origin,
   destination,
   onChange,
+  placeholder,
   className,
 }: {
   id: string;
@@ -39,12 +40,14 @@ export function DateField({
   origin: string;
   destination: string;
   onChange: (iso: string) => void;
+  /** Shown while there is no date. */
+  placeholder?: string;
   className?: string;
 }) {
   const { t, intlLocale } = useI18n();
   const { formatDay, formatVnd } = useFormat();
   const [open, setOpen] = useState(false);
-  const [focused, setFocused] = useState(value);
+  const [focused, setFocused] = useState(value || min);
   const [prices, setPrices] = useState<{ key: string; days: Record<string, number> } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -128,7 +131,7 @@ export function DateField({
           className,
         )}
       >
-        {formatDay(value)}
+        {value ? formatDay(value) : <span className="text-muted-foreground">{placeholder}</span>}
       </button>
 
       {open && (

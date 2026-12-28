@@ -22,6 +22,7 @@ const chat: typeof vi = {
     list_stations: "Looking at the station list…",
     search_trips: "Looking up trains and seats…",
     price_calendar: "Checking the fare calendar…",
+    list_promotions: "Checking current promotions…",
     my_orders: "Looking at your orders…",
     get_order: "Opening the order…",
     default: "Looking it up…",

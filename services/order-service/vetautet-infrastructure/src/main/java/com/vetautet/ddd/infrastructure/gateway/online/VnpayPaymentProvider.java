@@ -7,6 +7,7 @@ import com.vetautet.ddd.domain.model.entity.PaymentAttempt;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -135,11 +136,12 @@ public class VnpayPaymentProvider implements OnlinePaymentProvider {
     }
 
     @Override
-    public RefundResult refund(PaymentAttempt attempt) {
+    public RefundResult refund(PaymentAttempt attempt, BigDecimal amount, BigDecimal alreadyRefunded, boolean maybeSent) {
         Map<String, String> body = apiRequest("refund");
-        body.put("vnp_TransactionType", "02"); // full amount
+        body.put("vnp_TransactionType",
+                amount.compareTo(attempt.getAmount()) == 0 ? "02" : "03"); // full or partial
         body.put("vnp_TxnRef", attempt.getTxnRef());
-        body.put("vnp_Amount", String.valueOf(attempt.amountInVnd() * 100));
+        body.put("vnp_Amount", String.valueOf(amount.longValueExact() * 100));
         body.put("vnp_TransactionNo", attempt.getProviderTxnId() == null ? "" : attempt.getProviderTxnId());
         body.put("vnp_TransactionDate", vietnamTime(attempt.getCreatedAt()));
         body.put("vnp_CreateBy", "vetautet");
@@ -148,8 +150,8 @@ public class VnpayPaymentProvider implements OnlinePaymentProvider {
         body.put("vnp_OrderInfo", "Hoan tien ve tau " + attempt.getOrderNumber());
         JSONObject response = send(body);
         String code = response.getString("vnp_ResponseCode");
-        // 94: VNPAY already has a refund request for this transaction.
-        return SUCCESS.equals(code) || "94".equals(code) ? RefundResult.ok()
+        // 94: VNPAY already has a refund request for this transaction - this one, or that of another ticket.
+        return SUCCESS.equals(code) || "94".equals(code) && maybeSent ? RefundResult.ok()
                 : RefundResult.failed("VNPAY_" + code + " " + response.getString("vnp_Message"));
     }
 
@@ -165,7 +167,7 @@ public class VnpayPaymentProvider implements OnlinePaymentProvider {
     /** The callers put the fields in exactly the order in which VNPAY signs them. */
     private JSONObject send(Map<String, String> body) {
         body.put("vnp_SecureHash", Hmac.hex("HmacSHA512", hashSecret, String.join("|", body.values())));
-        return http.post(apiUrl, body, Duration.ofSeconds(8));
+        return http.post(name(), apiUrl, body, Duration.ofSeconds(8));
     }
 
     private static String signedQuery(Map<String, String> sorted) {

@@ -9,6 +9,7 @@ import com.vetautet.ddd.domain.gateway.OnlinePaymentProvider;
 import com.vetautet.ddd.domain.gateway.OnlinePaymentProvider.CheckoutInfo;
 import com.vetautet.ddd.domain.gateway.OnlinePaymentProvider.PaymentReport;
 import com.vetautet.ddd.domain.gateway.OnlinePaymentProvider.PaymentState;
+import com.vetautet.ddd.domain.gateway.OnlinePaymentProvider.ProviderNotCalledException;
 import com.vetautet.ddd.domain.gateway.PaymentGateway;
 import com.vetautet.ddd.domain.model.entity.PaymentAttempt;
 import com.vetautet.ddd.domain.model.entity.TicketOrder;
@@ -69,8 +70,11 @@ public class OnlinePaymentService {
         return providerFor(paymentMethod).isPresent();
     }
 
-    /** Returns the URL of the payment page. */
-    public String start(TicketOrder order, String paymentMethod, LocalDateTime deadline, CheckoutInfo info, String returnUrl) {
+    /** Returns the URL of the payment page.
+     *
+     * @param paired the other half of a round trip, paid with the same payment; null = none
+     */
+    public String start(TicketOrder order, TicketOrder paired, String paymentMethod, LocalDateTime deadline, CheckoutInfo info, String returnUrl) {
         OnlinePaymentProvider provider = providerFor(paymentMethod).orElseThrow();
         PaymentAttempt attempt = new PaymentAttempt()
                 .setTxnRef(newTxnRef(order.getOrderNumber()))
@@ -78,7 +82,8 @@ public class OnlinePaymentService {
                 .setUserId(order.getUserId())
                 .setProvider(provider.name())
                 .setPaymentMethod(paymentMethod)
-                .setAmount(order.getTotalAmount())
+                .setAmount(paired == null ? order.getTotalAmount() : order.getTotalAmount().add(paired.getTotalAmount()))
+                .setPairedOrder(paired == null ? null : paired.getOrderNumber())
                 .setStatus(PaymentAttemptStatus.PENDING)
                 .setReturnUrl(returnUrl)
                 .setCreatedAt(LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS))
@@ -114,7 +119,7 @@ public class OnlinePaymentService {
     public boolean wasPaidMeanwhile(String orderNumber) {
         boolean paid = false;
         for (PaymentAttempt attempt : attempts.findPending(orderNumber)) {
-            paid |= checkWithProvider(attempt).filter(state -> state == PaymentState.PAID).isPresent();
+            paid |= checkWithProvider(attempt) == Check.PAID;
         }
         return paid;
     }
@@ -124,7 +129,11 @@ public class OnlinePaymentService {
         LocalDateTime now = LocalDateTime.now();
         for (PaymentAttempt attempt : attempts.findIdle(PaymentAttemptStatus.PENDING, now.minus(IDLE), BATCH)) {
             attempts.touch(attempt.getTxnRef());
-            boolean answered = checkWithProvider(attempt).isPresent();
+            Check check = checkWithProvider(attempt);
+            if (check == Check.NOT_ASKED) {
+                continue; // however old, it is only given up after the provider was really asked
+            }
+            boolean answered = check != Check.NO_ANSWER;
             if (answered && now.isAfter(attempt.getExpiresAt().plus(LATE_PAYMENT_WINDOW))) {
                 attempts.markFailed(attempt.getTxnRef(), "NOT_PAID");
             } else if (!answered && now.isAfter(attempt.getExpiresAt().plus(NO_ANSWER_WINDOW))) {
@@ -139,7 +148,7 @@ public class OnlinePaymentService {
         for (PaymentAttempt attempt : attempts.findIdle(PaymentAttemptStatus.REFUND_DUE, LocalDateTime.now().minus(IDLE), BATCH)) {
             // Touched first, so another instance does not pick it up while the refund is running.
             attempts.touch(attempt.getTxnRef());
-            PaymentGateway.RefundResult result = paymentGateway.refund(attempt.getTxnRef(), attempt.getAmount());
+            PaymentGateway.RefundResult result = paymentGateway.refund(attempt.getTxnRef(), attempt.getAmount(), "UNUSED-" + attempt.getTxnRef());
             if (result.success()) {
                 log.info("Returned {} VND of {} - order {} could not use it", attempt.getAmount(),
                         attempt.getTxnRef(), attempt.getOrderNumber());
@@ -149,15 +158,19 @@ public class OnlinePaymentService {
         }
     }
 
-    /** Empty when the provider could not be asked. */
-    private Optional<PaymentState> checkWithProvider(PaymentAttempt attempt) {
+    private enum Check { PAID, NOT_PAID, NO_ANSWER, NOT_ASKED }
+
+    private Check checkWithProvider(PaymentAttempt attempt) {
         try {
             PaymentReport report = byName(attempt.getProvider()).query(attempt);
             apply(attempt, report);
-            return Optional.of(report.state());
+            return report.state() == PaymentState.PAID ? Check.PAID : Check.NOT_PAID;
+        } catch (ProviderNotCalledException e) {
+            log.info("Did not check {} - {}", attempt.getTxnRef(), e.getMessage());
+            return Check.NOT_ASKED;
         } catch (RuntimeException e) {
             log.warn("Could not check {} with {} - {}", attempt.getTxnRef(), attempt.getProvider(), e.getMessage());
-            return Optional.empty();
+            return Check.NO_ANSWER;
         }
     }
 
@@ -178,11 +191,16 @@ public class OnlinePaymentService {
 
     private Code applyPaid(PaymentAttempt attempt, String providerTxnId) {
         String orderNumber = attempt.getOrderNumber();
-        OrderContext context = contextStore.load(orderDomainService.findByOrderNumber(orderNumber))
-                .setPaymentMethod(attempt.getPaymentMethod());
-        PaidAttemptOutcome outcome = orderTransactionalWriter.recordPaidAttempt(attempt, providerTxnId, context);
+        String paired = attempt.getPairedOrder();
+        PaidAttemptOutcome outcome = orderTransactionalWriter.recordPaidAttempt(attempt, providerTxnId,
+                contextOf(orderNumber, attempt), paired == null ? null : contextOf(paired, attempt));
         switch (outcome) {
-            case SAGA_STARTED -> contextStore.discardAfterPayment(orderNumber);
+            case SAGA_STARTED -> {
+                contextStore.discardAfterPayment(orderNumber);
+                if (paired != null) {
+                    contextStore.discardAfterPayment(paired);
+                }
+            }
             case REFUND_DUE -> log.warn("Order {} can no longer take payment {} - it will be refunded",
                     orderNumber, attempt.getTxnRef());
             case ALREADY_RECORDED -> {
@@ -190,6 +208,10 @@ public class OnlinePaymentService {
             }
         }
         return Code.RECORDED;
+    }
+
+    private OrderContext contextOf(String orderNumber, PaymentAttempt attempt) {
+        return contextStore.load(orderDomainService.findByOrderNumber(orderNumber)).setPaymentMethod(attempt.getPaymentMethod());
     }
 
     private Optional<OnlinePaymentProvider> providerFor(String method) {

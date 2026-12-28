@@ -30,6 +30,11 @@ public class InventoryInfrasRepositoryImpl implements InventoryRepository {
     }
 
     @Override
+    public boolean reduce(String orderNumber, int quantity) {
+        return inventorySqlMapper.reduce(orderNumber, quantity) > 0;
+    }
+
+    @Override
     public boolean release(String orderNumber) {
         return inventorySqlMapper.release(orderNumber) > 0;
     }

@@ -8,16 +8,22 @@ import { Ionicons } from "@expo/vector-icons";
 import { useI18n } from "@/context/i18n";
 import { useAuth } from "@/context/auth";
 import { api, errorMessage } from "@/lib/api";
-import { formatCountdown, formatDateTime, formatVnd, seatClassName } from "@/lib/format";
+import { replacedBy, returnedByCustomer, ticketState } from "@/lib/fares";
+import { addDays, formatCountdown, formatDateTime, formatVnd, seatClassName, todayIso } from "@/lib/format";
 import { holdDeadlineMs, isAwaitingPayment, isCompleted, isFailed, isTerminal, PAYMENT_METHODS, paymentLabel, statusBadge } from "@/lib/orders";
 import { checkoutUrl, openPaymentPage } from "@/lib/payment-page";
 import { colors, radius, tetGradient } from "@/lib/theme";
 import type { OrderDetail, PaymentMethod, PlaceOrderResponse } from "@/lib/types";
 import { AppBar, Badge, Banner, BookingStepper, BottomBar, Button, Card, Divider, Line, Loading, Row, Text } from "@/components/ui";
 import { OrderProgress } from "@/components/OrderProgress";
+import { DatePicker } from "@/components/DatePicker";
 import { ETickets } from "@/components/ETicket";
+import { ExchangeTickets } from "@/components/ExchangeTickets";
+import { ReturnTickets } from "@/components/ReturnTickets";
 
 const POLL_MS = 3000;
+
+const openOrder = (orderNumber: string) => router.push({ pathname: "/checkout/[orderNumber]", params: { orderNumber } });
 
 export default function CheckoutScreen() {
   const { t } = useI18n();
@@ -31,6 +37,9 @@ export default function CheckoutScreen() {
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
   const [payInfo, setPayInfo] = useState<string | null>(null);
+  /** The other half of a round trip; paying either order pays both. */
+  const [other, setOther] = useState<OrderDetail | null>(null);
+  const [pickReturn, setPickReturn] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const terminalRef = useRef(false);
@@ -44,6 +53,7 @@ export default function CheckoutScreen() {
     try {
       const o = await api.get<OrderDetail>(`/orders/${encodeURIComponent(orderNumber)}`);
       setOrder(o);
+      setOther(o.pairedOrder ? await api.get<OrderDetail>(`/orders/${encodeURIComponent(o.pairedOrder)}`).catch(() => null) : null);
       setLoadError(null);
       terminalRef.current = isTerminal(o.status);
     } catch (e) {
@@ -93,6 +103,11 @@ export default function CheckoutScreen() {
   const holdExpired = awaiting && !!deadline && remaining <= 0;
   const completed = isCompleted(order.status);
   const failed = isFailed(order.status);
+  /** Given back by the customer, who paid a fee for it; an order the system cancelled is refunded in full. */
+  const returned = failed && returnedByCustomer(order);
+  const newOrder = replacedBy(order);
+  const payTogether = awaiting && !!other && isAwaitingPayment(other.status);
+  const toPay = Number(order.totalAmount) + (payTogether ? Number(other.totalAmount) : 0);
   const first = order.passengers?.[0];
   const badge = statusBadge(order);
 
@@ -146,12 +161,28 @@ export default function CheckoutScreen() {
       <Line k={t("pay.orderNo")} v={order.orderNumber} />
       <Line k={t("pay.ticketCount")} v={t("common.tickets", { n: order.quantity })} />
       {order.passengers.map((p, i) => (
-        <Line key={i} k={t("pay.passengerLine", { n: i + 1, name: p.passengerName })} v={`${p.seatNumber ? t("common.seat", { seats: p.seatNumber }) : t("common.autoSeat")} · ${formatVnd(p.ticketPrice)}`} />
+        <Line key={i} k={t("pay.passengerLine", { n: i + 1, name: p.passengerName })} v={`${ticketState(p) === "valid" ? "" : `${t(`ticket.${ticketState(p) as "used" | "exchanging" | "exchanged" | "returned"}`)} · `}${p.seatNumber ? t("common.seat", { seats: p.seatNumber }) : t("common.autoSeat")} · ${formatVnd(p.ticketPrice)}`} />
       ))}
       {!awaiting ? <Line k={t("pay.method")} v={paymentLabel(order.paymentMethod)} /> : null}
       {order.trackingCode ? <Line k={t("pay.tracking")} v={order.trackingCode} /> : null}
       <Divider />
       <Line k={t("common.total")} v={formatVnd(order.totalAmount)} color={colors.vermilion} strong />
+      {order.exchangeOf ? <Line k={t("exchange.replaces")} v={order.exchangeOf} /> : null}
+      {other ? (
+        <>
+          <Divider />
+          <Row>
+            <View style={{ flex: 1 }}>
+              <Text v="smallStrong">{t("pair.other")}</Text>
+              <Text v="caption" color={colors.text2}>
+                {other.passengers[0]?.departureStation} → {other.passengers[0]?.arrivalStation} · {formatDateTime(other.passengers[0]?.departureTime)}
+              </Text>
+            </View>
+            <Button small kind="secondary" title={formatVnd(other.totalAmount)} onPress={() => openOrder(other.orderNumber)} />
+          </Row>
+          {payTogether ? <Line k={t("pair.total")} v={formatVnd(toPay)} color={colors.vermilion} strong /> : null}
+        </>
+      ) : null}
     </Card>
   );
 
@@ -160,7 +191,7 @@ export default function CheckoutScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <SuccessHeader orderNumber={order.orderNumber} />
-        <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 14, marginTop: -44 }}>
+        <ScrollView style={{ marginTop: -44 }} contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 14 }}>
           <ETickets order={order} />
           <OrderProgress order={order} />
           {summary}
@@ -184,6 +215,12 @@ export default function CheckoutScreen() {
             />
             <Button kind="navy" icon="ticket-outline" title={t("common.myTickets")} style={{ flex: 1 }} onPress={() => router.replace("/orders")} />
           </Row>
+          {order.exchangeOf ? null : (
+            <>
+              <ExchangeTickets order={order} />
+              <ReturnTickets order={order} onReturned={load} />
+            </>
+          )}
         </ScrollView>
       </View>
     );
@@ -214,7 +251,11 @@ export default function CheckoutScreen() {
           </Row>
         ) : null}
         {holdExpired ? <Banner message={t("pay.expired")} /> : null}
-        {failed ? <Banner message={t("pay.failed", { status: badge.label })} /> : null}
+        {failed ? <Banner message={newOrder ? t("exchange.replacedBy", { order: newOrder }) : returned ? t("return.done") : t("pay.failed", { status: badge.label })} /> : null}
+        {failed && newOrder ? <Button kind="secondary" title={t("exchange.open")} onPress={() => openOrder(newOrder)} /> : null}
+        {failed && Number(order.refundAmount) ? (
+          <Banner kind="info" message={t(order.paymentMethod === "CASH" ? "return.refundedCash" : "return.refunded", { amount: formatVnd(order.refundAmount) })} />
+        ) : null}
         {!awaiting && !failed ? (
           <Banner kind="info" icon="sync-outline" message={t("pay.processing")} />
         ) : null}
@@ -267,6 +308,16 @@ export default function CheckoutScreen() {
           </Card>
         ) : null}
 
+        {awaiting && !holdExpired && !order.pairedOrder && !order.exchangeOf && first?.arrivalStation ? (
+          <Card>
+            <Text v="bodyStrong">{t("pair.title")}</Text>
+            <Text v="small" color={colors.text2}>
+              {t("pair.hint")}
+            </Text>
+            <Button small kind="secondary" icon="repeat-outline" title={t("pair.add")} onPress={() => setPickReturn(true)} />
+          </Card>
+        ) : null}
+
         <OrderProgress order={order} polling={!isTerminal(order.status)} />
       </ScrollView>
 
@@ -278,12 +329,26 @@ export default function CheckoutScreen() {
               {t("pay.safe")}
             </Text>
           </Row>
-          <Button title={t("pay.payAmount", { amount: formatVnd(order.totalAmount) })} onPress={pay} loading={paying} />
+          <Button title={t("pay.payAmount", { amount: formatVnd(toPay) })} onPress={pay} loading={paying} />
         </BottomBar>
       ) : failed || holdExpired ? (
         <BottomBar>
           <Button title={t("pay.bookAgain")} icon="search" onPress={() => router.replace("/")} />
         </BottomBar>
+      ) : null}
+      {pickReturn ? (
+        <DatePicker
+          value={addDays((first?.departureTime ?? todayIso()).slice(0, 10), 3)}
+          origin={first?.arrivalStation}
+          destination={first?.departureStation}
+          onSelect={(date) =>
+            router.push({
+              pathname: "/trips",
+              params: { origin: first?.arrivalStation, destination: first?.departureStation, date, passengers: String(order.quantity), pair: order.orderNumber },
+            })
+          }
+          onClose={() => setPickReturn(false)}
+        />
       ) : null}
     </View>
   );

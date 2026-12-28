@@ -11,18 +11,30 @@ import java.util.UUID;
 /**
  * Public fact about an order's lifecycle, published on {@code vetautet.order.events} through the
  * outbox in the same transaction as the status change. Consumers (the nestjs admin notifier) must
- * treat it as at-least-once: dedupe on {@code type + orderNumber}, which happens at most once per order.
+ * treat it as at-least-once: dedupe on {@code type + orderNumber}, which happens at most once per order, except
+ * ORDER_TICKETS_RETURNED: there {@code reason} names the return.
  */
 @Data
 @Accessors(chain = true)
 public class OrderEvent {
 
+    /** The {@code reason} of an ORDER_CANCELLED the customer asked for; other reasons are free text. */
+    public static final String CUSTOMER_RETURN = "CUSTOMER_RETURN";
+    /** The {@code reason} of an ORDER_CANCELLED because the railway called the train off. */
+    public static final String TRIP_CANCELLED = "TRIP_CANCELLED";
+
     public enum Type {
         ORDER_PLACED,
         ORDER_PAYMENT_SUBMITTED,
         ORDER_PAID,
+        /** Every saga step is done: the tickets are valid from here on. */
+        ORDER_COMPLETED,
         ORDER_CANCELLED,
-        ORDER_EXPIRED
+        ORDER_EXPIRED,
+        /** Some tickets of an order that keeps others: quantity and totalAmount are those of the return. */
+        ORDER_TICKETS_RETURNED,
+        /** The train leaves within a day. */
+        ORDER_DEPARTING
     }
 
     private String eventId;

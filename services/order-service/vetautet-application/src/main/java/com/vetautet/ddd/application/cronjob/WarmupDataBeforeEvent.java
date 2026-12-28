@@ -65,11 +65,10 @@ public class WarmupDataBeforeEvent {
             if (stockReservation.getStock(item.getId()) == null) {
                 missing.put(item.getId(), item.getStockAvailable());
             }
-            // Trip-linked items also need their seat SET warmed - same "missing keys only" rule,
-            // via seatSetExists rather than getStock (the two keys are independent).
-            if (item.getTripId() != null && !stockReservation.seatSetExists(item.getId())) {
+            if (item.getTripId() != null && !stockReservation.seatsWarmedUp(item.getId())) {
                 List<String> availableSeats = seatRepository.findAvailableSeatNumbers(item.getId());
-                if (!availableSeats.isEmpty()) {
+                // No seat left still counts as loaded; no seat rows at all means the trip is still being set up.
+                if (!availableSeats.isEmpty() || !seatRepository.findByTicketItemId(item.getId()).isEmpty()) {
                     stockReservation.warmUpSeats(item.getId(), availableSeats);
                     warmedSeatClasses++;
                 }

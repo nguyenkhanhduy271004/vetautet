@@ -9,6 +9,7 @@ import com.vetautet.ddd.domain.gateway.OnlinePaymentProvider.CheckoutInfo;
 import com.vetautet.ddd.domain.gateway.OnlinePaymentProvider.PaymentReport;
 import com.vetautet.ddd.domain.gateway.OnlinePaymentProvider.PaymentState;
 import com.vetautet.ddd.domain.gateway.OnlinePaymentProvider.ProviderException;
+import com.vetautet.ddd.domain.gateway.OnlinePaymentProvider.ProviderNotCalledException;
 import com.vetautet.ddd.domain.gateway.PaymentGateway;
 import com.vetautet.ddd.domain.model.entity.PaymentAttempt;
 import com.vetautet.ddd.domain.model.entity.TicketOrder;
@@ -36,6 +37,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -88,7 +90,7 @@ class OnlinePaymentServiceTest {
     void storesTheAttemptBeforeCallingTheProvider() {
         when(provider.createPaymentUrl(any(), eq(INFO))).thenReturn("https://pay.test");
 
-        assertThat(service.start(order, "MOMO", LocalDateTime.now().plusMinutes(15), INFO, "x")).isEqualTo("https://pay.test");
+        assertThat(service.start(order, null, "MOMO", LocalDateTime.now().plusMinutes(15), INFO, "x")).isEqualTo("https://pay.test");
 
         InOrder sequence = inOrder(attempts, provider);
         sequence.verify(attempts).insert(argThat(a -> a.getTxnRef().startsWith(ORDER + "-") && a.getTxnRef().length() <= 64));
@@ -99,26 +101,26 @@ class OnlinePaymentServiceTest {
     void closesTheAttemptWhenTheProviderRefusesToOpenAPage() {
         when(provider.createPaymentUrl(any(), any())).thenThrow(new ProviderException("no"));
 
-        assertThatThrownBy(() -> service.start(order, "MOMO", LocalDateTime.now(), INFO, "x")).isInstanceOf(ProviderException.class);
+        assertThatThrownBy(() -> service.start(order, null, "MOMO", LocalDateTime.now(), INFO, "x")).isInstanceOf(ProviderException.class);
         verify(attempts).markFailed(anyString(), eq("CREATE_FAILED"));
     }
 
     @Test
     void aVerifiedPaymentStartsTheSagaWithTheMethodActuallyUsed() {
         givenCallback(500_000, PaymentState.PAID);
-        when(writer.recordPaidAttempt(any(), any(), any())).thenReturn(PaidAttemptOutcome.SAGA_STARTED);
+        when(writer.recordPaidAttempt(any(), any(), any(), any())).thenReturn(PaidAttemptOutcome.SAGA_STARTED);
 
         PaymentCallbackResult result = service.handleCallback("momo", Map.of());
 
         assertThat(result).isEqualTo(new PaymentCallbackResult(Code.RECORDED, ORDER, true, "https://shop.test/checkout"));
-        verify(writer).recordPaidAttempt(eq(attempt), eq("T1"), argThat(c -> "MOMO".equals(c.getPaymentMethod())));
+        verify(writer).recordPaidAttempt(eq(attempt), eq("T1"), argThat(c -> "MOMO".equals(c.getPaymentMethod())), isNull());
         verify(pendingPayments).remove(ORDER);
     }
 
     @Test
     void aRepeatedCallbackIsReportedAsAlreadyRecorded() {
         givenCallback(500_000, PaymentState.PAID);
-        when(writer.recordPaidAttempt(any(), any(), any())).thenReturn(PaidAttemptOutcome.ALREADY_RECORDED);
+        when(writer.recordPaidAttempt(any(), any(), any(), any())).thenReturn(PaidAttemptOutcome.ALREADY_RECORDED);
 
         assertThat(service.handleCallback("momo", Map.of()).code()).isEqualTo(Code.ALREADY_RECORDED);
         verify(pendingPayments, never()).remove(any());
@@ -137,7 +139,7 @@ class OnlinePaymentServiceTest {
         when(attempts.findByTxnRef(REF)).thenReturn(null);
         assertThat(service.handleCallback("momo", Map.of()).code()).isEqualTo(Code.NOT_FOUND);
 
-        verify(writer, never()).recordPaidAttempt(any(), any(), any());
+        verify(writer, never()).recordPaidAttempt(any(), any(), any(), any());
     }
 
     @Test
@@ -146,7 +148,7 @@ class OnlinePaymentServiceTest {
         when(attempts.markFailed(REF, "C")).thenReturn(true);
 
         assertThat(service.handleCallback("momo", Map.of()).paid()).isFalse();
-        verify(writer, never()).recordPaidAttempt(any(), any(), any());
+        verify(writer, never()).recordPaidAttempt(any(), any(), any(), any());
         verify(pendingPayments, never()).remove(any());
     }
 
@@ -154,7 +156,7 @@ class OnlinePaymentServiceTest {
     void asksTheProviderBeforeAnOrderExpires() {
         when(attempts.findPending(ORDER)).thenReturn(List.of(attempt));
         when(provider.query(attempt)).thenReturn(new PaymentReport(REF, 500_000, PaymentState.PAID, "T1", "C"));
-        when(writer.recordPaidAttempt(any(), any(), any())).thenReturn(PaidAttemptOutcome.SAGA_STARTED);
+        when(writer.recordPaidAttempt(any(), any(), any(), any())).thenReturn(PaidAttemptOutcome.SAGA_STARTED);
         assertThat(service.wasPaidMeanwhile(ORDER)).isTrue();
 
         when(provider.query(attempt)).thenThrow(new ProviderException("down"));
@@ -176,6 +178,16 @@ class OnlinePaymentServiceTest {
     }
 
     @Test
+    void neverGivesUpOnAnAttemptTheProviderWasNotAskedAbout() {
+        attempt.setExpiresAt(LocalDateTime.now().minusDays(3));
+        when(attempts.findIdle(any(), any(), anyInt())).thenReturn(List.of(attempt));
+        when(provider.query(attempt)).thenThrow(new ProviderNotCalledException("breaker open", null));
+
+        service.reconcilePending();
+        verify(attempts, never()).markFailed(any(), any());
+    }
+
+    @Test
     void closesAnAttemptTheProviderStillReportsAsUnpaid() {
         attempt.setExpiresAt(LocalDateTime.now().minusHours(3));
         when(attempts.findIdle(any(), any(), anyInt())).thenReturn(List.of(attempt));
@@ -188,7 +200,7 @@ class OnlinePaymentServiceTest {
     @Test
     void keepsRetryingARefundUntilTheProviderAcceptsIt() {
         when(attempts.findIdle(any(), any(), anyInt())).thenReturn(List.of(attempt));
-        when(paymentGateway.refund(REF, attempt.getAmount())).thenReturn(PaymentGateway.RefundResult.failed("down"));
+        when(paymentGateway.refund(REF, attempt.getAmount(), "UNUSED-" + REF)).thenReturn(PaymentGateway.RefundResult.failed("down"));
 
         service.refundDue();
 

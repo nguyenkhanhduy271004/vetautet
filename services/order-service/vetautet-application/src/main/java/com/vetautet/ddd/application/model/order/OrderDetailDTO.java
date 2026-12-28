@@ -31,6 +31,17 @@ public class OrderDetailDTO {
 
     private String shippingStatus;
     private String trackingCode;
+    private String recipientName;
+    /** Email or phone number, whatever the customer typed. */
+    private String recipientContact;
+
+    /** Set once money goes or went back. */
+    private BigDecimal refundAmount;
+
+    /** The other half of a round trip. */
+    private String pairedOrder;
+    /** The order whose tickets this one replaces. */
+    private String exchangeOf;
 
     private List<PassengerDTO> passengers;
 
@@ -46,5 +57,10 @@ public class OrderDetailDTO {
         private String seatClass;
         private String seatNumber;
         private BigDecimal ticketPrice;
+        private String passengerType;
+        private LocalDateTime returnedAt;
+        private BigDecimal refundAmount;
+        private String exchangedTo;
+        private LocalDateTime usedAt;
     }
 }

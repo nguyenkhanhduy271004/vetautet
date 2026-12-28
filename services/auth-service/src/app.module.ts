@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module.js';
+import { PasswordReset } from './auth/password-reset.entity.js';
 import { RefreshToken } from './auth/refresh-token.entity.js';
 import { User } from './user/user.entity.js';
 import { UserModule } from './user/user.module.js';
@@ -26,7 +27,7 @@ import { UserModule } from './user/user.module.js';
         ssl: { rejectUnauthorized: false },
         synchronize: config.get<string>('DB_SYNCHRONIZE', 'true') === 'true',
         logging: config.get<string>('DB_LOGGING', 'false') === 'true',
-        entities: [User, RefreshToken],
+        entities: [User, RefreshToken, PasswordReset],
       }),
     }),
     UserModule,

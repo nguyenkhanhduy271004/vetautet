@@ -32,5 +32,6 @@ public class TripSearchRow {
     private String seatClass;
     private Long priceOriginal;
     private Long priceFlash;
+    private Long regularPrice;
     private Integer stockAvailable;
 }

@@ -4,6 +4,7 @@ import com.vetautet.ddd.domain.model.entity.TicketOrder;
 import com.vetautet.ddd.domain.model.entity.TicketOrderItem;
 import com.vetautet.ddd.domain.model.enums.OrderStatus;
 import com.vetautet.ddd.domain.model.valueobject.PartitionKey;
+import com.vetautet.ddd.domain.repository.PromotionRepository;
 import com.vetautet.ddd.domain.repository.TicketOrderRepository;
 import com.vetautet.ddd.domain.service.OrderDomainService;
 import lombok.extern.slf4j.Slf4j;
@@ -19,9 +20,11 @@ import java.util.List;
 public class OrderDomainServiceImpl implements OrderDomainService {
 
     private final TicketOrderRepository ticketOrderRepository;
+    private final PromotionRepository promotionRepository;
 
-    public OrderDomainServiceImpl(TicketOrderRepository ticketOrderRepository) {
+    public OrderDomainServiceImpl(TicketOrderRepository ticketOrderRepository, PromotionRepository promotionRepository) {
         this.ticketOrderRepository = ticketOrderRepository;
+        this.promotionRepository = promotionRepository;
     }
 
     @Override
@@ -29,6 +32,10 @@ public class OrderDomainServiceImpl implements OrderDomainService {
     public TicketOrder createOrder(TicketOrder order, List<TicketOrderItem> items) {
         PartitionKey partition = PartitionKey.fromOrderNumber(order.getOrderNumber());
         ticketOrderRepository.insert(partition, order);
+        if (order.getPairedOrder() != null && !ticketOrderRepository.pair(
+                PartitionKey.fromOrderNumber(order.getPairedOrder()), order.getPairedOrder(), order.getOrderNumber())) {
+            throw new IllegalStateException("Order " + order.getPairedOrder() + " was paid, closed or combined in the meantime");
+        }
 
         if (items != null && !items.isEmpty()) {
             items.forEach(item -> item.setOrderNumber(order.getOrderNumber()));
@@ -107,6 +114,12 @@ public class OrderDomainServiceImpl implements OrderDomainService {
     private void releaseSeatsIfClosed(String orderNumber, OrderStatus next, boolean updated) {
         if (updated && (next == OrderStatus.EXPIRED || next == OrderStatus.CANCELLED || next == OrderStatus.FAILED)) {
             ticketOrderRepository.releaseSeats(PartitionKey.fromOrderNumber(orderNumber), orderNumber);
+            promotionRepository.returnTickets(orderNumber);
+            TicketOrder closed = findByOrderNumber(orderNumber);
+            if (closed != null && closed.getExchangeOf() != null) {
+                ticketOrderRepository.unlockExchange(
+                        PartitionKey.fromOrderNumber(closed.getExchangeOf()), closed.getExchangeOf(), orderNumber);
+            }
         }
     }
 }

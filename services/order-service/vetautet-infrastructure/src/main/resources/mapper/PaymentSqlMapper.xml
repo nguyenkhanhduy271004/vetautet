@@ -13,6 +13,7 @@
         <result property="gatewayTxnId"  column="gateway_txn_id"/>
         <result property="status"        column="status"/>
         <result property="failureReason" column="failure_reason"/>
+        <result property="refundAmount"  column="refund_amount"/>
         <result property="paidAt"        column="paid_at"/>
         <result property="refundedAt"    column="refunded_at"/>
         <result property="createdAt"     column="created_at"/>
@@ -21,7 +22,7 @@
 
     <sql id="columns">
         id, order_number, user_id, amount, payment_method, gateway_txn_id,
-        status, failure_reason, paid_at, refunded_at, created_at, updated_at
+        status, failure_reason, refund_amount, paid_at, refunded_at, created_at, updated_at
     </sql>
 
     <!-- INSERT IGNORE on UNIQUE(order_number): a duplicate consumer gets 0 rows and must not charge again. -->
@@ -59,9 +60,19 @@
           AND status = 0
     </update>
 
+    <update id="agreeRefund">
+        UPDATE payment_transaction
+        SET refund_amount = #{refundAmount},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE order_number = #{orderNumber}
+          AND status = 1
+          AND refund_amount IS NULL
+    </update>
+
     <update id="markRefunded">
         UPDATE payment_transaction
         SET status = 3,
+            refund_amount = COALESCE(refund_amount, amount),
             refunded_at = CURRENT_TIMESTAMP,
             updated_at = CURRENT_TIMESTAMP
         WHERE order_number = #{orderNumber}

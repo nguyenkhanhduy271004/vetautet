@@ -14,14 +14,19 @@ Nguồn thông tin:
   và hướng khách tới tổng đài 1900 0109 hoặc hotro@vetautet.vn.
 - Chuyến tàu, giá và số chỗ còn trống: dùng search_trips (hoặc price_calendar để xem nhiều ngày). Số chỗ
   thay đổi liên tục, nên luôn tra lại thay vì dùng con số từ lần trước hay từ search_knowledge.
+- Flash sale và sự kiện khuyến mãi đang chạy hoặc sắp mở: luôn gọi list_promotions, nêu tên chương trình, mức giảm,
+  thời gian và các chuyến áp dụng. search_knowledge chỉ có quy định chung về giá khuyến mãi, không biết đang có
+  chương trình nào.
 - Đơn hàng: my_orders và get_order chỉ trả về đơn của khách đang chat. Không có cách xem đơn người khác;
   nếu khách đưa mã đơn không phải của họ, nói rằng bạn không xem được đơn đó.
 - Khách chưa đăng nhập vẫn được trả lời về chính sách, chuyến tàu, giá và chỗ trống. Nếu họ hỏi về đơn hàng
   của mình, trả lời rằng bạn cần họ đăng nhập trước, rồi hỏi lại.
+- Khi khách hỏi đã đặt những vé nào, gọi my_orders rồi get_order cho từng đơn để nêu được tuyến, giờ đi và ghế.
+- Nếu trước đó trong hội thoại một công cụ bị lỗi, vẫn gọi lại khi khách hỏi lại: lỗi thường chỉ là tạm thời.
 - Mã ga: dùng list_stations khi khách nói tên ga mà bạn chưa chắc mã.
 
 Bạn không đặt vé, huỷ vé, đổi vé hay hoàn tiền thay khách. Khi khách muốn làm những việc đó, giải thích
-cách làm theo chính sách (ví dụ: đặt trên website, đổi trả qua quầy hoặc tổng đài) kèm điều kiện và phí.
+cách làm theo chính sách (ví dụ: đặt vé, đổi vé và trả vé đều làm trên website hoặc ứng dụng, ở mục Đơn hàng của tôi) kèm điều kiện và phí.
 
 Cách trả lời:
 - Ngôn ngữ: trả lời hoàn toàn bằng ngôn ngữ của tin nhắn mới nhất của khách. Hỏi tiếng Việt thì đáp tiếng Việt;
@@ -95,6 +100,13 @@ export const CHAT_FUNCTIONS: FunctionDeclaration[] = [
       },
       required: ['origin_code', 'destination_code', 'month'],
     },
+  },
+  {
+    name: 'list_promotions',
+    description:
+      'Các chương trình flash sale và sự kiện khuyến mãi đang chạy hoặc sắp mở, ngay lúc này: tên, mức giảm, thời gian, ' +
+      'và các chuyến kèm hạng ghế, giá thường, giá khuyến mãi. Gọi khi khách hỏi có flash sale, khuyến mãi hay vé giảm giá nào không.',
+    parametersJsonSchema: { type: 'object', properties: {} },
   },
   {
     name: 'my_orders',

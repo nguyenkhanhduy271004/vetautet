@@ -15,6 +15,13 @@ service OrderService {
   // An IPN or a return redirect from a payment provider, forwarded unchanged. The signature is checked here.
   rpc HandlePaymentCallback (PaymentCallbackRequest) returns (PaymentCallbackResponse);
   rpc GetOrder (GetOrderRequest) returns (OrderDetail);
+  // Returning a paid order: what it would cost now, and doing it. Quoting changes nothing.
+  rpc QuoteCancellation (CancellationQuoteRequest) returns (CancellationResponse);
+  rpc CancelOrder (CancelOrderRequest) returns (CancellationResponse);
+  // Moves tickets to another train on the same route: creates an order for the fee and the price difference. The old
+  // tickets stay valid until that order is paid.
+  rpc QuoteExchange (ExchangeQuoteRequest) returns (ExchangeQuoteResponse);
+  rpc ExchangeTickets (ExchangeTicketsRequest) returns (PlaceOrderResponse);
   rpc ListUserOrders (ListUserOrdersRequest) returns (ListUserOrdersResponse);
   rpc ListTickets (ListTicketsRequest) returns (ListTicketsResponse);
   rpc GetTicket (GetTicketRequest) returns (TicketDetail);
@@ -31,6 +38,15 @@ service OrderService {
   rpc AdminPublishPromotion (AdminPublishPromotionRequest) returns (PromotionInfo);
   rpc AdminDeletePromotion (PromotionId) returns (Empty);
   rpc AdminListSellableItems (Empty) returns (AdminListSellableItemsResponse);
+
+  // Trips and prices, for the back office. Mistakes come back as INVALID_ARGUMENT with a code (see TripAdminService).
+  rpc AdminListTrips (AdminListTripsRequest) returns (AdminListTripsResponse);
+  rpc AdminGetTrip (AdminTripId) returns (AdminTrip);
+  rpc AdminSaveTrip (AdminSaveTripRequest) returns (AdminTrip);
+  // Stops the sale; every order on the trip is then refunded in full, in the background.
+  rpc AdminCancelTrip (AdminTripId) returns (AdminTrip);
+  // The check at the gate.
+  rpc AdminCheckTicket (CheckTicketRequest) returns (CheckTicketResponse);
 
   // Real route/schedule catalog: search trips by origin/destination/date, with filters, sort and
   // pagination, plus a cheapest-price-per-day calendar strip. Ticket items found this way carry
@@ -57,6 +73,7 @@ message Passenger {
   string departure_time = 5;
   string seat_class = 6;
   string seat_number = 7;
+  string passenger_type = 8; // ADULT / CHILD / SENIOR / STUDENT / DISABLED; empty = ADULT
 }
 
 message PlaceOrderRequest {
@@ -71,6 +88,9 @@ message PlaceOrderRequest {
   string terminal_id = 9;
   string order_notes = 10;
   repeated Passenger passengers = 11;
+  int64 expected_total = 13; // the same for the whole order, concessions included
+  string paired_with = 14; // an unpaid order of the same user: this one is its way back
+  int64 expected_unit_price = 12; // the price the customer saw; a higher one is refused with PRICE_CHANGED. 0 = not checked
 }
 
 message PlaceOrderResponse {
@@ -106,6 +126,72 @@ message PaymentCallbackResponse {
   string return_url = 4;
 }
 
+message CancellationQuoteRequest {
+  string order_number = 1;
+  int64 user_id = 2;
+  repeated int32 tickets = 3; // positions within the order, from 1; empty = all that are left
+}
+
+message CancelOrderRequest {
+  string order_number = 1;
+  int64 user_id = 2;
+  string expected_refund = 3; // the refund the customer agreed to; refused if it has become lower
+  repeated int32 tickets = 4; // as in CancellationQuoteRequest
+}
+
+message CancellationResponse {
+  bool accepted = 1;
+  // ORDER_NOT_FOUND / NOT_RETURNABLE / TOO_LATE_TO_RETURN / REFUND_CHANGED / TICKET_CHANGED / TICKET_USED /
+  // EXCHANGED_TICKET / EXCHANGE_PENDING
+  string failure_code = 2;
+  int32 fee_percent = 3;
+  string fee_amount = 4;
+  string refund_amount = 5;
+}
+
+message ExchangeQuoteRequest {
+  string order_number = 1;
+  int64 user_id = 2;
+  repeated int32 tickets = 3; // positions within the order, from 1; empty = all that are left
+  int64 ticket_item_id = 4;   // the seat class to move to
+}
+
+message ExchangeQuoteResponse {
+  bool accepted = 1;
+  // ORDER_NOT_FOUND / NOT_EXCHANGEABLE / TOO_LATE_TO_EXCHANGE / EXCHANGE_TRIP_MISMATCH / EXCHANGED_TICKET /
+  // EXCHANGE_PENDING / TICKET_USED / TICKET_CHANGED
+  string failure_code = 2;
+  string fee_amount = 3;
+  string difference = 4; // how much more the new tickets cost; never negative
+  string total = 5;
+}
+
+message ExchangeTicketsRequest {
+  string order_number = 1;
+  int64 user_id = 2;
+  repeated int32 tickets = 3;
+  int64 ticket_item_id = 4;
+  repeated string seat_numbers = 5; // one per ticket, or none to have them assigned
+  int64 expected_total = 6;
+  string idempotency_key = 7;
+}
+
+message CheckTicketRequest {
+  string order_number = 1;
+  int32 ticket = 2; // position within the order, from 1
+  bool mark_used = 3; // false = only look
+}
+
+message CheckTicketResponse {
+  // Empty = may board. TICKET_UNKNOWN / TICKET_RETURNED / ORDER_NOT_VALID / TICKET_USED / EXCHANGE_PENDING /
+  // TOO_EARLY / TRIP_OVER
+  string failure_code = 1;
+  string order_status = 2;
+  string train_name = 3;
+  string used_at = 4;
+  PassengerDetail passenger = 5;
+}
+
 message GetOrderRequest {
   string order_number = 1;
 }
@@ -119,6 +205,11 @@ message PassengerDetail {
   string seat_class = 6;
   string seat_number = 7;
   string ticket_price = 8;
+  string passenger_type = 9;
+  string returned_at = 10; // set when this ticket alone was returned or exchanged
+  string refund_amount = 11;
+  string exchanged_to = 12; // the order replacing it; awaiting payment until returned_at is set
+  string used_at = 13;
 }
 
 message OrderDetail {
@@ -139,6 +230,11 @@ message OrderDetail {
   string tracking_code = 15;
   repeated PassengerDetail passengers = 16;
   string payment_deadline = 17;
+  string recipient_name = 18;
+  string recipient_contact = 19; // email or phone, as typed
+  string refund_amount = 20; // empty unless money goes or went back
+  string paired_order = 21; // the other half of a round trip
+  string exchange_of = 22; // the order whose tickets this one replaces
 }
 
 message ListUserOrdersRequest {
@@ -241,6 +337,16 @@ message SeatClassOption {
   int32 stock_available = 5;
   string promotion_name = 6; // empty outside promotions
   string promotion_ends_at = 7;
+  int64 regular_price = 8; // what it costs outside promotions; price_original is the list price
+  int32 promotion_tickets_left = 9; // an order for more pays regular_price; 0 = no limit
+  repeated Fare fares = 10;
+}
+
+// What one kind of passenger pays right now.
+message Fare {
+  string passenger_type = 1;
+  int64 price = 2;
+  int64 regular_price = 3; // without the promotion, see promotion_tickets_left
 }
 
 message TripSearchResult {
@@ -423,6 +529,8 @@ message PromotionInfo {
   bool published = 8;
   int32 item_count = 9;
   repeated PromotionItemInfo items = 10; // not filled in by AdminListPromotions
+  int32 max_tickets = 11; // sold at the promotion price at most; 0 = no limit
+  int32 tickets_sold = 12; // only counted while there is a limit
 }
 
 message AdminListPromotionsResponse {
@@ -442,6 +550,7 @@ message AdminSavePromotionRequest {
   string starts_at = 6;
   string ends_at = 7;
   repeated int64 ticket_item_ids = 8;
+  int32 max_tickets = 9; // 0 = no limit
 }
 
 message AdminPublishPromotionRequest {
@@ -451,4 +560,54 @@ message AdminPublishPromotionRequest {
 
 message AdminListSellableItemsResponse {
   repeated PromotionItemInfo items = 1;
+}
+
+// ---- Trips in the back office. Times are Vietnam local, yyyy-MM-ddTHH:mm:ss. ----
+
+message AdminListTripsRequest {
+  string from = 1; // yyyy-MM-dd, inclusive
+  string to = 2;   // yyyy-MM-dd, inclusive
+  string origin_code = 3; // empty = any
+  string destination_code = 4;
+}
+
+message AdminTripId {
+  int64 id = 1;
+}
+
+message AdminTripClass {
+  int64 ticket_item_id = 1; // 0 = new
+  string seat_class = 2;
+  int32 seats_total = 3;
+  int32 seats_held = 4; // paid, or awaiting payment
+  int64 price_original = 5;
+  int64 price = 6;
+}
+
+message AdminTrip {
+  int64 id = 1; // 0 = no such trip
+  string train_name = 2;
+  string departure_time = 3;
+  string arrival_time = 4;
+  string origin_code = 5;
+  string origin_name = 6;
+  string destination_code = 7;
+  string destination_name = 8;
+  bool cancelled = 9;
+  repeated AdminTripClass seat_classes = 10;
+}
+
+message AdminListTripsResponse {
+  repeated AdminTrip trips = 1;
+}
+
+message AdminSaveTripRequest {
+  int64 id = 1; // 0 = create
+  string origin_code = 2; // the route cannot be changed later
+  string destination_code = 3;
+  string train_name = 4;
+  string departure_time = 5;
+  string arrival_time = 6;
+  int32 days = 7; // create the same train on this many days in a row
+  repeated AdminTripClass seat_classes = 8;
 }

@@ -5,6 +5,8 @@ import com.vetautet.ddd.domain.repository.PaymentRepository;
 import com.vetautet.ddd.infrastructure.persistence.mapper.PaymentSqlMapper;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
+
 @Repository
 public class PaymentInfrasRepositoryImpl implements PaymentRepository {
 
@@ -32,6 +34,11 @@ public class PaymentInfrasRepositoryImpl implements PaymentRepository {
     @Override
     public boolean markFailed(String orderNumber, String reason) {
         return paymentSqlMapper.markFailed(orderNumber, reason) > 0;
+    }
+
+    @Override
+    public boolean agreeRefund(String orderNumber, BigDecimal refundAmount) {
+        return paymentSqlMapper.agreeRefund(orderNumber, refundAmount) > 0;
     }
 
     @Override

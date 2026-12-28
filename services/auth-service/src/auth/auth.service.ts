@@ -9,10 +9,20 @@ import { type AccountMessage, toAccount } from '../grpc/auth.types.js';
 import { rpcError } from '../grpc/rpc-error.js';
 import { User } from '../user/user.entity.js';
 import { UserService } from '../user/user.service.js';
+import { PasswordReset } from './password-reset.entity.js';
 import { RefreshToken } from './refresh-token.entity.js';
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
+}
+
+const RESET_MINUTES = 30;
+
+export interface PasswordResetTicket {
+  token: string;
+  username: string;
+  email: string;
+  validMinutes: number;
 }
 
 export interface Session {
@@ -29,6 +39,8 @@ export class AuthService {
     private readonly configService: ConfigService,
     @InjectRepository(RefreshToken)
     private readonly refreshTokenRepository: Repository<RefreshToken>,
+    @InjectRepository(PasswordReset)
+    private readonly passwordResets: Repository<PasswordReset>,
   ) {}
 
   async register(username: string, password: string, email: string | null): Promise<Session> {
@@ -75,6 +87,51 @@ export class AuthService {
     await this.refreshTokenRepository.update({ tokenHash }, { revoked: true });
   }
 
+  /** An earlier link stops working once a new one is asked for. */
+  async requestPasswordReset(username: string): Promise<PasswordResetTicket> {
+    const user = await this.userService.findByUsername(username);
+    if (!user?.isActive || !user.email) return { token: '', username: '', email: '', validMinutes: 0 };
+    await this.passwordResets.delete({ userId: user.id });
+    const token = randomBytes(32).toString('base64url');
+    await this.passwordResets.save(
+      this.passwordResets.create({
+        userId: user.id,
+        tokenHash: hashToken(token),
+        expiresAt: new Date(Date.now() + RESET_MINUTES * 60_000),
+      }),
+    );
+    return { token, username: user.username, email: user.email, validMinutes: RESET_MINUTES };
+  }
+
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    this.userService.assertPassword(newPassword); // before the link is used up
+    const stored = await this.passwordResets.findOne({ where: { tokenHash: hashToken(token) } });
+    if (!stored || stored.used || stored.expiresAt.getTime() < Date.now()) throw resetInvalid();
+    // Conditional, like refresh(): two requests with one link change the password once.
+    const { affected } = await this.passwordResets.update({ id: stored.id, used: false }, { used: true });
+    if (!affected) throw resetInvalid();
+    const user = await this.userService.findById(stored.userId);
+    if (!user.isActive) throw resetInvalid();
+    await this.replacePassword(user, newPassword);
+  }
+
+  async changePassword(userId: number, currentPassword: string, newPassword: string): Promise<Session> {
+    const user = await this.userService.findById(userId);
+    if (!user.isActive) throw rpcError(status.UNAUTHENTICATED, 'auth.user_inactive');
+    if (!(await this.userService.verifyPassword(user, currentPassword))) {
+      // Not UNAUTHENTICATED: the clients would take a 401 for an expired session and sign the user out.
+      throw rpcError(status.INVALID_ARGUMENT, 'auth.wrong_password');
+    }
+    await this.replacePassword(user, newPassword);
+    return this.issueTokens(user);
+  }
+
+  /** Whoever knew the old password loses their sessions too. */
+  private async replacePassword(user: User, newPassword: string): Promise<void> {
+    await this.userService.setPassword(user, newPassword);
+    await this.refreshTokenRepository.update({ userId: user.id, revoked: false }, { revoked: true });
+  }
+
   private async issueTokens(user: User): Promise<Session> {
     const payload = { sub: user.id, username: user.username, role: user.role };
     const accessToken = this.jwtService.sign(payload);
@@ -97,4 +154,8 @@ export class AuthService {
       user: toAccount(user),
     };
   }
+}
+
+function resetInvalid() {
+  return rpcError(status.INVALID_ARGUMENT, 'auth.reset_invalid');
 }

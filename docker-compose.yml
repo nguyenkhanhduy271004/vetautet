@@ -181,6 +181,16 @@ services:
     networks:
       - vetautet-network
 
+  # Catches every email instead of delivering it: read them on http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.27
+    container_name: vetautet-mailpit
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    networks:
+      - vetautet-network
+
   # ---- Application services ----
   java:
     build:
@@ -257,6 +267,12 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       KG_MODEL_CACHE: /app/.cache/models
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-Vetautet <no-reply@localhost>}
+      TICKET_QR_SECRET: ${TICKET_QR_SECRET:-dev-ticket-secret-change-me}
       VETAUTET_ADMIN_TOKEN: ${VETAUTET_ADMIN_TOKEN:-dev-admin-token}
       LOGSTASH_HOST: logstash
       LOGSTASH_PORT: "5044"

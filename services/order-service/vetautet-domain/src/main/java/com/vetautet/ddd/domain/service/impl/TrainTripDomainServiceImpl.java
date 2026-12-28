@@ -58,6 +58,7 @@ public class TrainTripDomainServiceImpl implements TrainTripDomainService {
                 origin.getCode(),
                 destination.getCode(),
                 trip.getDepartureTime(),
-                trip.getArrivalTime());
+                trip.getArrivalTime())
+                .setCancelled(trip.getStatus() == 0);
     }
 }

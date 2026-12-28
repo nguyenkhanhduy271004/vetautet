@@ -1,7 +1,7 @@
 import { View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useI18n } from "@/context/i18n";
-import { dayOffset, effectivePrice, formatDuration, formatTime, formatVnd, isFlash, shortSeatClass } from "@/lib/format";
+import { comparePrice, dayOffset, effectivePrice, formatDuration, formatTime, formatVnd, shortSeatClass } from "@/lib/format";
 import { colors } from "@/lib/theme";
 import type { TripSearchResult } from "@/lib/types";
 import { Badge, Card, Divider, Row, Text, TrainBadge } from "./ui";
@@ -14,11 +14,12 @@ export function TripCard({ trip, onPress }: { trip: TripSearchResult; onPress?: 
   const cheapest = trip.seatClasses
     .filter((s) => s.stockAvailable > 0)
     .sort((a, b) => effectivePrice(a) - effectivePrice(b))[0];
+  const compare = cheapest ? comparePrice(cheapest) : null;
   const plus = dayOffset(trip.departureTime, trip.arrivalTime);
   const leftColor = soldOut ? colors.text3 : totalLeft <= 10 ? colors.danger : colors.success;
 
   return (
-    <Card onPress={soldOut ? undefined : onPress} highlight={promotionName ? colors.vermilion : undefined} style={soldOut ? { opacity: 0.6 } : null}>
+    <Card onPress={onPress} highlight={promotionName ? colors.vermilion : undefined} style={soldOut ? { opacity: 0.6 } : null}>
       <Row>
         <TrainBadge name={trip.trainName} />
         <Text v="caption" color={colors.text3} style={{ flex: 1 }}>
@@ -70,15 +71,15 @@ export function TripCard({ trip, onPress }: { trip: TripSearchResult; onPress?: 
           </Text>
         </View>
         {soldOut || !cheapest ? (
-          <Badge label={t("common.soldOut")} bg={colors.border} fg={colors.text2} />
+          <Badge icon="notifications-outline" label={t("watch.start")} bg={colors.border} fg={colors.text2} />
         ) : (
           <View style={{ alignItems: "flex-end" }}>
-            {isFlash(cheapest) ? (
+            {compare ? (
               <Text v="caption" color={colors.text3} style={{ textDecorationLine: "line-through" }}>
-                {formatVnd(cheapest.priceOriginal)}
+                {formatVnd(compare)}
               </Text>
             ) : null}
-            <Text v="bodyStrong" color={isFlash(cheapest) ? colors.vermilion : colors.navy}>
+            <Text v="bodyStrong" color={compare ? colors.vermilion : colors.navy}>
               {t("trip.from", { price: formatVnd(effectivePrice(cheapest)) })}
             </Text>
             <Text v="caption" color={colors.text3}>

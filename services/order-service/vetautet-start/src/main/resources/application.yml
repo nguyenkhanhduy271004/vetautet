@@ -86,6 +86,8 @@ vetautet:
     warmup-interval-ms: 60000
     buyer-quota-ttl-seconds: 604800      # 7 days - must outlive the sale window
     rollback-marker-ttl-seconds: 604800  # 7 days - must outlive any possible message redelivery
+    hold-grace-seconds: 300              # reserved but no order saved after this = the server died; must outlast any slow save
+    hold-sweep-interval-ms: 60000
   partition:
     lookahead-months: 3           # how many future months of tables to keep ready
     maintenance-cron: "0 0 2 * * *"
@@ -124,6 +126,9 @@ vetautet:
       access-key: ${MOMO_ACCESS_KEY:F8BBA842ECF85}
       secret-key: ${MOMO_SECRET_KEY:K951B6PE1waDMi640xX08PD3vg6EkVlz}
       request-type: ${MOMO_REQUEST_TYPE:payWithMethod}  # payWithMethod: wallet, ATM card or credit card
+  refund:                         # 30% fee for trips leaving on these days, see RefundPolicy
+    tet-first-day: "2027-02-01"
+    tet-last-day: "2027-02-16"
   shipping:
     issuer: simulated
   admin:
@@ -131,6 +136,27 @@ vetautet:
     # the X-Admin-Token header / x-admin-token gRPC metadata. Left blank here on purpose - an unset
     # token closes the route rather than leaving it open.
     token: ${VETAUTET_ADMIN_TOKEN:}
+
+# One breaker per payment provider, used by JsonHttpClient.
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 20             # judged on the last 20 calls
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        slow-call-duration-threshold: 10s   # MoMo may take up to 30s before it times out
+        slow-call-rate-threshold: 50
+        # Keep well under the ~30s for which a failed saga refund is retried (KafkaConfig), or every
+        # retry is refused by the breaker and the refund ends up in the dead letter topic.
+        wait-duration-in-open-state: 15s
+        permitted-number-of-calls-in-half-open-state: 3
+        register-health-indicator: true     # an open breaker is shown, but does not turn health DOWN
+    instances:
+      momo:
+        base-config: default
+      vnpay:
+        base-config: default
 
 management:
   health:

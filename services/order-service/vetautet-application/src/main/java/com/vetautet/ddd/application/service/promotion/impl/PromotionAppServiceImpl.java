@@ -41,8 +41,9 @@ public class PromotionAppServiceImpl implements PromotionAppService {
         LocalDateTime now = LocalDateTime.now();
         return promotions.findPublic(now, now.plusDays(ANNOUNCE_DAYS)).stream()
                 .map(promotion -> new PromotionDetailDTO(promotion, promotions.findItems(promotion.getId(), now)))
-                // A discount whose trips have all left is nothing a customer can use.
-                .filter(detail -> detail.promotion().getDiscountPercent() == 0 || !detail.items().isEmpty())
+                // A discount that is sold out, or whose trips have all left, is nothing a customer can use.
+                .filter(detail -> detail.promotion().getDiscountPercent() == 0
+                        || !detail.items().isEmpty() && !detail.promotion().isSoldOut())
                 .toList();
     }
 
@@ -62,6 +63,9 @@ public class PromotionAppServiceImpl implements PromotionAppService {
     public PromotionDetailDTO save(Promotion promotion, List<Long> ticketItemIds) {
         Promotion existing = promotion.getId() == null ? null : require(promotion.getId());
         validate(promotion);
+        if (promotion.getDiscountPercent() == 0) {
+            promotion.setMaxTickets(0);
+        }
         List<PromotionItem> items = promotion.getDiscountPercent() == 0
                 ? List.of() : price(promotion, ticketItemIds);
         if (existing != null && existing.isPublished()) {
@@ -128,6 +132,9 @@ public class PromotionAppServiceImpl implements PromotionAppService {
         int minimum = promotion.getKind() == PromotionKind.FLASH_SALE ? 1 : 0;
         if (promotion.getDiscountPercent() < minimum || promotion.getDiscountPercent() > MAX_DISCOUNT_PERCENT) {
             throw new IllegalArgumentException("The discount must be " + minimum + "-" + MAX_DISCOUNT_PERCENT + "%");
+        }
+        if (promotion.getMaxTickets() < 0) {
+            throw new IllegalArgumentException("The ticket limit cannot be negative");
         }
     }
 

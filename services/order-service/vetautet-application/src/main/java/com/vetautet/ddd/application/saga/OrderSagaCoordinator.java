@@ -8,6 +8,7 @@ import com.vetautet.ddd.domain.model.enums.OrderStatus;
 import com.vetautet.ddd.domain.model.enums.SagaStatus;
 import com.vetautet.ddd.domain.model.enums.SagaStep;
 import com.vetautet.ddd.application.service.order.StockReleaseCoordinator;
+import com.vetautet.ddd.application.service.order.TicketChangeWriter;
 import com.vetautet.ddd.domain.service.OrderDomainService;
 import com.vetautet.ddd.domain.service.SagaDomainService;
 import com.vetautet.ddd.domain.messaging.MessageTopics;
@@ -25,17 +26,20 @@ public class OrderSagaCoordinator {
     private final OrderDomainService orderDomainService;
     private final StockReleaseCoordinator stockReleaseCoordinator;
     private final OrderEventPublisher orderEventPublisher;
+    private final TicketChangeWriter ticketChanges;
 
     public OrderSagaCoordinator(SagaEventPublisher sagaEventPublisher,
                                 SagaDomainService sagaDomainService,
                                 OrderDomainService orderDomainService,
                                 StockReleaseCoordinator stockReleaseCoordinator,
-                                OrderEventPublisher orderEventPublisher) {
+                                OrderEventPublisher orderEventPublisher,
+                                TicketChangeWriter ticketChanges) {
         this.sagaEventPublisher = sagaEventPublisher;
         this.sagaDomainService = sagaDomainService;
         this.orderDomainService = orderDomainService;
         this.stockReleaseCoordinator = stockReleaseCoordinator;
         this.orderEventPublisher = orderEventPublisher;
+        this.ticketChanges = ticketChanges;
     }
 
     @KafkaListener(
@@ -81,8 +85,12 @@ public class OrderSagaCoordinator {
         SagaStep next = reply.getStep().next();
         if (next == SagaStep.DONE) {
             if (sagaDomainService.advance(saga, SagaStep.DONE, SagaStatus.COMPLETED, null)) {
-                orderDomainService.advanceStatus(
-                        reply.getOrderNumber(), OrderStatus.SHIPPING_ARRANGED, OrderStatus.COMPLETED);
+                if (orderDomainService.advanceStatus(
+                        reply.getOrderNumber(), OrderStatus.SHIPPING_ARRANGED, OrderStatus.COMPLETED)) {
+                    ticketChanges.finishExchange(reply.getOrderNumber());
+                    orderEventPublisher.enqueue(
+                            OrderEvent.of(OrderEvent.Type.ORDER_COMPLETED, reply.getOrderNumber(), reply.getContext()));
+                }
                 log.info("Saga completed for order {}", reply.getOrderNumber());
             }
             return;
@@ -115,6 +123,10 @@ public class OrderSagaCoordinator {
         }
 
         if (sagaDomainService.advance(saga, previous, SagaStatus.COMPENSATING, saga.getLastError())) {
+            if (reply.getStep() == SagaStep.INVENTORY && isReturn(saga)) {
+                // The order is closed already, so the seats need not wait for a refund that may take a while.
+                releaseStock(reply);
+            }
             sagaEventPublisher.enqueue(topicFor(previous),
                     SagaEvent.compensateCommand(reply.getOrderNumber(), previous, reply.getContext()));
             log.info("Order {} compensating {} -> {}", reply.getOrderNumber(), reply.getStep(), previous);
@@ -122,25 +134,41 @@ public class OrderSagaCoordinator {
     }
 
     private void finishCompensation(SagaInstance saga, SagaEvent reply) {
-        OrderContext context = reply.getContext();
+        if (isReturn(saga)) {
+            // OrderTransactionalWriter closed the order and reported it, the seats went back after INVENTORY.
+            sagaDomainService.advance(saga, SagaStep.ORDER, SagaStatus.COMPENSATED, saga.getLastError());
+            log.info("Returned order {} is refunded", reply.getOrderNumber());
+            return;
+        }
 
         // Before the seats go back to Redis: whoever books one next waits for this transaction instead of colliding.
         orderDomainService.forceStatus(reply.getOrderNumber(), OrderStatus.CANCELLED);
 
-        if (context != null) {
-            stockReleaseCoordinator.release(
-                    context.getTicketItemId(), context.getUserId(), context.getQuantity(), reply.getOrderNumber());
-        } else {
-            log.error("No context on the compensation reply for order {} - Redis stock must be "
-                    + "reconciled manually", reply.getOrderNumber());
-        }
+        releaseStock(reply);
 
         if (sagaDomainService.advance(saga, SagaStep.ORDER, SagaStatus.COMPENSATED, saga.getLastError())) {
-            OrderEvent cancelled = OrderEvent.of(OrderEvent.Type.ORDER_CANCELLED, reply.getOrderNumber(), context);
+            OrderEvent cancelled = OrderEvent.of(OrderEvent.Type.ORDER_CANCELLED, reply.getOrderNumber(), reply.getContext());
             orderEventPublisher.enqueue(cancelled != null ? cancelled.setReason(saga.getLastError()) : null);
             log.info("Saga for order {} fully compensated - order cancelled and stock returned",
                     reply.getOrderNumber());
         }
+    }
+
+    /** The order was complete and is closed already, whoever asked for it. */
+    private static boolean isReturn(SagaInstance saga) {
+        return OrderEvent.CUSTOMER_RETURN.equals(saga.getLastError())
+                || OrderEvent.TRIP_CANCELLED.equals(saga.getLastError());
+    }
+
+    private void releaseStock(SagaEvent reply) {
+        OrderContext context = reply.getContext();
+        if (context == null) {
+            log.error("No context on the compensation reply for order {} - Redis stock must be "
+                    + "reconciled manually", reply.getOrderNumber());
+            return;
+        }
+        stockReleaseCoordinator.release(
+                context.getTicketItemId(), context.getUserId(), context.getQuantity(), reply.getOrderNumber());
     }
 
     private void applyOrderStatusFor(SagaEvent reply) {

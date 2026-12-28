@@ -25,12 +25,18 @@ const profile = {
     locked: "Tạm khóa",
     joined: "Ngày tham gia",
   },
-  roles: { ADMIN: "Quản trị viên", USER: "Khách hàng" },
+  roles: { ADMIN: "Quản trị viên", STAFF: "Nhân viên soát vé", USER: "Khách hàng" },
   email: {
     title: "Cập nhật email nhận thông báo vé",
     label: "Địa chỉ email",
     saved: "Đã cập nhật thông tin tài khoản.",
     submit: "Lưu thay đổi",
+  },
+  password: {
+    title: "Đổi mật khẩu",
+    current: "Mật khẩu hiện tại",
+    submit: "Đổi mật khẩu",
+    saved: "Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất.",
   },
 };
 

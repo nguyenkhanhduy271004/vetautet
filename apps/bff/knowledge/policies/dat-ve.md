@@ -25,7 +25,8 @@ yêu cầu, hệ thống chỉ tạo một đơn duy nhất; các lần bấm sa
 
 Khi chuyến đã bán hết, hệ thống báo hết vé (SOLD_OUT) ngay lúc giữ chỗ. Chỗ có thể được trả lại sau đó khi một đơn
 khác hết hạn thanh toán hoặc bị huỷ, vì vậy một chuyến đang hết vé có thể có lại chỗ trong vòng khoảng 15 phút.
-Tình trạng chỗ trống hiển thị trên sơ đồ toa là số liệu trực tiếp tại thời điểm xem.
+Khách đã đăng nhập có thể bấm Báo khi có chỗ ở hạng ghế đã hết để nhận email khi có chỗ trở lại; email không giữ chỗ,
+ai đặt trước được trước. Tình trạng chỗ trống hiển thị trên sơ đồ toa là số liệu trực tiếp tại thời điểm xem.
 
 ## Trạng thái đơn hàng
 
@@ -33,3 +34,9 @@ Một đơn hàng đi qua các trạng thái: CREATED (đã giữ chỗ, chờ t
 toán), PAID (đã thanh toán), INVENTORY_CONFIRMED (đã xác nhận chỗ), SHIPPING_ARRANGED (đã sắp xếp giao vé) và
 COMPLETED (hoàn tất, vé đã phát hành). Đơn kết thúc không thành công có trạng thái EXPIRED (hết hạn thanh toán)
 hoặc CANCELLED (bị huỷ, ví dụ thanh toán bị từ chối). Khách xem trạng thái đơn trong mục Đơn hàng của tôi.
+
+## Vé khứ hồi
+
+Khách mua vé khứ hồi bằng cách đặt chuyến đi trước, rồi bấm Thêm chuyến về ở trang thanh toán (hoặc chọn ngày về khi tìm
+chuyến trên website). Mỗi chiều là một đơn riêng nhưng thanh toán một lần cho cả hai. Phải thanh toán trong thời hạn
+giữ chỗ của đơn. Sau khi thanh toán, từng chiều được đổi hoặc trả riêng. Mua khứ hồi không được giảm giá thêm.

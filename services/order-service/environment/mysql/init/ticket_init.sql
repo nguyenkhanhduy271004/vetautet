@@ -152,6 +152,8 @@ CREATE TABLE IF NOT EXISTS `vetautet`.`promotion` (
     `starts_at`        DATETIME     NOT NULL,
     `ends_at`          DATETIME     NOT NULL COMMENT 'Exclusive',
     `published`        TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '0 draft: customers see nothing and prices do not change',
+    `max_tickets`      INT          NOT NULL DEFAULT 0 COMMENT 'Tickets sold at the promotion price at most; 0 = no limit',
+    `tickets_sold`     INT          NOT NULL DEFAULT 0 COMMENT 'Kept up to date only while max_tickets > 0; see promotion_use',
     `updated_at`       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     `created_at`       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),
@@ -167,6 +169,15 @@ CREATE TABLE IF NOT EXISTS `vetautet`.`promotion_item` (
     PRIMARY KEY (`promotion_id`, `ticket_item_id`),
     KEY `idx_ticket_item` (`ticket_item_id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = 'Seat classes sold at a promotion price';
+
+CREATE TABLE IF NOT EXISTS `vetautet`.`promotion_use` (
+    `order_number` VARCHAR(50) NOT NULL COMMENT 'The row goes when the order expires or is cancelled',
+    `promotion_id` BIGINT      NOT NULL,
+    `quantity`     INT         NOT NULL,
+    `created_at`   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`order_number`),
+    KEY `idx_promotion` (`promotion_id`, `quantity`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = 'Orders placed at a promotion price';
 
 -- =====================================================================================
 -- 2. MONTHLY TEMPLATE TABLES  (orders and order details only)
@@ -187,6 +198,8 @@ CREATE TABLE IF NOT EXISTS `vetautet`.`ticket_order_template` (
     `status`          INT             NOT NULL DEFAULT 0 COMMENT '0 CREATED(awaiting payment),1 PAID,2 INVENTORY_CONFIRMED,3 SHIPPING_ARRANGED,4 COMPLETED,5 CANCELLED,6 FAILED,7 PAYMENT_PROCESSING,8 EXPIRED',
     `idempotency_key` VARCHAR(64)     NULL DEFAULT NULL COMMENT 'Client-supplied retry key',
     `version`         INT             NOT NULL DEFAULT 0 COMMENT 'Optimistic lock for status CAS',
+    `paired_order`    VARCHAR(50)     NULL DEFAULT NULL COMMENT 'The other half of a round trip',
+    `exchange_of`     VARCHAR(50)     NULL DEFAULT NULL COMMENT 'The order whose tickets this one replaces',
     `created_at`      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`      DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`) USING BTREE,
@@ -214,6 +227,11 @@ CREATE TABLE IF NOT EXISTS `vetautet`.`ticket_order_details_template` (
     `seat_number`       VARCHAR(10)     NULL DEFAULT NULL,
     `seat_held`         TINYINT         NULL DEFAULT 1 COMMENT '1 while the order holds the seat, NULL once expired or cancelled',
     `ticket_price`      DECIMAL(15, 2)  NOT NULL,
+    `passenger_type`    VARCHAR(20)     NOT NULL DEFAULT 'ADULT' COMMENT 'ADULT/CHILD/SENIOR/STUDENT/DISABLED',
+    `returned_at`       DATETIME        NULL DEFAULT NULL COMMENT 'This ticket was returned or exchanged on its own',
+    `refund_amount`     DECIMAL(15, 2)  NULL DEFAULT NULL COMMENT 'Given back for this ticket alone',
+    `exchanged_to`      VARCHAR(50)     NULL DEFAULT NULL COMMENT 'The order replacing this ticket; final once returned_at is set',
+    `used_at`           DATETIME        NULL DEFAULT NULL COMMENT 'Checked at the gate',
     `created_at`        DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at`        DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`) USING BTREE,
@@ -230,6 +248,16 @@ CREATE TABLE IF NOT EXISTS `vetautet`.`ticket_order_details_template` (
 -- 3. PER-ORDER TABLES - single tables, one row per order, not partitioned
 -- =====================================================================================
 
+-- 3.0 Seats held by an order, across all months: uk_seat above only sees one month.
+CREATE TABLE IF NOT EXISTS `vetautet`.`seat_hold` (
+    `ticket_item_id` BIGINT      NOT NULL,
+    `seat_number`    VARCHAR(10) NOT NULL,
+    `order_number`   VARCHAR(50) NOT NULL COMMENT 'The order holding the seat; the row goes when it expires or is cancelled',
+    `created_at`     DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`ticket_item_id`, `seat_number`),
+    KEY `idx_order_number` (`order_number`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = 'Seats held by an order, across all months';
+
 -- 3.1 Payments
 CREATE TABLE IF NOT EXISTS `vetautet`.`payment_transaction` (
     `id`             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -240,6 +268,7 @@ CREATE TABLE IF NOT EXISTS `vetautet`.`payment_transaction` (
     `gateway_txn_id` VARCHAR(64)     NULL DEFAULT NULL COMMENT 'Provider transaction id',
     `status`         INT             NOT NULL DEFAULT 0 COMMENT '0 PENDING,1 CAPTURED,2 FAILED,3 REFUNDED',
     `failure_reason` VARCHAR(255)    NULL DEFAULT NULL,
+    `refund_amount`  DECIMAL(15, 2)  NULL DEFAULT NULL COMMENT 'What goes back to the customer, less any fee; NULL while no refund is due',
     `paid_at`        DATETIME        NULL DEFAULT NULL,
     `refunded_at`    DATETIME        NULL DEFAULT NULL,
     `created_at`     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -266,14 +295,49 @@ CREATE TABLE IF NOT EXISTS `vetautet`.`payment_attempt` (
     `provider_txn_id` VARCHAR(64)     NULL DEFAULT NULL,
     `failure_code`    VARCHAR(50)     NULL DEFAULT NULL,
     `return_url`      VARCHAR(500)    NULL DEFAULT NULL COMMENT 'Where the customer goes after the payment page',
+    `paired_order`    VARCHAR(50)     NULL DEFAULT NULL COMMENT 'Paid together with order_number',
     `created_at`      DATETIME        NOT NULL,
     `expires_at`      DATETIME        NOT NULL,
     `updated_at`      DATETIME        NOT NULL,
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_txn_ref` (`txn_ref`),
     KEY `idx_order_status` (`order_number`, `status`),
+    KEY `idx_paired_order` (`paired_order`),
     KEY `idx_status_updated` (`status`, `updated_at`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = 'Visits to VNPAY / MoMo payment pages';
+
+CREATE TABLE IF NOT EXISTS `vetautet`.`payment_refund` (
+    `id`           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `refund_key`   VARCHAR(120)   NOT NULL COMMENT 'Names what the money is for, so it is only sent once',
+    `txn_ref`      VARCHAR(64)    NOT NULL COMMENT 'The payment it is taken from; several refunds may share one',
+    `order_number` VARCHAR(50)    NULL DEFAULT NULL,
+    `amount`       DECIMAL(15, 2) NOT NULL,
+    `done`         TINYINT(1)     NOT NULL DEFAULT 0,
+    `by_job`       TINYINT(1)     NOT NULL DEFAULT 0 COMMENT '1 = RefundJob sends it; 0 = the saga does',
+    `uncertain`    TINYINT(1)     NOT NULL DEFAULT 0 COMMENT '1 = a request got no answer and may have gone through',
+    `failure`      VARCHAR(255)   NULL DEFAULT NULL,
+    `next_try_at`  DATETIME       NOT NULL,
+    `created_at`   DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_refund_key` (`refund_key`),
+    KEY `idx_txn_ref` (`txn_ref`),
+    KEY `idx_due` (`done`, `by_job`, `next_try_at`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = 'Every refund sent to a payment provider';
+
+CREATE TABLE IF NOT EXISTS `vetautet`.`seat_release` (
+    `release_key`    VARCHAR(120) NOT NULL,
+    `ticket_item_id` BIGINT       NOT NULL,
+    `user_id`        BIGINT       NOT NULL,
+    `seat_numbers`   VARCHAR(255) NOT NULL COMMENT 'Comma separated',
+    `created_at`     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`release_key`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = 'Seats on their way back to Redis; rows live for seconds';
+
+CREATE TABLE IF NOT EXISTS `vetautet`.`departure_reminder` (
+    `order_number` VARCHAR(50) NOT NULL,
+    `created_at`   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`order_number`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = 'Orders already reminded of their departure';
 
 -- 3.2 Inventory reservations
 CREATE TABLE IF NOT EXISTS `vetautet`.`inventory_reservation` (

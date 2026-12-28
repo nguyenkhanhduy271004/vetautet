@@ -3,10 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Clock } from "lucide-react";
 import { apiGet, getErrorMessage } from "@/lib/api-client";
-import type { HomeResponse, Promotion, Station, TicketDetail, TicketsResponse } from "@/types/api";
-import { useFormat } from "@/i18n/use-format";
+import type { HomeResponse, Promotion, Station } from "@/types/api";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { PromotionCard } from "@/components/PromotionCard";
 import { ProvinceMap } from "@/components/ProvinceMap";
@@ -124,15 +122,14 @@ function TicketPreview({
 export default function HomePage() {
   const router = useRouter();
   const { t } = useI18n();
-  const { formatDate, formatVnd } = useFormat();
   const [stations, setStations] = useState<Station[] | null>(null);
   const [promotions, setPromotions] = useState<Promotion[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [featuredTickets, setFeaturedTickets] = useState<TicketDetail[] | null>(null);
 
   const [origin, setOrigin] = useState("");
   const [destination, setDestination] = useState("");
   const [date, setDate] = useState(todayIso());
+  const [returnDate, setReturnDate] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -145,17 +142,6 @@ export default function HomePage() {
       })
       .catch((err) => {
         if (!cancelled) setLoadError(getErrorMessage(err));
-      });
-
-    apiGet<TicketsResponse>("/tickets")
-      .then((data) => {
-        if (!cancelled) {
-          const active = (data.tickets ?? []).filter((t) => t.status !== 0 && t.stockAvailable > 0);
-          setFeaturedTickets(active.slice(0, 3));
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setFeaturedTickets([]);
       });
 
     return () => {
@@ -222,6 +208,7 @@ export default function HomePage() {
       return;
     }
     const params = new URLSearchParams({ origin, destination, date, page: "1" });
+    if (returnDate) params.set("returnDate", returnDate);
     router.push(`/trips?${params.toString()}`);
   };
 
@@ -275,6 +262,8 @@ export default function HomePage() {
                 origin={origin}
                 destination={destination}
                 date={date}
+                returnDate={returnDate}
+                onReturnDateChange={setReturnDate}
                 minDate={minDate}
                 onOriginChange={setOrigin}
                 onDestinationChange={setDestination}
@@ -311,7 +300,7 @@ export default function HomePage() {
       </section>
 
       {promotions.length > 0 && (
-        <section className="mx-auto mt-12 flex w-full max-w-6xl flex-col gap-4 px-4 sm:px-6" aria-label={t("home.promo.label")}>
+        <section className="mx-auto mt-12 flex w-full max-w-6xl flex-col gap-10 px-4 sm:px-6" aria-label={t("home.promo.label")}>
           {promotions.map((promotion) => (
             <PromotionCard key={`${promotion.id}:${promotionPhase(promotion)}`} promotion={promotion} onChange={refreshPromotions} />
           ))}
@@ -336,115 +325,6 @@ export default function HomePage() {
           ))}
         </div>
       </section>
-
-      {promotions.length === 0 && <section className="mx-auto mt-16 w-full max-w-6xl px-4 sm:px-6">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-semibold text-foreground">{t("home.featured.title")}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t("home.featured.subtitle")}
-            </p>
-          </div>
-          <Link
-            href="/tickets"
-            className="inline-flex items-center gap-2 text-sm font-medium text-foreground transition-colors hover:text-muted-foreground"
-          >
-            {t("common.viewAll")}
-            <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
-          </Link>
-        </div>
-
-        {featuredTickets && featuredTickets.length > 0 ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {featuredTickets.map((ticket) => {
-              const isFlash =
-                ticket.priceFlash > 0 && ticket.priceFlash !== ticket.priceOriginal;
-              const discountPct =
-                isFlash && ticket.priceOriginal > 0
-                  ? Math.round((1 - ticket.priceFlash / ticket.priceOriginal) * 100)
-                  : 0;
-              const stockRatio =
-                ticket.stockInitial > 0
-                  ? Math.max(0, Math.min(1, ticket.stockAvailable / ticket.stockInitial))
-                  : 0;
-
-              return (
-                <Link
-                  key={ticket.id}
-                  href={`/tickets/${ticket.id}`}
-                  className="group flex flex-col rounded-xl border border-border bg-surface p-6 transition-colors hover:border-border-strong"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-base font-medium text-foreground">{ticket.name}</h3>
-                    {discountPct > 0 && (
-                      <span className="shrink-0 font-mono text-sm tabular-nums text-accent">
-                        -{discountPct}%
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-                    {ticket.description}
-                  </p>
-
-                  <div className="mt-auto pt-6">
-                    <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
-                      <span>{t("home.featured.remaining")}</span>
-                      <span className="font-mono tabular-nums text-foreground">
-                        {ticket.stockAvailable} / {ticket.stockInitial}
-                      </span>
-                    </div>
-                    <div className="h-1 w-full overflow-hidden rounded-full bg-surface-hover">
-                      <div
-                        className="h-full rounded-full bg-foreground/70"
-                        style={{ width: `${stockRatio * 100}%` }}
-                      />
-                    </div>
-
-                    <div className="mt-6 flex items-end justify-between border-t border-border pt-4">
-                      <div className="flex flex-col">
-                        {isFlash && (
-                          <span className="text-xs tabular-nums text-muted-foreground line-through">
-                            {formatVnd(ticket.priceOriginal)}
-                          </span>
-                        )}
-                        <span className="text-xl font-medium tabular-nums text-foreground">
-                          {formatVnd(isFlash ? ticket.priceFlash : ticket.priceOriginal)}
-                        </span>
-                      </div>
-                      <span className="inline-flex items-center gap-1 text-sm font-medium text-accent">
-                        {t("home.featured.book")}
-                        <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
-                      </span>
-                    </div>
-                    {ticket.saleEndTime && (
-                      <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
-                        <Clock className="h-3.5 w-3.5" strokeWidth={1.5} />
-                        {t("home.featured.endsAt", { date: formatDate(ticket.saleEndTime) })}
-                      </p>
-                    )}
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-dashed border-border-strong p-6 sm:flex-row sm:items-center">
-            <div>
-              <h3 className="font-medium text-foreground">{t("home.featured.emptyTitle")}</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {t("home.featured.emptyDescription")}
-              </p>
-            </div>
-            <Link
-              href="/tickets"
-              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-border-strong px-4 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover"
-            >
-              {t("home.featured.viewList")}
-              <ArrowRight className="h-4 w-4" strokeWidth={1.5} />
-            </Link>
-          </div>
-        )}
-      </section>}
 
       <section className="mx-auto mt-16 w-full max-w-6xl px-4 sm:px-6">
         <h2 className="text-2xl font-semibold text-foreground">{t("home.steps.title")}</h2>
